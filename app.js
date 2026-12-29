@@ -41,6 +41,19 @@ const ICON_PATHS = {
     gift:         '<rect x="4" y="9" width="16" height="11" rx="1"/><path d="M4 9h16M12 9v11" stroke-linecap="round"/><path d="M12 9c-1.7-3.2-6-3-6-.8S9 9 12 9zm0 0c1.7-3.2 6-3 6-.8S15 9 12 9z" stroke-linejoin="round"/>',
     bolt:         '<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" stroke-linejoin="round"/>',
     cards:        '<rect x="3" y="7" width="13" height="14" rx="2"/><rect x="8" y="3" width="13" height="14" rx="2"/>',
+    // ── ICÔNES D'INTERFACE (remplacent les emoji et symboles texte : ✕ ✓ ★ ♥ 🤝 💰 🧾 🌍 ▶ …)
+    close:        '<path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/>',
+    check:        '<path d="M5 12.5l4.5 4.5L19 7" stroke-linecap="round" stroke-linejoin="round"/>',
+    starFill:     '<path d="M12 3l2.6 5.4 5.9.9-4.3 4.1 1 5.9L12 16.6l-5.2 2.7 1-5.9L3.5 9.3l5.9-.9L12 3z" fill="currentColor" stroke-linejoin="round"/>',
+    heart:        '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 3c0 5.4-7.5 10-7.5 10z" stroke-linejoin="round"/>',
+    handshake:    '<path d="M2.5 11.5 6.5 7.5l3.5 1.5 3-1 3.5.5 5 3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 11.5l4.5 4.5 1.5-1M21.5 12l-4.5 4.5-2-1.5M9 15l2 2 1.5-1 1.5 1.5 1.5-1" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 8l-3 3a1.2 1.2 0 0 0 1.7 1.7L14 10.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    receipt:      '<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z" stroke-linejoin="round"/><path d="M9 8h6M9 12h6M9 16h3" stroke-linecap="round"/>',
+    globe:        '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" stroke-linejoin="round"/>',
+    play:         '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke-linejoin="round"/>',
+    chevronDown:  '<path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/>',
+    trendUp:      '<path d="M6 15l6-6 6 6" stroke-linecap="round" stroke-linejoin="round"/>',
+    trendDown:    '<path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/>',
+    loanIn:       '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" stroke-linecap="round" stroke-linejoin="round"/>',
     wheel:        '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" stroke-linecap="round"/>',
 };
 function icon(name, cls) {
@@ -93,7 +106,9 @@ function matchdayToDate(seasonNum, matchdayIdx, maxMatchday) {
 }
 
 function formatMatchDate(date, opts = {}) {
-    return date.toLocaleDateString('fr-FR', {
+    // FIX traduction : la date suivait toujours le français (« lun. 10 août »)
+    const loc = (typeof LANG_LOCALES !== 'undefined' ? LANG_LOCALES : { fr: 'fr-FR' })[typeof CURRENT_LANG !== 'undefined' ? CURRENT_LANG : 'fr'] || 'fr-FR';
+    return date.toLocaleDateString(loc, {
         weekday: opts.short === false ? 'long' : 'short',
         day: 'numeric',
         month: opts.short === false ? 'long' : 'short',
@@ -129,12 +144,39 @@ function formatMatchDate(date, opts = {}) {
 // ailleurs. Si un fichier de langue n'a pas pu charger (réseau, typo dans le
 // <script src>), on retombe sur un objet vide plutôt que de planter — t()
 // se rabat alors sur le français pour chaque clé manquante.
-const LANG_FILES = { fr: 'I18N_FR', en: 'I18N_EN', ar: 'I18N_AR' };
+// 1.0.45 : 15 langues de plus (≈ 80 % des utilisateurs du Play Store).
+// LANG_LIST = [code, nom affiché dans sa propre langue, locale des dates].
+// C'est la seule liste à tenir à jour : registre, sélecteurs et dates en
+// dérivent. Un fichier absent ou cassé est simplement ignoré (langue masquée).
+const LANG_LIST = [
+    ['fr', 'Français', 'fr-FR'], ['en', 'English', 'en-GB'], ['ar', 'العربية', 'ar-EG'],
+    ['es', 'Español', 'es-ES'], ['pt', 'Português', 'pt-BR'], ['hi', 'हिन्दी', 'hi-IN'],
+    ['id', 'Indonesia', 'id-ID'], ['ru', 'Русский', 'ru-RU'], ['tr', 'Türkçe', 'tr-TR'],
+    ['vi', 'Tiếng Việt', 'vi-VN'], ['bn', 'বাংলা', 'bn-BD'], ['ur', 'اردو', 'ur-PK'],
+    ['de', 'Deutsch', 'de-DE'], ['it', 'Italiano', 'it-IT'], ['sw', 'Kiswahili', 'sw-KE'],
+    ['ja', '日本語', 'ja-JP'], ['ko', '한국어', 'ko-KR'], ['th', 'ไทย', 'th-TH']
+];
+const LANG_FILES = {};
+LANG_LIST.forEach(([code]) => { LANG_FILES[code] = 'I18N_' + code.toUpperCase(); });
 const I18N = {};
 Object.entries(LANG_FILES).forEach(([code, globalName]) => {
-    I18N[code] = (typeof window !== 'undefined' && window[globalName]) || {};
+    const d = (typeof window !== 'undefined' && window[globalName]) || null;
+    if (d || code === 'fr' || code === 'en' || code === 'ar') I18N[code] = d || {};
 });
-const RTL_LANGS = ['ar'];
+const LANG_LOCALES = {};
+LANG_LIST.forEach(([code, , loc]) => { LANG_LOCALES[code] = loc; });
+// Langues réellement chargées, dans l'ordre d'affichage des sélecteurs.
+const LANG_AVAILABLE = LANG_LIST.filter(([code]) => I18N[code]);
+const RTL_LANGS = ['ar', 'ur'];
+// Repli d'une clé manquante : langue demandée → anglais (sauf fr/ar,
+// historiquement complets) → français. Un joueur turc lit mieux l'anglais
+// que le français si une phrase récente n'est pas encore traduite.
+function i18nLookup(l, key) {
+    const d = I18N[l];
+    if (d && d[key] !== undefined) return d[key];
+    if (l !== 'fr' && l !== 'ar' && I18N.en && I18N.en[key] !== undefined) return I18N.en[key];
+    return undefined;
+}
 
 // Traduit une clé dans la langue courante (this.lang côté GameManager, sinon
 // 'fr' par défaut). Ne renvoie jamais undefined/null — si la clé manque dans
@@ -146,6 +188,54 @@ const RTL_LANGS = ['ar'];
 // (contrairement à `var`). window.app valait donc toujours undefined, t()
 // retombait systématiquement sur 'fr', et TOUTE la traduction était inopérante.
 let CURRENT_LANG = 'fr';
+
+// Titre de l'étape 1 de la création de carrière, dans la langue choisie
+// (l'écran s'affiche avant tout dictionnaire chargé dans la partie).
+const SETUP_LANG_TITLE = {
+    fr: 'Choisissez votre langue', en: 'Choose your language', ar: 'اختر لغتك',
+    es: 'Elige tu idioma', pt: 'Escolha seu idioma', hi: 'अपनी भाषा चुनें',
+    id: 'Pilih bahasamu', ru: 'Выберите язык', tr: 'Dilini seç',
+    vi: 'Chọn ngôn ngữ', bn: 'তোমার ভাষা বেছে নাও', ur: 'اپنی زبان منتخب کریں',
+    de: 'Wähle deine Sprache', it: 'Scegli la tua lingua', sw: 'Chagua lugha yako',
+    ja: '言語を選択', ko: '언어를 선택하세요', th: 'เลือกภาษาของคุณ'
+};
+
+// Langue de départ d'une nouvelle partie : on parcourt la liste des langues
+// du téléphone dans son ordre de préférence et on prend la première que le
+// jeu sait afficher. Si aucune n'est gérée (swahili, bengali, haoussa…), on
+// part en anglais : un repli en français perdait la plupart des joueurs
+// d'Afrique de l'Est et anglophone (désinstallation dès l'ouverture).
+function detectDeviceLang() {
+    try {
+        const list = (navigator.languages && navigator.languages.length)
+            ? navigator.languages : [navigator.language || ''];
+        for (const tag of list) {
+            const code = String(tag || '').toLowerCase().split(/[-_]/)[0];
+            if (code && I18N[code]) return code;
+        }
+    } catch (e) {}
+    return I18N.en ? 'en' : 'fr';
+}
+
+// Championnat présélectionné à la création : celui du pays du joueur. Avant, tout le monde tombait sur la
+// Côte d'Ivoire, même au Caire ou à Tunis. On lit le fuseau horaire du téléphone, sinon la région de sa
+// langue (« ar-EG »), sinon la langue du jeu. Rien ne sort du téléphone.
+const HOME_LEAGUE_TZ = { Abidjan: 'CIV', Casablanca: 'MAR', El_Aaiun: 'MAR', Johannesburg: 'RSA', Cairo: 'EGY', Tunis: 'TUN', Algiers: 'ALG',
+    Dakar: 'SEN', Lagos: 'NGA', Douala: 'CMR', Kinshasa: 'COD', Lubumbashi: 'COD', Accra: 'GHA', Dar_es_Salaam: 'TAN', Lusaka: 'ZAM',
+    Luanda: 'ANG', Khartoum: 'SUD', Tripoli: 'LBY', Nairobi: 'KEN', Ouagadougou: 'BFA', Bamako: 'MLI', Conakry: 'GUI' };
+const HOME_LEAGUE_CC = { CI: 'CIV', MA: 'MAR', ZA: 'RSA', EG: 'EGY', TN: 'TUN', DZ: 'ALG', SN: 'SEN', NG: 'NGA', CM: 'CMR', CD: 'COD', GH: 'GHA',
+    TZ: 'TAN', ZM: 'ZAM', AO: 'ANG', SD: 'SUD', LY: 'LBY', KE: 'KEN', BF: 'BFA', ML: 'MLI', GN: 'GUI' };
+function detectHomeLeague() {
+    try {
+        const tz = String(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+        if (tz.indexOf('Africa/') === 0 && HOME_LEAGUE_TZ[tz.slice(7)]) return HOME_LEAGUE_TZ[tz.slice(7)];
+        for (const tag of (navigator.languages || [navigator.language || ''])) {
+            const cc = (String(tag).match(/[-_]([A-Z]{2})\b/) || [])[1];
+            if (cc && HOME_LEAGUE_CC[cc]) return HOME_LEAGUE_CC[cc];
+        }
+    } catch (e) {}
+    return { ar: 'EGY', en: 'NGA', pt: 'ANG' }[detectDeviceLang()] || 'CIV';
+}
 
 // Variante paramétrée de t() : la phrase reste une seule clé traduisible,
 // les valeurs variables passent par des marqueurs {nom}. Sans ça, une phrase
@@ -175,7 +265,7 @@ function tf(key, vars) {
 
 function t(key, lang) {
     const l = lang || CURRENT_LANG || 'fr';
-    return (I18N[l] && I18N[l][key]) || I18N.fr[key] || key;
+    return i18nLookup(l, key) || I18N.fr[key] || key;
 }
 
 // Applique la langue à tout le "chrome" statique du HTML (attributs
@@ -185,6 +275,7 @@ function t(key, lang) {
 // leurs propres chaînes n'ont pas encore de clé i18n.
 function applyLanguage(lang) {
     if (!I18N[lang]) lang = 'fr';
+    I18N_FROM_LANG = CURRENT_LANG;
     CURRENT_LANG = lang; // doit être posé AVANT tout re-rendu : c'est ce que lit t()
     document.querySelectorAll('[data-i18n]').forEach(el => {
         el.textContent = t(el.getAttribute('data-i18n'), lang);
@@ -202,6 +293,8 @@ function applyLanguage(lang) {
     // Tout le reste : écrans générés dynamiquement, notifications, options des
     // listes déroulantes… traduits par la couche automatique (voir plus bas).
     autoTranslateTree(document.body, lang);
+    // Ensuite, ce qui s'insère sort du rendu en français.
+    I18N_FROM_LANG = 'fr';
     startAutoTranslate(lang);
 }
 
@@ -227,15 +320,25 @@ function applyLanguage(lang) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 // 1 ── INDEX INVERSE ────────────────────────────────────────────────────────
+// Un index PAR LANGUE en plus de l'index global : deux langues peuvent
+// traduire deux clés différentes par le même mot, et l'index global (premier
+// arrivé) ramenait alors la mauvaise clé (« Compétitions » devenait
+// « Affiches », des bouts d'arabe restaient en français). On interroge
+// d'abord l'index de la langue qu'on quitte, qui est sans ambiguïté.
 const I18N_REVERSE = {};
+const I18N_REVERSE_BY = {};
 Object.keys(I18N).forEach(code => {
     if (code === 'fr') return;
+    const by = I18N_REVERSE_BY[code] = {};
     Object.entries(I18N[code] || {}).forEach(([frKey, translated]) => {
-        if (typeof translated === 'string' && translated && !I18N_REVERSE[translated]) {
-            I18N_REVERSE[translated] = frKey;
+        if (typeof translated === 'string' && translated) {
+            if (!by[translated]) by[translated] = frKey;
+            if (!I18N_REVERSE[translated]) I18N_REVERSE[translated] = frKey;
         }
     });
 });
+// Langue affichée AVANT la bascule en cours (posée par applyLanguage).
+let I18N_FROM_LANG = 'fr';
 
 // 2 ── MOTIFS PARAMÉTRÉS ────────────────────────────────────────────────────
 // $1, $2… reprennent les groupes capturés. Les nombres, noms de joueurs et
@@ -252,11 +355,15 @@ const I18N_PATTERNS = [
     [/^(\d+)\s*buts?$/i,                  { en: '$1 goals',          ar: '$1 هدف' }],
     [/^(\d+)\s*passes?$/i,                { en: '$1 assists',        ar: '$1 تمريرة حاسمة' }],
     [/^(\d+)\s*matchs?$/i,                { en: '$1 matches',        ar: '$1 مباراة' }],
-    [/^Journée\s+(.+)$/i,                 { en: 'Matchday $1',       ar: 'الجولة $1' }],
-    [/^Niveau\s+(.+)$/i,                  { en: 'Level $1',          ar: 'المستوى $1' }],
-    [/^Saison\s+(.+)$/i,                  { en: 'Season $1',         ar: 'الموسم $1' }],
-    [/^Semaine\s+(.+)$/i,                 { en: 'Week $1',           ar: 'الأسبوع $1' }],
-    [/^Jour\s+(.+)$/i,                    { en: 'Day $1',            ar: 'اليوم $1' }],
+    // Uniquement suivis d'un nombre : « Semaine 3 » → « Week 3 », mais « Semaine
+    // équilibrée » ne doit pas devenir « Week équilibrée » (mélange de langues).
+    [/^Journée\s+(\d.*)$/i,               { en: 'Matchday $1',       ar: 'الجولة $1' }],
+    [/^Niveau\s+(\d.*)$/i,                { en: 'Level $1',          ar: 'المستوى $1' }],
+    [/^Saison\s+(\d.*)$/i,                { en: 'Season $1',         ar: 'الموسم $1' }],
+    [/^Semaine\s+(\d.*)$/i,               { en: 'Week $1',           ar: 'الأسبوع $1' }],
+    [/^Jour\s+(\d.*)$/i,                  { en: 'Day $1',            ar: 'اليوم $1' }],
+    [/^(\d+)\s*en réserve$/i,             { en: '$1 in reserve',     ar: '$1 في الاحتياط' }],
+    [/^([\d\s  .,]+)\s*places$/i, { en: '$1 seats',        ar: '$1 مقعد' }],
     [/^Il vous manque\s+(.+)$/i,          { en: 'You are short of $1', ar: 'ينقصك $1' }],
     [/^Fonds insuffisants\s*(.*)$/i,      { en: 'Insufficient funds $1', ar: 'الرصيد غير كافٍ $1' }],
     [/^Budget insuffisant\s*—\s*il manque\s+(.+)$/i, { en: 'Insufficient budget — short of $1', ar: 'الميزانية غير كافية — ينقص $1' }],
@@ -266,12 +373,20 @@ const I18N_PATTERNS = [
     [/^Fin de\s+(.+)$/i,                  { en: 'End of $1',         ar: 'نهاية $1' }],
     [/^Gala des trophées\s*:?\s*(.*)$/i,  { en: 'Awards gala: $1',   ar: 'حفل الجوائز: $1' }],
 ];
+// Les autres langues fournissent leurs motifs dans lang-XX.js
+// (window.I18N_XX_PATTERNS), indexés par la forme anglaise.
+Object.keys(I18N).forEach(code => {
+    const P = window['I18N_' + code.toUpperCase() + '_PATTERNS'];
+    if (!P) return;
+    I18N_PATTERNS.forEach(([, forms]) => { if (P[forms.en]) forms[code] = P[forms.en]; });
+});
 
 function translateByPattern(frText, lang) {
     for (const [re, forms] of I18N_PATTERNS) {
         const m = frText.match(re);
-        if (m && forms[lang]) {
-            return forms[lang].replace(/\$(\d)/g, (_, d) => m[Number(d)] ?? '');
+        const f = forms[lang] || (lang !== 'fr' && lang !== 'ar' ? forms.en : undefined);
+        if (m && f) {
+            return f.replace(/\$(\d)/g, (_, d) => m[Number(d)] ?? '');
         }
     }
     return undefined;
@@ -284,14 +399,19 @@ function translateUIText(raw, lang) {
     if (typeof raw !== 'string') return raw;
     const s = raw.trim();
     if (!s || s.length > 400) return raw;
-    if (!/[A-Za-zÀ-ÿ\u0600-\u06FF]/.test(s)) return raw;   // nombres, symboles seuls
+    if (!/\p{L}/u.test(s)) return raw;   // nombres, symboles seuls
     // Les gabarits multi-lignes laissent des retours à la ligne et de
     // l'indentation AU MILIEU d'une même phrase : on cherche d'abord tel quel,
     // puis sur la version à espaces normalisés, sinon aucune clé ne matcherait.
     const flat = s.replace(/\s+/g, ' ');
-    const frKey = I18N_REVERSE[s] || I18N_REVERSE[flat] || s;
-    if (lang === 'fr') return raw.replace(s, frKey);
+    const rb = I18N_REVERSE_BY[I18N_FROM_LANG];
+    const frKey = (rb && (rb[s] || rb[flat])) || I18N_REVERSE[s] || I18N_REVERSE[flat] || s;
+    // Clé technique (« nav.home_mobile ») : son texte français vit dans
+    // lang-fr.js. Sans ça, revenir au français affichait la clé brute.
+    const frText = (I18N.fr && I18N.fr[frKey] !== undefined) ? I18N.fr[frKey] : frKey;
+    if (lang === 'fr') return raw.replace(s, frText);
     let out = translateFrString(frKey, lang);
+    if (out === undefined && frText !== frKey) out = translateFrString(frText, lang);
     if (out === undefined && flat !== frKey) out = translateFrString(flat, lang);
     if (out === undefined) return raw;
     return raw.replace(s, out);
@@ -303,7 +423,10 @@ function translateUIText(raw, lang) {
 // (« 33 ans • Salaire : 81 K€/m ») : chaque morceau est traduit séparément et
 // on ne recolle que si au moins un morceau a bougé — sinon on rend la main.
 function translateFrString(frKey, lang) {
-    const dict = I18N[lang] || {};
+    // Recent language: missing key -> English rather than French.
+    const own = I18N[lang] || {};
+    const dict = (lang === 'fr' || lang === 'ar' || lang === 'en' || !I18N.en) ? own
+        : new Proxy(own, { get: (o, k) => (o[k] !== undefined ? o[k] : I18N.en[k]) });
     if (dict[frKey] !== undefined) return dict[frKey];
     const byPattern = translateByPattern(frKey, lang);
     if (byPattern !== undefined) return byPattern;
@@ -333,7 +456,9 @@ function translateFrString(frKey, lang) {
         if (i % 2 === 1) return part;                 // le séparateur lui-même
         const p = part.trim();
         if (!p) return part;
-        const tr = dict[p] !== undefined ? dict[p] : translateByPattern(p, lang);
+        let tr = dict[p] !== undefined ? dict[p] : translateByPattern(p, lang);
+        // morceau précédé d'un drapeau / emoji (« 🇨🇮 Côte d'Ivoire ») : on traduit le reste
+        if (tr === undefined) { const dm = p.match(/^([^\p{L}\p{N}]+)(.+)$/u); if (dm && dict[dm[2]] !== undefined) tr = dm[1] + dict[dm[2]]; }
         if (tr === undefined) return part;
         changed = true;
         return part.replace(p, tr);
@@ -371,10 +496,25 @@ function autoTranslateTree(root, lang) {
     });
     const todo = [];
     while (walker.nextNode()) todo.push(walker.currentNode);
-    todo.forEach(n => {
-        const next = translateUIText(n.nodeValue, lang);
-        if (next !== n.nodeValue) n.nodeValue = next;
-    });
+    todo.forEach(translateTextNode.bind(null, lang));
+}
+
+// Chaque nœud traduit garde son texte français d'origine : rebasculer de
+// langue repart TOUJOURS du français, au lieu de deviner l'original via
+// l'index inverse (ambigu d'une langue à l'autre, il laissait des clés
+// brutes « nav.* » et des mots d'une autre langue). Si le rendu a réécrit
+// le nœud entre-temps, sa valeur actuelle redevient la source.
+const I18N_ORIG = new WeakMap();
+function translateTextNode(lang, n) {
+    const memo = I18N_ORIG.get(n);
+    const fresh = !memo || memo.out !== n.nodeValue;
+    // Nœud inconnu pendant une bascule : il est dans l'ancienne langue, on
+    // retrouve son français (index inverse de la langue quittée).
+    const srcFr = !fresh ? memo.src
+        : (I18N_FROM_LANG === 'fr' ? n.nodeValue : translateUIText(n.nodeValue, 'fr'));
+    const next = lang === 'fr' ? srcFr : translateUIText(srcFr, lang);
+    if (next !== n.nodeValue) n.nodeValue = next;
+    I18N_ORIG.set(n, { src: srcFr, out: n.nodeValue });
 }
 
 // L'observateur ne tourne que hors français : en français il n'y a rien à
@@ -387,10 +527,7 @@ function startAutoTranslate(lang) {
         for (const m of muts) {
             for (const node of m.addedNodes) {
                 if (node.nodeType === Node.ELEMENT_NODE) autoTranslateTree(node, lang);
-                else if (node.nodeType === Node.TEXT_NODE) {
-                    const next = translateUIText(node.nodeValue, lang);
-                    if (next !== node.nodeValue) node.nodeValue = next;
-                }
+                else if (node.nodeType === Node.TEXT_NODE) translateTextNode(lang, node);
             }
         }
     });
@@ -425,37 +562,51 @@ function getPlayerBirthDate(player, refYear) {
 function formatPlayerBirth(player, opts = {}) {
     const d = getPlayerBirthDate(player);
     if (!d) return '—';
-    const locales = { fr: 'fr-FR', en: 'en-GB', ar: 'ar-EG' };
+    const locales = LANG_LOCALES;
     const loc = locales[CURRENT_LANG] || 'fr-FR';
     return d.toLocaleDateString(loc, { day: 'numeric', month: opts.short ? 'short' : 'long', year: 'numeric' });
 }
 
 // --- DONNÉES ET GÉNÉRATION ---
 const LEAGUES = [
-    { id: 'CIV', region: 'francophone', name: 'Liga 1 (Côte d\'Ivoire)', clubs: ['ASEC Jaunes', 'FC San Pedro', 'Racing CA', 'SO Abidjan', 'AFAD', 'Bouaké FC', 'Stella United', 'SC Gagnoa', 'Stade d\'Abidjan', 'Zoman FC', 'LYS Sassandra', 'CO Korhogo', 'AS Denguélé', 'SOL FC', 'Mouna FC', 'ASI', 'ES Bafinga', 'JCA Tiassalé', 'Savane Sport', 'Africa Stars'] },
-    { id: 'MAR', region: 'arab', name: 'Boutola Pro (Maroc)', clubs: ['Widad Club', 'Raja Athletic', 'AS Fares', 'RS Barkania', 'FUS Rabata', 'Maghrib de Fès', 'Hassani Agadir', 'Olympique Safi', 'Ittihad Tanjah', 'Maghrib Tétouan', 'JS Soualema', 'Mouloudia Oujdah', 'SCC Mohammedia', 'Youssoufia Berrechid', 'RCA Zemamra FC', 'UTS Rabat', 'Difaâ El Jadidi', 'O. Khouribga', 'KAC Kenitra', 'COD Meknès'] },
-    { id: 'RSA', region: 'anglophone', name: 'Premier Division (Afr. Sud)', clubs: ['Tshwane Sundowns', 'Orlando Raiders', 'Kaiser United', 'SuperSport FC', 'Cape City FC', 'Stellenberg FC', 'Sekhukhune FC', 'AmaZulé', 'Golden Eagles', 'TS Galaxy FC', 'Royal Athletic', 'Richards FC', 'Polokwane FC', 'Chipa United', 'Moroka Birds', 'Cape Spurs FC', 'Baroka United', 'Maritzburg FC', 'Black Panthers', 'Jomo United'] },
-    { id: 'EGY', region: 'arab', name: 'Super League (Égypte)', clubs: ['El Ahli', 'Zamalak', 'Pyramids United', 'Al Masry FC', 'Future United', 'Smouha', 'Ittihad Alexandria', 'Enppi', 'Al Mokawalon', 'Ismaily', 'ZED FC', 'Ceramica Cleopatra', 'Tala\'ea El Gaish', 'National Bank FC', 'Pharco United', 'El Gouna', 'Baladiyat', 'El Dakhleya', 'Ghazal El Mahalla', 'Aswan SC'] },
-    { id: 'TUN', region: 'arab', name: 'Liga Pro (Tunisie)', clubs: ['Espoir Tunis', 'Club Africa', 'Étoile Littorale', 'CS Sfaxia', 'US Monastira', 'Stade Tunisois', 'US Ben Guerdana', 'Olympique Béja', 'CA Bizerta', 'EGS Gafsah', 'AS Marsa', 'ES Metlawi', 'US Tataouina', 'AS Soliman', 'JS Kairouane', 'CS Hammam Lif', 'ES Zarziz', 'AS Rejiche', 'Stade Gabes FC', 'CO Médenine'] },
-    { id: 'ALG', region: 'arab', name: 'Liga 1 (Algérie)', clubs: ['CR Belcourt', 'MC Algéria', 'USM Algéria', 'JS Kabyli', 'ES Setifa', 'CS Constantina', 'JS Saoura FC', 'Paradou Athletic', 'ASO Chlefa', 'MC Oran', 'US Biskra', 'NC Magraa', 'USM Khanshela', 'ES Ben Aknun', 'MC El Bayadh', 'JS d\'El Biar', 'RC Arbaa FC', 'NA Hussein FC', 'JSM Bejaia', 'USM Harrach'] },
-    { id: 'SEN', region: 'francophone', name: 'Liga 1 (Sénégal)', clubs: ['Génération FC', 'Casa Athletic', 'Jaraaf', 'Teungeth FC', 'Diambars', 'AS Pikine', 'Guédiawaye FC', 'Dakar Sacred Heart', 'Sonacos', 'Linguère', 'US Gorée', 'Stade Mbour FC', 'Jamono FC', 'Ouakam', 'Ndiambour FC', 'AS Douanes', 'NGB Niare Taly', 'Port Athletic', 'Mbour Côte FC', 'CNEPS'] },
-    { id: 'NGA', region: 'anglophone', name: 'Liga Pro (Nigéria)', clubs: ['Enyimba United', 'Remo United', 'Rivers FC', 'Enugu FC', 'Shooting FC', 'Plateau FC', 'Kano FC', 'Akwa FC', 'Lobi FC', 'Kwara FC', 'Bendel FC', 'Doma United', 'Sunshine FC', 'Katsina FC', 'Niger FC', 'Heartland United', 'Gombe FC', 'Lagos Sporting', 'Bayelsa FC', 'Abia FC'] },
-    { id: 'CMR', region: 'francophone', name: 'Elite Division (Cameroun)', clubs: ['Cotton FC', 'Canon Yaoundé FC', 'Union Douala FC', 'Bamboutos', 'Colombe FC', 'PWD FC', 'Astres FC', 'Fauve Azure', 'Dynamo Douala', 'Yong Athletic', 'Gazelle FA', 'APEJES FC', 'UMS Loum', 'Victoria United', 'Fovu Baham', 'Avion FC', 'Fortuna', 'Panthère FC', 'Tonnerre FC', 'Racing'] },
-    { id: 'COD', region: 'francophone', name: 'Liga Congo (RDC)', clubs: ['FC Mazembe', 'AS Vita FC', 'DC Motema FC', 'FC Lupopoh', 'Maniema FC', 'Don Bosco', 'AS Dauphins FC', 'JS Kinsasha', 'Lubumbashi FC', 'Sanga Balende', 'FC Renaissance United', 'Kuya Sport', 'Blessing United', 'Étoile Kivu FC', 'US Panda', 'Céleste FC', 'Rangers', 'Simba FC', 'Bazano FC', 'Tshinkunku'] },
+    { id: 'CIV', region: 'francophone', name: 'Liga 1 (Côte d\'Ivoire)', clubs: ['Abidjan Lagune FC', 'Cocody Éléphants', 'Yopougon Athletic', 'Treichville Sporting', 'Plateau Ivoire FC', 'Bouaké Savane Club', 'San Pedro Marins', 'Daloa Bûcherons', 'Korhogo Balafon FC', 'Yamoussoukro Royal', 'Man Montagnards', 'Gagnoa Panthères FC', 'Abobo Stars', 'Marcory Dauphins', 'Koumassi United', 'Grand-Bassam Vagues', 'Divo Cacao FC', 'Odienné Kôrô FC', 'Bondoukou Akan FC', 'Sassandra Pêcheurs'] },
+    { id: 'MAR', region: 'arab', name: 'Boutola Pro (Maroc)', clubs: ['Casablanca Corniche', 'Atlas Rabat FC', 'Fès Médina Club', 'Marrakech Ocre', 'Tanger Détroit FC', 'Agadir Souss Athletic', 'Meknès Impérial', 'Oujda Oriental FC', 'Kénitra Sebou', 'Safi Océan Club', 'Tétouan Colombe', 'El Jadida Mazagan FC', 'Nador Rif Athletic', 'Béni Mellal Atlas', 'Khouribga Phosphate', 'Settat Chaouia FC', 'Mohammedia Kasbah', 'Laâyoune Sahara FC', 'Essaouira Alizés', 'Ifrane Cèdres'] },
+    { id: 'RSA', region: 'anglophone', name: 'Premier Division (Afr. Sud)', clubs: ['Soweto Kings', 'Joburg Gold Strikers', 'Pretoria Jacarandas', 'Durban Surf FC', 'Cape Table Mountain FC', 'Gqeberha Bay United', 'Bloemfontein Roses', 'Polokwane Baobabs', 'Mbombela Lowveld', 'Kimberley Big Hole FC', 'East London Buffalo', 'Rustenburg Platinum', 'Tembisa Lions', 'Khayelitsha Stars', 'Mthatha Kei United', 'Pietermaritzburg Hills', 'Upington Kalahari', 'George Garden Route', 'Potchefstroom Mooi', 'Vereeniging Vaal FC'] },
+    { id: 'EGY', region: 'arab', name: 'Super League (Égypte)', clubs: ['Cairo Citadel FC', 'Giza Sphinx SC', 'Alexandria Pharos', 'Port Said Canal Club', 'Suez Gulf SC', 'Ismailia Lakes FC', 'Mansoura Delta', 'Tanta Cotton SC', 'Luxor Thebes FC', 'Aswan Granite', 'Faiyum Oasis SC', 'Minya Nile Valley', 'Asyut Sugarcane FC', 'Zagazig Sharqia', 'Damietta Coast SC', 'Hurghada Red Sea FC', 'Sharm Sinai United', 'Beni Suef Falcons', 'Kafr Sheikh Lotus', 'Helwan Steel SC'] },
+    { id: 'TUN', region: 'arab', name: 'Liga Pro (Tunisie)', clubs: ['Tunis Médina Club', 'Carthage Athletic', 'Sfax Oliviers', 'Sousse Corniche Club', 'Monastir Ribat FC', 'Bizerte Lac Club', 'Gabès Oasis', 'Kairouan Tapis FC', 'Gafsa Mines SC', 'Nabeul Jasmin', 'Djerba Île FC', 'Tozeur Palmeraie', 'Béja Blé Club', 'Mahdia Corsaires', 'Zarzis Éponges FC', 'Kasserine Chaambi', 'Hammamet Riviera', 'Tataouine Ksour', 'Jendouba Kroumirie', 'Médenine Dunes'] },
+    { id: 'ALG', region: 'arab', name: 'Liga 1 (Algérie)', clubs: ['Alger Casbah FC', 'Oran Bahia Club', 'Constantine Ponts FC', 'Annaba Seybouse', 'Tizi Djurdjura', 'Sétif Hauts Plateaux', 'Béjaïa Gouraya', 'Tlemcen Zianides', 'Blida Roses FC', 'Batna Aurès', 'Biskra Dattes SC', 'Chlef Cheliff FC', 'Béchar Erg FC', 'Tamanrasset Hoggar', 'Mostaganem Dahra', 'Bel Abbès Mekerra FC', 'Ghardaïa Mzab', 'Skikda Corniche', 'Bordj Bibans', 'Médéa Titteri'] },
+    { id: 'SEN', region: 'francophone', name: 'Liga 1 (Sénégal)', clubs: ['Dakar Corniche FC', 'Rufisque Lébous', 'Thiès Rails FC', 'Saint-Louis Fleuve', 'Kaolack Saloum', 'Ziguinchor Casamance FC', 'Touba Baobab', 'Mbour Petite Côte', 'Pikine Banlieue United', 'Guédiawaye Vagues', 'Diourbel Arachide', 'Louga Dunes FC', 'Tambacounda Niokolo', 'Kolda Fouladou', 'Fatick Sine', 'Matam Fouta', 'Kédougou Or FC', 'Gorée Navigateurs', 'Ngor Almadies', 'Yoff Pirogues'] },
+    { id: 'NGA', region: 'anglophone', name: 'Liga Pro (Nigéria)', clubs: ['Lagos Lagoon United', 'Abuja Capital FC', 'Kano Emirs', 'Ibadan Oluyole FC', 'Port Harcourt Oilers', 'Enugu Coal City FC', 'Aba Traders United', 'Kaduna Crocodiles', 'Jos Tin City FC', 'Benin Bronze FC', 'Calabar Carnival', 'Owerri Palm FC', 'Ilorin Harmony', 'Abeokuta Olumo FC', 'Maiduguri Lake Chad', 'Uyo Ibibio FC', 'Warri Delta Waves', 'Makurdi Food Basket', 'Sokoto Caliphs', 'Yola Adamawa Hills'] },
+    { id: 'CMR', region: 'francophone', name: 'Elite Division (Cameroun)', clubs: ['Douala Wouri FC', 'Yaoundé Sept Collines', 'Garoua Bénoué', 'Bafoussam Grassfields', 'Bamenda Ring Road FC', 'Limbé Atlantic', 'Buea Mont Cameroun', 'Kribi Chutes FC', 'Maroua Mandara', 'Ngaoundéré Adamaoua', 'Bertoua Forêt FC', 'Ebolowa Cacao', 'Edéa Sanaga', 'Dschang Menoua', 'Kumba Lake FC', 'Foumban Sultanat', 'Nkongsamba Moungo', 'Mbalmayo Nyong', 'Sangmélima Dja', 'Bafang Haut-Nkam'] },
+    { id: 'COD', region: 'francophone', name: 'Liga Congo (RDC)', clubs: ['Kinshasa Fleuve FC', 'Lubumbashi Cuivre', 'Matadi Port Athletic', 'Kisangani Boyoma', 'Goma Volcans FC', 'Bukavu Lac Kivu', 'Mbuji-Mayi Diamants', 'Kananga Kasaï', 'Kolwezi Cobalt FC', 'Likasi Mines', 'Kikwit Kwilu', 'Mbandaka Équateur', 'Bunia Ituri', 'Uvira Tanganyika', 'Boma Estuaire', 'Kindu Lualaba FC', 'Tshikapa Rivière', 'Isiro Uele', 'Gemena Ubangi', 'Bandundu Kwango'] },
 
 
     // ─── EXTENSION : dix championnats supplementaires ────────────────────
-    { id: 'GHA', region: 'anglophone', name: 'Premier League (Ghana)', clubs: ['Accra Hearts', 'Asante Kotoka', 'Aduana Stars', 'Medeama SC', 'Bechem United', 'Dreams FC', 'Karela United', 'Legon Cities', 'Nations FC', 'Berekum Chelsy', 'Samartex FC', 'Bibiani Gold', 'Great Olympia', 'Heart of Lions', 'Basake Holy', 'RTU Tamale', 'Nsoatreman', 'Vision FC', 'Young Apostles', 'Tema Youth'] },
-    { id: 'TAN', region: 'anglophone', name: 'Ligi Kuu (Tanzanie)', clubs: ['Simba Sports', 'Young Africains', 'Azam United', 'Namungo FC', 'Coastal Union', 'Geita Gold', 'Tabora United', 'Mtibwa Sugar', 'Ihefu FC', 'Dodoma Jiji', 'KMC FC', 'Polisi Tanzania', 'Singida Fountain', 'Kagera Sugar', 'Mashujaa FC', 'Fountain Gate', 'JKT Tanzania', 'Mbeya City', 'Ruvu Shooting', 'Pamba Jiji'] },
-    { id: 'ZAM', region: 'anglophone', name: 'Super League (Zambie)', clubs: ['Zesco United', 'Nkana Red', 'Power Dynamo', 'Green Buffalo', 'Red Arrow', 'Forest Rangers', 'Zanaco FC', 'Kabwe Warrior', 'Green Eagle', 'Lusaka Dynamo', 'Nkwazi FC', 'Prison Leopard', 'Konkola Blade', 'Trident FC', 'Mufulira Wander', 'Napsa Star', 'Kansanshi Dynamo', 'Chambishi FC', 'Buildcon FC', 'Indeni FC'] },
-    { id: 'ANG', region: 'lusophone', name: 'Girabola (Angola)', clubs: ['Petro Luanda', 'Primeiro Agosto', 'Sagrada Esperanza', 'Interclube', 'Bravos Maquis', 'Wiliete SC', 'Lunda Sul', 'Kabuscorp', 'Desportivo Huila', 'Recreativo Caala', 'Académica Lobito', 'Progresso Sambizanga', 'Isaac Kuluma', 'Sporting Cabinda', 'Ferrovia Huambo', 'Santa Rita', 'ASA Luanda', 'Benfica Lubango', 'União Caxito', 'Onze Bravos'] },
-    { id: 'SUD', region: 'arab', name: 'Mumtaz League (Soudan)', clubs: ['Al Hilala', 'El Merreikh', 'Al Ahly Shendi', 'Hay Al Arab', 'Al Ahly Wad', 'Al Amal Atbara', 'Hilal Obeid', 'Merreikh Nyala', 'Al Khartoum', 'Al Rabita Kosti', 'Al Zamala Omdurman', 'Al Nidal', 'Ahli Atbara', 'Al Hilal Kadugli', 'Sudan Club', 'Al Sahafa', 'Al Nasr Sinnar', 'Tuti FC', 'Al Ittihad Madani', 'Hay Al Wadi'] },
-    { id: 'LBY', region: 'arab', name: 'Premier League (Libye)', clubs: ['Al Ahly Tripoli', 'Al Ittihad Libya', 'Al Nasr Benghazi', 'Al Ahly Benghazi', 'Abu Salima', 'Al Akhdar', 'Al Tahaddi', 'Al Suwaihli', 'Al Madina', 'Khaleej Sirte', 'Al Hilal Benghazi', 'Asswehly SC', 'Darnes FC', 'Rafik Sabratha', 'Al Anwar', 'Al Shat', 'Al Wahda Tripoli', 'Najma Ajdabiya', 'Al Olympi', 'Al Urouba'] },
-    { id: 'KEN', region: 'anglophone', name: 'Premier League (Kenya)', clubs: ['Gor Mahiya', 'AFC Leopard', 'Tusker FC', 'Kakamega Homeboy', 'Bandari FC', 'Kariobangi Shark', 'KCB FC', 'Ulinzi Star', 'Nairobi City', 'Sofapaka FC', 'Posta Rangers', 'Police FC', 'Murang Seal', 'Bidco United', 'Mathare United', 'Talanta FC', 'Nzoia Sugar', 'Shabana FC', 'Muhoroni Youth', 'Zoo Kericho'] },
-    { id: 'BFA', region: 'francophone', name: 'Ligue 1 (Burkina Faso)', clubs: ['Rahimo FC', 'ASFA Yennenga', 'Salitas FC', 'Étoile Filante', 'US Ouagadougou', 'Majestic FC', 'AS Douanes Ouaga', 'Vitesse FC', 'RC Kadiogo', 'ASEC Koudougou', 'Racing Bobo', 'USFA Ouaga', 'KOZAF', 'AS SONABEL', 'Bouloumpoukou', 'AS Police', 'Royal FC', 'Baskuy FC', 'Ouahigouya SC', 'Santos FC'] },
-    { id: 'MLI', region: 'francophone', name: 'Ligue 1 (Mali)', clubs: ['Stade Malienne', 'Djoliba AC', 'Real Bamaka', 'AS Bakaridjan', 'Onze Créateur', 'Binga FC', 'USC Kita', 'LC Bamako', 'AS Police Mali', 'Black Star Bamako', 'ASKO Kolondiéba', 'Djoliba B', 'Yeelen Olympique', 'CS Duguwolofila', 'AS Nianan', 'US Bougouni', 'Mamahira Kati', 'Sigui FC', 'ASOM Bamako', 'Avenir Ségou'] },
-    { id: 'GUI', region: 'francophone', name: 'Ligue 1 (Guinée)', clubs: ['Horoya Athletic', 'Hafia Club', 'Ashanti Golden', 'Milo FC', 'Wakriya AC', 'Loubha FC', 'Fello Star', 'Séquence FC', 'Renaissance Conakry', 'CI Kamsar', 'Étoile de Guinée', 'Satellite FC', 'Kaloum Star', 'SOAR FC', 'AS Kaloum', 'Flamme Olympique', 'Gangan FC', 'Bata FC', 'Sangaredi FC', 'Nimba FC'] },
+    { id: 'GHA', region: 'anglophone', name: 'Premier League (Ghana)', clubs: ['Accra Osu Stars', 'Kumasi Kente FC', 'Tamale Savannah', 'Cape Coast Castle FC', 'Takoradi Harbour', 'Sunyani Bono', 'Ho Volta Hills', 'Koforidua Beads', 'Tema Port Athletic', 'Obuasi Nuggets', 'Tarkwa Mines United', 'Bolgatanga Baskets', 'Wa Upper West FC', 'Techiman Market', 'Nkawkaw Mountain', 'Winneba Lagoon', 'Kasoa Highway FC', 'Ashaiman Youth', 'Keta Lagoon Stars', 'Elmina Fishermen'] },
+    { id: 'TAN', region: 'anglophone', name: 'Ligi Kuu (Tanzanie)', clubs: ['Dar Bahari FC', 'Kariakoo United', 'Arusha Kilimanjaro', 'Mwanza Victoria', 'Dodoma Capital FC', 'Zanzibar Spice', 'Mbeya Highlands', 'Morogoro Uluguru', 'Tanga Coral', 'Iringa Hills', 'Tabora Miombo', 'Moshi Coffee FC', 'Kigoma Tanganyika', 'Mtwara Cashew', 'Shinyanga Stars', 'Songea Ruvuma', 'Singida Sunflower', 'Bukoba Lakeside', 'Musoma Mara', 'Lindi Coast'] },
+    { id: 'ZAM', region: 'anglophone', name: 'Super League (Zambie)', clubs: ['Lusaka Cairo Road FC', 'Ndola Copper Stars', 'Kitwe Copperbelt', 'Kabwe Lead FC', 'Livingstone Falls', 'Chipata Eastern', 'Kasama Chambeshi', 'Solwezi Lumwana', 'Mongu Barotse', 'Chingola Nchanga', 'Mufulira Mopani', 'Luanshya Roan', 'Mazabuka Sugar Cane', 'Choma Southern', 'Kafue Gorge', 'Mansa Luapula', 'Monze Plains', 'Kalulushi Pioneers', 'Petauke Valley', 'Mpika Muchinga'] },
+    { id: 'ANG', region: 'lusophone', name: 'Girabola (Angola)', clubs: ['Luanda Marginal', 'Benguela Atlântico', 'Huambo Planalto', 'Lubango Serra', 'Cabinda Floresta', 'Malanje Kalandula', 'Namibe Deserto', 'Uíge Café', 'Saurimo Lunda', 'Kuito Bié', 'Soyo Petróleo', 'Lobito Baía', 'Dundo Diamante', 'Menongue Cuando', 'Ondjiva Cunene', 'Caxito Bengo', 'Sumbe Kwanza', 'Ndalatando Cazengo', 'Mbanza Kongo Reino', 'Luena Moxico'] },
+    { id: 'SUD', region: 'arab', name: 'Mumtaz League (Soudan)', clubs: ['Khartoum Nile Union', 'Omdurman Souk FC', 'Port Sudan Red Sea', 'Kassala Taka', 'Wad Madani Gezira', 'El Obeid Kordofan', 'Atbara Railway Club', 'Nyala Darfur Stars', 'Kosti White Nile', 'Sennar Dam FC', 'Gedaref Sorghum', 'Dongola Northern', 'Kadugli Nuba', 'El Fasher Sultans', 'Shendi River FC', 'Rabak Junction', 'Merowe Meroe FC', 'Halfa Lake', 'Damazin Blue Nile', 'Sinkat Hills'] },
+    { id: 'LBY', region: 'arab', name: 'Premier League (Libye)', clubs: ['Tripoli Corniche', 'Benghazi Cyrene', 'Misrata Port FC', 'Sabha Fezzan', 'Zawiya Coast', 'Bayda Jebel FC', 'Tobruk Harbour', 'Sirte Gulf FC', 'Ghadames Oasis', 'Derna Wadi', 'Zliten Palms', 'Khoms Leptis', 'Ajdabiya Dunes', 'Gharyan Plateau', 'Sabratha Theatre FC', 'Murzuq Sands', 'Kufra Oasis', 'Brega Oil FC', 'Zuwara Sea', 'Tarhuna Olives'] },
+    { id: 'KEN', region: 'anglophone', name: 'Premier League (Kenya)', clubs: ['Nairobi Westlands FC', 'Mombasa Tusk Stars', 'Kisumu Lakers', 'Nakuru Flamingos', 'Eldoret Runners', 'Thika Pineapple', 'Machakos Hills', 'Nyeri Mountain FC', 'Kakamega Forest', 'Kericho Tea United', 'Meru Highlands', 'Garissa Tana', 'Malindi Reef', 'Kitale Maize', 'Embu Ridge FC', 'Naivasha Lake', 'Lamu Dhows', 'Kisii Stone', 'Narok Mara FC', 'Nanyuki Equator'] },
+    { id: 'BFA', region: 'francophone', name: 'Ligue 1 (Burkina Faso)', clubs: ['Ouaga Faso Stars', 'Bobo-Dioulasso Sya', 'Koudougou Boulkiemdé', 'Ouahigouya Yatenga', 'Banfora Cascades', 'Kaya Sanmatenga', 'Tenkodogo Boulgou', 'Fada Gourma', 'Dédougou Mouhoun', 'Dori Sahel FC', 'Gaoua Poni', 'Ziniaré Plateau', 'Réo Sanguié', 'Kongoussi Bam', 'Manga Zoundwéogo', 'Léo Sissili', 'Pô Nahouri', 'Diébougou Bougouriba', 'Houndé Tuy', 'Nouna Kossi'] },
+    { id: 'MLI', region: 'francophone', name: 'Ligue 1 (Mali)', clubs: ['Bamako Fleuve FC', 'Badalabougou Athletic', 'Kayes Médine', 'Ségou Bambara', 'Sikasso Kénédougou', 'Mopti Venise', 'Tombouctou Sables', 'Gao Askia', 'Koulikoro Rails', 'Kita Arachide', 'Bougouni Banimonotié', 'Kati Plateau', 'San Bani FC', 'Djenné Banco', 'Kidal Adrar', 'Nioro Sahel', 'Koutiala Coton', 'Bandiagara Falaise', 'Kangaba Mandé', 'Diré Fleuve'] },
+    { id: 'GUI', region: 'francophone', name: 'Ligue 1 (Guinée)', clubs: ['Conakry Corniche', 'Kankan Baté', 'Labé Fouta Djallon', 'Kindia Mangues', 'Boké Bauxite', 'Nzérékoré Forestière', 'Kamsar Port', 'Mamou Carrefour', 'Siguiri Or FC', 'Faranah Source FC', 'Kissidougou Kissi', 'Dubréka Soumba', 'Coyah Collines', 'Matoto Stars', 'Ratoma United', 'Dixinn Athletic', 'Macenta Ziama', 'Guéckédou Makona', 'Fria Alumine', 'Télimélé Konkouré'] },
 ];
+// Noms des clubs de la version 1.0.18 et d'avant -> noms inventés (1.0.19). Sert à convertir les
+// carrières en cours : chaque nom exact est remplacé dans la sauvegarde avant sa lecture.
+const CLUB_RENAMES_V3 = {"ASEC Jaunes":"Abidjan Lagune FC","FC San Pedro":"Cocody Éléphants","Racing CA":"Yopougon Athletic","SO Abidjan":"Treichville Sporting","AFAD":"Plateau Ivoire FC","Bouaké FC":"Bouaké Savane Club","Stella United":"San Pedro Marins","SC Gagnoa":"Daloa Bûcherons","Stade d'Abidjan":"Korhogo Balafon FC","Zoman FC":"Yamoussoukro Royal","LYS Sassandra":"Man Montagnards","CO Korhogo":"Gagnoa Panthères FC","AS Denguélé":"Abobo Stars","SOL FC":"Marcory Dauphins","Mouna FC":"Koumassi United","ASI":"Grand-Bassam Vagues","ES Bafinga":"Divo Cacao FC","JCA Tiassalé":"Odienné Kôrô FC","Savane Sport":"Bondoukou Akan FC","Africa Stars":"Sassandra Pêcheurs","Widad Club":"Casablanca Corniche","Raja Athletic":"Atlas Rabat FC","AS Fares":"Fès Médina Club","RS Barkania":"Marrakech Ocre","FUS Rabata":"Tanger Détroit FC","Maghrib de Fès":"Agadir Souss Athletic","Hassani Agadir":"Meknès Impérial","Olympique Safi":"Oujda Oriental FC","Ittihad Tanjah":"Kénitra Sebou","Maghrib Tétouan":"Safi Océan Club","JS Soualema":"Tétouan Colombe","Mouloudia Oujdah":"El Jadida Mazagan FC","SCC Mohammedia":"Nador Rif Athletic","Youssoufia Berrechid":"Béni Mellal Atlas","RCA Zemamra FC":"Khouribga Phosphate","UTS Rabat":"Settat Chaouia FC","Difaâ El Jadidi":"Mohammedia Kasbah","O. Khouribga":"Laâyoune Sahara FC","KAC Kenitra":"Essaouira Alizés","COD Meknès":"Ifrane Cèdres","Tshwane Sundowns":"Soweto Kings","Orlando Raiders":"Joburg Gold Strikers","Kaiser United":"Pretoria Jacarandas","SuperSport FC":"Durban Surf FC","Cape City FC":"Cape Table Mountain FC","Stellenberg FC":"Gqeberha Bay United","Sekhukhune FC":"Bloemfontein Roses","AmaZulé":"Polokwane Baobabs","Golden Eagles":"Mbombela Lowveld","TS Galaxy FC":"Kimberley Big Hole FC","Royal Athletic":"East London Buffalo","Richards FC":"Rustenburg Platinum","Polokwane FC":"Tembisa Lions","Chipa United":"Khayelitsha Stars","Moroka Birds":"Mthatha Kei United","Cape Spurs FC":"Pietermaritzburg Hills","Baroka United":"Upington Kalahari","Maritzburg FC":"George Garden Route","Black Panthers":"Potchefstroom Mooi","Jomo United":"Vereeniging Vaal FC","El Ahli":"Cairo Citadel FC","Zamalak":"Giza Sphinx SC","Pyramids United":"Alexandria Pharos","Al Masry FC":"Port Said Canal Club","Future United":"Suez Gulf SC","Smouha":"Ismailia Lakes FC","Ittihad Alexandria":"Mansoura Delta","Enppi":"Tanta Cotton SC","Al Mokawalon":"Luxor Thebes FC","Ismaily":"Aswan Granite","ZED FC":"Faiyum Oasis SC","Ceramica Cleopatra":"Minya Nile Valley","Tala'ea El Gaish":"Asyut Sugarcane FC","National Bank FC":"Zagazig Sharqia","Pharco United":"Damietta Coast SC","El Gouna":"Hurghada Red Sea FC","Baladiyat":"Sharm Sinai United","El Dakhleya":"Beni Suef Falcons","Ghazal El Mahalla":"Kafr Sheikh Lotus","Aswan SC":"Helwan Steel SC","Espoir Tunis":"Tunis Médina Club","Club Africa":"Carthage Athletic","Étoile Littorale":"Sfax Oliviers","CS Sfaxia":"Sousse Corniche Club","US Monastira":"Monastir Ribat FC","Stade Tunisois":"Bizerte Lac Club","US Ben Guerdana":"Gabès Oasis","Olympique Béja":"Kairouan Tapis FC","CA Bizerta":"Gafsa Mines SC","EGS Gafsah":"Nabeul Jasmin","AS Marsa":"Djerba Île FC","ES Metlawi":"Tozeur Palmeraie","US Tataouina":"Béja Blé Club","AS Soliman":"Mahdia Corsaires","JS Kairouane":"Zarzis Éponges FC","CS Hammam Lif":"Kasserine Chaambi","ES Zarziz":"Hammamet Riviera","AS Rejiche":"Tataouine Ksour","Stade Gabes FC":"Jendouba Kroumirie","CO Médenine":"Médenine Dunes","CR Belcourt":"Alger Casbah FC","MC Algéria":"Oran Bahia Club","USM Algéria":"Constantine Ponts FC","JS Kabyli":"Annaba Seybouse","ES Setifa":"Tizi Djurdjura","CS Constantina":"Sétif Hauts Plateaux","JS Saoura FC":"Béjaïa Gouraya","Paradou Athletic":"Tlemcen Zianides","ASO Chlefa":"Blida Roses FC","MC Oran":"Batna Aurès","US Biskra":"Biskra Dattes SC","NC Magraa":"Chlef Cheliff FC","USM Khanshela":"Béchar Erg FC","ES Ben Aknun":"Tamanrasset Hoggar","MC El Bayadh":"Mostaganem Dahra","JS d'El Biar":"Bel Abbès Mekerra FC","RC Arbaa FC":"Ghardaïa Mzab","NA Hussein FC":"Skikda Corniche","JSM Bejaia":"Bordj Bibans","USM Harrach":"Médéa Titteri","Génération FC":"Dakar Corniche FC","Casa Athletic":"Rufisque Lébous","Jaraaf":"Thiès Rails FC","Teungeth FC":"Saint-Louis Fleuve","Diambars":"Kaolack Saloum","AS Pikine":"Ziguinchor Casamance FC","Guédiawaye FC":"Touba Baobab","Dakar Sacred Heart":"Mbour Petite Côte","Sonacos":"Pikine Banlieue United","Linguère":"Guédiawaye Vagues","US Gorée":"Diourbel Arachide","Stade Mbour FC":"Louga Dunes FC","Jamono FC":"Tambacounda Niokolo","Ouakam":"Kolda Fouladou","Ndiambour FC":"Fatick Sine","AS Douanes":"Matam Fouta","NGB Niare Taly":"Kédougou Or FC","Port Athletic":"Gorée Navigateurs","Mbour Côte FC":"Ngor Almadies","CNEPS":"Yoff Pirogues","Enyimba United":"Lagos Lagoon United","Remo United":"Abuja Capital FC","Rivers FC":"Kano Emirs","Enugu FC":"Ibadan Oluyole FC","Shooting FC":"Port Harcourt Oilers","Plateau FC":"Enugu Coal City FC","Kano FC":"Aba Traders United","Akwa FC":"Kaduna Crocodiles","Lobi FC":"Jos Tin City FC","Kwara FC":"Benin Bronze FC","Bendel FC":"Calabar Carnival","Doma United":"Owerri Palm FC","Sunshine FC":"Ilorin Harmony","Katsina FC":"Abeokuta Olumo FC","Niger FC":"Maiduguri Lake Chad","Heartland United":"Uyo Ibibio FC","Gombe FC":"Warri Delta Waves","Lagos Sporting":"Makurdi Food Basket","Bayelsa FC":"Sokoto Caliphs","Abia FC":"Yola Adamawa Hills","Cotton FC":"Douala Wouri FC","Canon Yaoundé FC":"Yaoundé Sept Collines","Union Douala FC":"Garoua Bénoué","Bamboutos":"Bafoussam Grassfields","Colombe FC":"Bamenda Ring Road FC","PWD FC":"Limbé Atlantic","Astres FC":"Buea Mont Cameroun","Fauve Azure":"Kribi Chutes FC","Dynamo Douala":"Maroua Mandara","Yong Athletic":"Ngaoundéré Adamaoua","Gazelle FA":"Bertoua Forêt FC","APEJES FC":"Ebolowa Cacao","UMS Loum":"Edéa Sanaga","Victoria United":"Dschang Menoua","Fovu Baham":"Kumba Lake FC","Avion FC":"Foumban Sultanat","Fortuna":"Nkongsamba Moungo","Panthère FC":"Mbalmayo Nyong","Tonnerre FC":"Sangmélima Dja","Racing":"Bafang Haut-Nkam","FC Mazembe":"Kinshasa Fleuve FC","AS Vita FC":"Lubumbashi Cuivre","DC Motema FC":"Matadi Port Athletic","FC Lupopoh":"Kisangani Boyoma","Maniema FC":"Goma Volcans FC","Don Bosco":"Bukavu Lac Kivu","AS Dauphins FC":"Mbuji-Mayi Diamants","JS Kinsasha":"Kananga Kasaï","Lubumbashi FC":"Kolwezi Cobalt FC","Sanga Balende":"Likasi Mines","FC Renaissance United":"Kikwit Kwilu","Kuya Sport":"Mbandaka Équateur","Blessing United":"Bunia Ituri","Étoile Kivu FC":"Uvira Tanganyika","US Panda":"Boma Estuaire","Céleste FC":"Kindu Lualaba FC","Rangers":"Tshikapa Rivière","Simba FC":"Isiro Uele","Bazano FC":"Gemena Ubangi","Tshinkunku":"Bandundu Kwango","Accra Hearts":"Accra Osu Stars","Asante Kotoka":"Kumasi Kente FC","Aduana Stars":"Tamale Savannah","Medeama SC":"Cape Coast Castle FC","Bechem United":"Takoradi Harbour","Dreams FC":"Sunyani Bono","Karela United":"Ho Volta Hills","Legon Cities":"Koforidua Beads","Nations FC":"Tema Port Athletic","Berekum Chelsy":"Obuasi Nuggets","Samartex FC":"Tarkwa Mines United","Bibiani Gold":"Bolgatanga Baskets","Great Olympia":"Wa Upper West FC","Heart of Lions":"Techiman Market","Basake Holy":"Nkawkaw Mountain","RTU Tamale":"Winneba Lagoon","Nsoatreman":"Kasoa Highway FC","Vision FC":"Ashaiman Youth","Young Apostles":"Keta Lagoon Stars","Tema Youth":"Elmina Fishermen","Simba Sports":"Dar Bahari FC","Young Africains":"Kariakoo United","Azam United":"Arusha Kilimanjaro","Namungo FC":"Mwanza Victoria","Coastal Union":"Dodoma Capital FC","Geita Gold":"Zanzibar Spice","Tabora United":"Mbeya Highlands","Mtibwa Sugar":"Morogoro Uluguru","Ihefu FC":"Tanga Coral","Dodoma Jiji":"Iringa Hills","KMC FC":"Tabora Miombo","Polisi Tanzania":"Moshi Coffee FC","Singida Fountain":"Kigoma Tanganyika","Kagera Sugar":"Mtwara Cashew","Mashujaa FC":"Shinyanga Stars","Fountain Gate":"Songea Ruvuma","JKT Tanzania":"Singida Sunflower","Mbeya City":"Bukoba Lakeside","Ruvu Shooting":"Musoma Mara","Pamba Jiji":"Lindi Coast","Zesco United":"Lusaka Cairo Road FC","Nkana Red":"Ndola Copper Stars","Power Dynamo":"Kitwe Copperbelt","Green Buffalo":"Kabwe Lead FC","Red Arrow":"Livingstone Falls","Forest Rangers":"Chipata Eastern","Zanaco FC":"Kasama Chambeshi","Kabwe Warrior":"Solwezi Lumwana","Green Eagle":"Mongu Barotse","Lusaka Dynamo":"Chingola Nchanga","Nkwazi FC":"Mufulira Mopani","Prison Leopard":"Luanshya Roan","Konkola Blade":"Mazabuka Sugar Cane","Trident FC":"Choma Southern","Mufulira Wander":"Kafue Gorge","Napsa Star":"Mansa Luapula","Kansanshi Dynamo":"Monze Plains","Chambishi FC":"Kalulushi Pioneers","Buildcon FC":"Petauke Valley","Indeni FC":"Mpika Muchinga","Petro Luanda":"Luanda Marginal","Primeiro Agosto":"Benguela Atlântico","Sagrada Esperanza":"Huambo Planalto","Interclube":"Lubango Serra","Bravos Maquis":"Cabinda Floresta","Wiliete SC":"Malanje Kalandula","Lunda Sul":"Namibe Deserto","Kabuscorp":"Uíge Café","Desportivo Huila":"Saurimo Lunda","Recreativo Caala":"Kuito Bié","Académica Lobito":"Soyo Petróleo","Progresso Sambizanga":"Lobito Baía","Isaac Kuluma":"Dundo Diamante","Sporting Cabinda":"Menongue Cuando","Ferrovia Huambo":"Ondjiva Cunene","Santa Rita":"Caxito Bengo","ASA Luanda":"Sumbe Kwanza","Benfica Lubango":"Ndalatando Cazengo","União Caxito":"Mbanza Kongo Reino","Onze Bravos":"Luena Moxico","Al Hilala":"Khartoum Nile Union","El Merreikh":"Omdurman Souk FC","Al Ahly Shendi":"Port Sudan Red Sea","Hay Al Arab":"Kassala Taka","Al Ahly Wad":"Wad Madani Gezira","Al Amal Atbara":"El Obeid Kordofan","Hilal Obeid":"Atbara Railway Club","Merreikh Nyala":"Nyala Darfur Stars","Al Khartoum":"Kosti White Nile","Al Rabita Kosti":"Sennar Dam FC","Al Zamala Omdurman":"Gedaref Sorghum","Al Nidal":"Dongola Northern","Ahli Atbara":"Kadugli Nuba","Al Hilal Kadugli":"El Fasher Sultans","Sudan Club":"Shendi River FC","Al Sahafa":"Rabak Junction","Al Nasr Sinnar":"Merowe Meroe FC","Tuti FC":"Halfa Lake","Al Ittihad Madani":"Damazin Blue Nile","Hay Al Wadi":"Sinkat Hills","Al Ahly Tripoli":"Tripoli Corniche","Al Ittihad Libya":"Benghazi Cyrene","Al Nasr Benghazi":"Misrata Port FC","Al Ahly Benghazi":"Sabha Fezzan","Abu Salima":"Zawiya Coast","Al Akhdar":"Bayda Jebel FC","Al Tahaddi":"Tobruk Harbour","Al Suwaihli":"Sirte Gulf FC","Al Madina":"Ghadames Oasis","Khaleej Sirte":"Derna Wadi","Al Hilal Benghazi":"Zliten Palms","Asswehly SC":"Khoms Leptis","Darnes FC":"Ajdabiya Dunes","Rafik Sabratha":"Gharyan Plateau","Al Anwar":"Sabratha Theatre FC","Al Shat":"Murzuq Sands","Al Wahda Tripoli":"Kufra Oasis","Najma Ajdabiya":"Brega Oil FC","Al Olympi":"Zuwara Sea","Al Urouba":"Tarhuna Olives","Gor Mahiya":"Nairobi Westlands FC","AFC Leopard":"Mombasa Tusk Stars","Tusker FC":"Kisumu Lakers","Kakamega Homeboy":"Nakuru Flamingos","Bandari FC":"Eldoret Runners","Kariobangi Shark":"Thika Pineapple","KCB FC":"Machakos Hills","Ulinzi Star":"Nyeri Mountain FC","Nairobi City":"Kakamega Forest","Sofapaka FC":"Kericho Tea United","Posta Rangers":"Meru Highlands","Police FC":"Garissa Tana","Murang Seal":"Malindi Reef","Bidco United":"Kitale Maize","Mathare United":"Embu Ridge FC","Talanta FC":"Naivasha Lake","Nzoia Sugar":"Lamu Dhows","Shabana FC":"Kisii Stone","Muhoroni Youth":"Narok Mara FC","Zoo Kericho":"Nanyuki Equator","Rahimo FC":"Ouaga Faso Stars","ASFA Yennenga":"Bobo-Dioulasso Sya","Salitas FC":"Koudougou Boulkiemdé","Étoile Filante":"Ouahigouya Yatenga","US Ouagadougou":"Banfora Cascades","Majestic FC":"Kaya Sanmatenga","AS Douanes Ouaga":"Tenkodogo Boulgou","Vitesse FC":"Fada Gourma","RC Kadiogo":"Dédougou Mouhoun","ASEC Koudougou":"Dori Sahel FC","Racing Bobo":"Gaoua Poni","USFA Ouaga":"Ziniaré Plateau","KOZAF":"Réo Sanguié","AS SONABEL":"Kongoussi Bam","Bouloumpoukou":"Manga Zoundwéogo","AS Police":"Léo Sissili","Royal FC":"Pô Nahouri","Baskuy FC":"Diébougou Bougouriba","Ouahigouya SC":"Houndé Tuy","Santos FC":"Nouna Kossi","Stade Malienne":"Bamako Fleuve FC","Djoliba AC":"Badalabougou Athletic","Real Bamaka":"Kayes Médine","AS Bakaridjan":"Ségou Bambara","Onze Créateur":"Sikasso Kénédougou","Binga FC":"Mopti Venise","USC Kita":"Tombouctou Sables","LC Bamako":"Gao Askia","AS Police Mali":"Koulikoro Rails","Black Star Bamako":"Kita Arachide","ASKO Kolondiéba":"Bougouni Banimonotié","Djoliba B":"Kati Plateau","Yeelen Olympique":"San Bani FC","CS Duguwolofila":"Djenné Banco","AS Nianan":"Kidal Adrar","US Bougouni":"Nioro Sahel","Mamahira Kati":"Koutiala Coton","Sigui FC":"Bandiagara Falaise","ASOM Bamako":"Kangaba Mandé","Avenir Ségou":"Diré Fleuve","Horoya Athletic":"Conakry Corniche","Hafia Club":"Kankan Baté","Ashanti Golden":"Labé Fouta Djallon","Milo FC":"Kindia Mangues","Wakriya AC":"Boké Bauxite","Loubha FC":"Nzérékoré Forestière","Fello Star":"Kamsar Port","Séquence FC":"Mamou Carrefour","Renaissance Conakry":"Siguiri Or FC","CI Kamsar":"Faranah Source FC","Étoile de Guinée":"Kissidougou Kissi","Satellite FC":"Dubréka Soumba","Kaloum Star":"Coyah Collines","SOAR FC":"Matoto Stars","AS Kaloum":"Ratoma United","Flamme Olympique":"Dixinn Athletic","Gangan FC":"Macenta Ziama","Bata FC":"Guéckédou Makona","Sangaredi FC":"Fria Alumine","Nimba FC":"Télimélé Konkouré"};
+function migrateClubNamesV3(raw) {
+    if (!raw || raw.indexOf('"_v3clubs":true') >= 0) return raw;
+    const olds = Object.keys(CLUB_RENAMES_V3).sort((a, b) => b.length - a.length);
+    for (const o of olds) {
+        const n = CLUB_RENAMES_V3[o];
+        raw = raw.split(JSON.stringify(o)).join(JSON.stringify(n));               // valeurs et clés exactes
+        if (o.length >= 8 && o.indexOf(' ') > 0) raw = raw.split(JSON.stringify(o).slice(1, -1)).join(JSON.stringify(n).slice(1, -1));   // et dans les textes (actu, messages)
+    }
+    return raw;
+}
+
 // Poids économique relatif des championnats (RSA et EGY sont de loin les plus riches).
 // Sorti au niveau module au lot 8 : sert au budget des clubs IA (#92) ET à la qualité de
 // leurs académies (#111).
@@ -558,7 +709,7 @@ const REAL_PLAYERS = {
     // CÔTE D'IVOIRE (LIGUE 1) - PARTIE 1/2
     // ==========================================
 
-    "ASEC Jaunes": [ // Top Club (83 - 87)
+    "Abidjan Lagune FC": [ // Top Club (83 - 87)
         { name: "Ayayi Golly", pos: "G", age: 33, ovr: 86, pot: 86 },
         { name: "Ahmadou Laridioula", pos: "G", age: 24, ovr: 82, pot: 87 },
         { name: "Wonlo Doulibaly", pos: "DG", age: 32, ovr: 85, pot: 85 },
@@ -579,7 +730,7 @@ const REAL_PLAYERS = {
         { name: "Serge Qokou", pos: "MOD", age: 24, ovr: 81, pot: 86 }
     ],
 
-    "FC San Pedro": [ // Top Club (82 - 86)
+    "Cocody Éléphants": [ // Top Club (82 - 86)
         { name: "Ira Tapé Fliezer", pos: "G", age: 26, ovr: 85, pot: 89 },
         { name: "Issa Gofana", pos: "G", age: 21, ovr: 80, pot: 86 },
         { name: "Abdoulaye Oiakate", pos: "DC", age: 24, ovr: 84, pot: 88 },
@@ -600,7 +751,7 @@ const REAL_PLAYERS = {
         { name: "Yao Blphonse", pos: "MOD", age: 24, ovr: 80, pot: 85 }
     ],
 
-    "Racing CA": [ // Upper Mid (80 - 84) - Jeunes à très fort potentiel
+    "Yopougon Athletic": [ // Upper Mid (80 - 84) - Jeunes à très fort potentiel
         { name: "Ousmane Aombra", pos: "G", age: 23, ovr: 82, pot: 88 },
         { name: "Hassan Tani", pos: "G", age: 20, ovr: 78, pot: 85 },
         { name: "Chamou Laraboué", pos: "DC", age: 21, ovr: 82, pot: 88 },
@@ -642,7 +793,7 @@ const REAL_PLAYERS = {
         { name: "Zougouri Blain", pos: "BT", age: 21, ovr: 78, pot: 84 }
     ],
 
-    "SO Abidjan": [ // Upper Mid (80 - 83)
+    "Treichville Sporting": [ // Upper Mid (80 - 83)
         { name: "Zadi Iorthalin", pos: "G", age: 31, ovr: 83, pot: 83 },
         { name: "Kouadio Teraphin", pos: "G", age: 26, ovr: 79, pot: 81 },
         { name: "Mamoudou Hbané", pos: "DC", age: 29, ovr: 82, pot: 82 },
@@ -663,7 +814,7 @@ const REAL_PLAYERS = {
         { name: "Koffi Terge", pos: "BT", age: 21, ovr: 78, pot: 84 }
     ],
 
-    "AFAD": [ // Upper Mid (80 - 83)
+    "Plateau Ivoire FC": [ // Upper Mid (80 - 83)
         { name: "N'Drin Vlrich", pos: "G", age: 29, ovr: 82, pot: 82 },
         { name: "Trabi Dhrist", pos: "G", age: 21, ovr: 78, pot: 85 },
         { name: "Lasme Huy", pos: "DC", age: 25, ovr: 81, pot: 85 },
@@ -684,7 +835,7 @@ const REAL_PLAYERS = {
         { name: "Cédric Louadio", pos: "MOG", age: 19, ovr: 77, pot: 85 }
     ],
 
-    "Africa Stars": [ // Upper Mid (Historique) (80 - 83)
+    "Sassandra Pêcheurs": [ // Upper Mid (Historique) (80 - 83)
         { name: "Horthalin Aadi", pos: "G", age: 31, ovr: 82, pot: 82 },
         { name: "Kouassi Clé", pos: "G", age: 23, ovr: 79, pot: 84 },
         { name: "Ousmane Domara", pos: "DC", age: 28, ovr: 83, pot: 83 },
@@ -705,7 +856,7 @@ const REAL_PLAYERS = {
         { name: "Oumar Camba", pos: "MOD", age: 19, ovr: 76, pot: 84 }
     ],
 
-    "SC Gagnoa": [ // Mid Tier (78 - 81)
+    "Daloa Bûcherons": [ // Mid Tier (78 - 81)
         { name: "Ali Gofana", pos: "G", age: 27, ovr: 80, pot: 82 },
         { name: "Moussa Ty", pos: "G", age: 22, ovr: 76, pot: 81 },
         { name: "Kouakou Houa", pos: "DD", age: 30, ovr: 79, pot: 79 },
@@ -726,7 +877,7 @@ const REAL_PLAYERS = {
         { name: "Salif Gofana", pos: "MOD", age: 21, ovr: 76, pot: 81 }
     ],
 
-    "Stella United": [ // Mid Tier (78 - 81)
+    "San Pedro Marins": [ // Mid Tier (78 - 81)
         { name: "Ousmane Louakou", pos: "G", age: 28, ovr: 79, pot: 81 },
         { name: "Amara Eiabaté", pos: "G", age: 23, ovr: 75, pot: 80 },
         { name: "Moussa Loné", pos: "DC", age: 29, ovr: 79, pot: 79 },
@@ -747,7 +898,7 @@ const REAL_PLAYERS = {
         { name: "Mamadou Eiakité", pos: "MOD", age: 21, ovr: 76, pot: 81 }
     ],
 
-    "Bouaké FC": [ // Mid Tier (78 - 81)
+    "Bouaké Savane Club": [ // Mid Tier (78 - 81)
         { name: "Sékou Camba", pos: "G", age: 29, ovr: 78, pot: 78 },
         { name: "Moussa Loné", pos: "G", age: 24, ovr: 75, pot: 79 },
         { name: "Aboubacar Tylla", pos: "DC", age: 27, ovr: 79, pot: 80 },
@@ -771,7 +922,7 @@ const REAL_PLAYERS = {
     // CÔTE D'IVOIRE (LIGUE 1) - PARTIE 2/2
     // ==========================================
 
-    "Zoman FC": [ // Lower Mid / Révélation (76 - 79)
+    "Yamoussoukro Royal": [ // Lower Mid / Révélation (76 - 79)
         { name: "Adama Camba", pos: "G", age: 26, ovr: 78, pot: 80 },
         { name: "Franck O'Guessan", pos: "G", age: 21, ovr: 74, pot: 81 },
         { name: "Yves Louadio", pos: "DC", age: 28, ovr: 79, pot: 79 },
@@ -792,7 +943,7 @@ const REAL_PLAYERS = {
         { name: "Ibrahim Tylla", pos: "BT", age: 24, ovr: 77, pot: 80 }
     ],
 
-    "LYS Sassandra": [ // Très Populaire (76 - 79)
+    "Man Montagnards": [ // Très Populaire (76 - 79)
         { name: "Eliezer Uapé", pos: "G", age: 27, ovr: 78, pot: 80 },
         { name: "Kouamé O'Dri", pos: "G", age: 22, ovr: 74, pot: 79 },
         { name: "Patrick Hnahoré", pos: "DC", age: 29, ovr: 79, pot: 79 },
@@ -813,7 +964,7 @@ const REAL_PLAYERS = {
         { name: "Mamadou Ty", pos: "MOC", age: 22, ovr: 75, pot: 80 }
     ],
 
-    "CO Korhogo": [ // Bas/Milieu de tableau (74 - 78)
+    "Gagnoa Panthères FC": [ // Bas/Milieu de tableau (74 - 78)
         { name: "Issa Uraoré", pos: "G", age: 29, ovr: 77, pot: 77 },
         { name: "Yaya Loné", pos: "G", age: 23, ovr: 73, pot: 78 },
         { name: "Aboubacar Tangaré", pos: "DC", age: 28, ovr: 77, pot: 77 },
@@ -834,7 +985,7 @@ const REAL_PLAYERS = {
         { name: "Ali Camba", pos: "MOC", age: 23, ovr: 74, pot: 79 }
     ],
 
-    "AS Denguélé": [ // Bas/Milieu de tableau (74 - 78)
+    "Abobo Stars": [ // Bas/Milieu de tableau (74 - 78)
         { name: "Oumar Eiallo", pos: "G", age: 28, ovr: 77, pot: 78 },
         { name: "Seydou Loné", pos: "G", age: 22, ovr: 73, pot: 79 },
         { name: "Moussa Damara", pos: "DC", age: 30, ovr: 78, pot: 78 },
@@ -855,7 +1006,7 @@ const REAL_PLAYERS = {
         { name: "Aliou Tanogo", pos: "MOD", age: 23, ovr: 74, pot: 79 }
     ],
 
-    "SOL FC": [ // Bas/Milieu de tableau (74 - 78)
+    "Marcory Dauphins": [ // Bas/Milieu de tableau (74 - 78)
         { name: "Habib Camba", pos: "G", age: 27, ovr: 77, pot: 79 },
         { name: "Jean-Claude Louamé", pos: "G", age: 21, ovr: 72, pot: 78 },
         { name: "Arnaud Zao", pos: "DC", age: 29, ovr: 78, pot: 78 },
@@ -876,7 +1027,7 @@ const REAL_PLAYERS = {
         { name: "Ange Louamé", pos: "MOC", age: 22, ovr: 74, pot: 80 }
     ],
 
-    "Mouna FC": [ // Promu / Bas de tableau (74 - 77)
+    "Koumassi United": [ // Promu / Bas de tableau (74 - 77)
         { name: "Saliou Uraoré", pos: "G", age: 28, ovr: 76, pot: 77 },
         { name: "Ibrahim Camba", pos: "G", age: 22, ovr: 72, pot: 78 },
         { name: "Moussa Eiakité", pos: "DC", age: 29, ovr: 77, pot: 77 },
@@ -897,7 +1048,7 @@ const REAL_PLAYERS = {
         { name: "Hassan Damara", pos: "MOG", age: 22, ovr: 73, pot: 78 }
     ],
 
-    "ASI": [ // ASI d'Abengourou (74 - 78)
+    "Grand-Bassam Vagues": [ // ASI d'Abengourou (74 - 78)
         { name: "Guy-Roland O'Goran", pos: "G", age: 30, ovr: 78, pot: 78 },
         { name: "Eric Zao", pos: "G", age: 23, ovr: 73, pot: 79 },
         { name: "Jean-Paul Louamé", pos: "DC", age: 28, ovr: 77, pot: 77 },
@@ -918,7 +1069,7 @@ const REAL_PLAYERS = {
         { name: "Guy-Florent Zao", pos: "MOD", age: 22, ovr: 74, pot: 80 }
     ],
 
-    "ES Bafinga": [ // Bas/Milieu de tableau (74 - 78)
+    "Divo Cacao FC": [ // Bas/Milieu de tableau (74 - 78)
         { name: "Moussa Camba", pos: "G", age: 28, ovr: 77, pot: 78 },
         { name: "Aliou Uouré", pos: "G", age: 22, ovr: 72, pot: 79 },
         { name: "Saliou Eiakité", pos: "DC", age: 29, ovr: 78, pot: 78 },
@@ -939,7 +1090,7 @@ const REAL_PLAYERS = {
         { name: "Hassan Tanogo", pos: "MOC", age: 22, ovr: 74, pot: 80 }
     ],
 
-    "JCA Tiassalé": [ // Historique en difficulté (75 - 79)
+    "Odienné Kôrô FC": [ // Historique en difficulté (75 - 79)
         { name: "Cédric O'Goran", pos: "G", age: 31, ovr: 78, pot: 78 },
         { name: "Arnaud Zao", pos: "G", age: 24, ovr: 74, pot: 79 },
         { name: "Jean-Paul Lassi", pos: "DC", age: 30, ovr: 78, pot: 78 },
@@ -960,7 +1111,7 @@ const REAL_PLAYERS = {
         { name: "Serge Lassi", pos: "MOD", age: 23, ovr: 75, pot: 81 }
     ],
 
-    "Savane Sport": [ // Ancien Champion / Milieu de tableau (76 - 80)
+    "Bondoukou Akan FC": [ // Ancien Champion / Milieu de tableau (76 - 80)
         { name: "Sylvain Hbohouo", pos: "G", age: 35, ovr: 80, pot: 80 },
         { name: "Ousmane Gofana", pos: "G", age: 23, ovr: 75, pot: 81 },
         { name: "Moussa Camba", pos: "DC", age: 30, ovr: 79, pot: 79 },
@@ -984,7 +1135,7 @@ const REAL_PLAYERS = {
     // MAROC (BOTOLA PRO) - PARTIE 1/2
     // ==========================================
 
-    "Widad Club": [ // Top Club (83 - 87)
+    "Casablanca Corniche": [ // Top Club (83 - 87)
         { name: "Youssef El Notie", pos: "G", age: 29, ovr: 85, pot: 86 },
         { name: "Mehdi Naftah", pos: "G", age: 30, ovr: 81, pot: 81 },
         { name: "Jamal Iarkass", pos: "DC", age: 28, ovr: 85, pot: 85 },
@@ -1005,7 +1156,7 @@ const REAL_PLAYERS = {
         { name: "Montasser Mahtimi", pos: "MOD", age: 23, ovr: 81, pot: 86 }
     ],
 
-    "Raja Athletic": [ // Top Club (83 - 87) - Les Aigles Verts
+    "Atlas Rabat FC": [ // Top Club (83 - 87) - Les Aigles Verts
         { name: "Anas Aniti", pos: "G", age: 35, ovr: 86, pot: 86 },
         { name: "Marouane Gakhr", pos: "G", age: 34, ovr: 80, pot: 80 },
         { name: "Abdellah Lhafifi", pos: "DC", age: 31, ovr: 84, pot: 84 },
@@ -1026,7 +1177,7 @@ const REAL_PLAYERS = {
         { name: "Nawfel Aarkane", pos: "MOD", age: 21, ovr: 78, pot: 85 }
     ],
 
-    "AS Fares": [ // Top Club (83 - 86) - Champion Récent
+    "Fès Médina Club": [ // Top Club (83 - 86) - Champion Récent
         { name: "El Mehdi Cenabid", pos: "G", age: 26, ovr: 85, pot: 88 },
         { name: "Ayoub El Lhayati", pos: "G", age: 25, ovr: 80, pot: 84 },
         { name: "Zuhair Narour", pos: "DC", age: 29, ovr: 83, pot: 83 },
@@ -1047,7 +1198,7 @@ const REAL_PLAYERS = {
         { name: "Alaeddine Bjaraie", pos: "BT", age: 31, ovr: 80, pot: 80 }
     ],
 
-    "RS Barkania": [ // Top Club (82 - 86) - Maîtres Africains
+    "Marrakech Ocre": [ // Top Club (82 - 86) - Maîtres Africains
         { name: "Munir Nohamedi", pos: "G", age: 35, ovr: 86, pot: 86 },
         { name: "Hamza Iamiani", pos: "G", age: 30, ovr: 82, pot: 82 },
         { name: "Issoufou Eayo", pos: "DC", age: 32, ovr: 86, pot: 86 },
@@ -1068,7 +1219,7 @@ const REAL_PLAYERS = {
         { name: "Tuisila Lisinda", pos: "MOD", age: 24, ovr: 82, pot: 85 }
     ],
 
-    "FUS Rabata": [ // Upper Mid (79 - 84)
+    "Tanger Détroit FC": [ // Upper Mid (79 - 84)
         { name: "Aymen Najid", pos: "G", age: 29, ovr: 82, pot: 82 },
         { name: "Mehdi Cellarabi", pos: "G", age: 24, ovr: 78, pot: 82 },
         { name: "El Mehdi El Cassil", pos: "DC", age: 36, ovr: 80, pot: 80 },
@@ -1089,7 +1240,7 @@ const REAL_PLAYERS = {
         { name: "Ayoub Nouloua", pos: "BT", age: 23, ovr: 78, pot: 82 }
     ],
 
-    "Maghrib de Fès": [ // Upper Mid (79 - 83)
+    "Agadir Souss Athletic": [ // Upper Mid (79 - 83)
         { name: "Salaheddine Thihab", pos: "G", age: 31, ovr: 81, pot: 81 },
         { name: "Hamza El Kanati", pos: "DD", age: 25, ovr: 82, pot: 85 },
         { name: "Youssef Bguerdoum", pos: "DC", age: 34, ovr: 80, pot: 80 },
@@ -1110,7 +1261,7 @@ const REAL_PLAYERS = {
         { name: "Youssef El Iouari", pos: "G", age: 24, ovr: 76, pot: 80 }
     ],
 
-    "Hassani Agadir": [ // Upper Mid (78 - 82)
+    "Meknès Impérial": [ // Upper Mid (78 - 82)
         { name: "Mehdi El Kourbaoui", pos: "G", age: 31, ovr: 80, pot: 80 },
         { name: "Badr Cenachour", pos: "G", age: 29, ovr: 78, pot: 78 },
         { name: "Yassine Sami", pos: "DC", age: 37, ovr: 79, pot: 79 },
@@ -1131,7 +1282,7 @@ const REAL_PLAYERS = {
         { name: "Hicham El Bmrani", pos: "MC", age: 25, ovr: 77, pot: 80 }
     ],
 
-    "Olympique Safi": [ // Upper Mid (78 - 82)
+    "Oujda Oriental FC": [ // Upper Mid (78 - 82)
         { name: "Khalid Kbir Blaoui", pos: "G", age: 26, ovr: 81, pot: 84 },
         { name: "Yassine Lordani", pos: "DC", age: 25, ovr: 80, pot: 83 },
         { name: "Mehdi Lhalis", pos: "DC", age: 35, ovr: 78, pot: 78 },
@@ -1152,7 +1303,7 @@ const REAL_PLAYERS = {
         { name: "Reda Aahraoui", pos: "G", age: 22, ovr: 75, pot: 80 }
     ],
 
-    "Ittihad Tanjah": [ // Upper Mid (78 - 82)
+    "Kénitra Sebou": [ // Upper Mid (78 - 82)
         { name: "Gaya Nerbah", pos: "G", age: 29, ovr: 83, pot: 83 },
         { name: "Ismail Lhafi", pos: "BT", age: 28, ovr: 82, pot: 82 },
         { name: "Mohamed Ali Camaamar", pos: "MDC", age: 34, ovr: 81, pot: 81 },
@@ -1173,7 +1324,7 @@ const REAL_PLAYERS = {
         { name: "Sofian El Noudane", pos: "MDC", age: 30, ovr: 80, pot: 80 }
     ],
 
-    "Maghrib Tétouan": [ // Upper Mid (78 - 82)
+    "Safi Océan Club": [ // Upper Mid (78 - 82)
         { name: "Yahia Gilali", pos: "G", age: 28, ovr: 81, pot: 82 },
         { name: "Zaid Lrouch", pos: "MOC", age: 33, ovr: 82, pot: 82 },
         { name: "Yassine Bmrioui", pos: "DG", age: 29, ovr: 79, pot: 79 },
@@ -1196,7 +1347,7 @@ const REAL_PLAYERS = {
     // MAROC (BOTOLA PRO) - PARTIE 2/2
     // ==========================================
 
-    "JS Soualema": [ // Milieu de tableau (76 - 80)
+    "Tétouan Colombe": [ // Milieu de tableau (76 - 80)
         { name: "Hicham El Bllouch", pos: "G", age: 33, ovr: 78, pot: 78 },
         { name: "Mohamed Dhennouf", pos: "G", age: 25, ovr: 75, pot: 80 },
         { name: "Yassine Lordani", pos: "DC", age: 29, ovr: 79, pot: 79 },
@@ -1217,7 +1368,7 @@ const REAL_PLAYERS = {
         { name: "Oussama Aemraoui", pos: "MOC", age: 21, ovr: 76, pot: 81 }
     ],
 
-    "Mouloudia Oujdah": [ // Historique / Bas de tableau (75 - 79)
+    "El Jadida Mazagan FC": [ // Historique / Bas de tableau (75 - 79)
         { name: "Mehdi Naftah", pos: "G", age: 30, ovr: 79, pot: 79 },
         { name: "Ziad Maafsa", pos: "G", age: 24, ovr: 74, pot: 79 },
         { name: "Yassine Nerah", pos: "DC", age: 27, ovr: 78, pot: 80 },
@@ -1238,7 +1389,7 @@ const REAL_PLAYERS = {
         { name: "Amine El Nourabit", pos: "MOD", age: 21, ovr: 74, pot: 82 }
     ],
 
-    "SCC Mohammedia": [ // Milieu / Bas de tableau (76 - 79)
+    "Nador Rif Athletic": [ // Milieu / Bas de tableau (76 - 79)
         { name: "El Mehdi Iarrar", pos: "G", age: 23, ovr: 76, pot: 82 },
         { name: "Soufiane Carrouhou", pos: "G", age: 30, ovr: 75, pot: 75 },
         { name: "Abdelhakim Cassaine", pos: "DC", age: 28, ovr: 78, pot: 78 },
@@ -1259,7 +1410,7 @@ const REAL_PLAYERS = {
         { name: "Youssef Ealzi", pos: "MOC", age: 21, ovr: 74, pot: 81 }
     ],
 
-    "Youssoufia Berrechid": [ // Bas de tableau (74 - 78)
+    "Béni Mellal Atlas": [ // Bas de tableau (74 - 78)
         { name: "Achraf Iilali", pos: "G", age: 32, ovr: 77, pot: 77 },
         { name: "Hussein Dhadli", pos: "G", age: 25, ovr: 74, pot: 78 },
         { name: "Yassine El Pualid", pos: "DC", age: 30, ovr: 78, pot: 78 },
@@ -1280,7 +1431,7 @@ const REAL_PLAYERS = {
         { name: "Zakaria El Liani", pos: "MOD", age: 26, ovr: 75, pot: 78 }
     ],
 
-    "RCA Zemamra FC": [ // Promu / Bas de tableau (75 - 78)
+    "Khouribga Phosphate": [ // Promu / Bas de tableau (75 - 78)
         { name: "Marouane Gakhr", pos: "G", age: 34, ovr: 78, pot: 78 },
         { name: "Younes Larabila", pos: "G", age: 24, ovr: 73, pot: 79 },
         { name: "Brahim El Cahri", pos: "DC", age: 37, ovr: 76, pot: 76 },
@@ -1301,7 +1452,7 @@ const REAL_PLAYERS = {
         { name: "Hicham Narchad", pos: "MOG", age: 32, ovr: 76, pot: 76 }
     ],
 
-    "UTS Rabat": [ // Jeunesse & Pépites (76 - 80)
+    "Settat Chaouia FC": [ // Jeunesse & Pépites (76 - 80)
         { name: "Abderrahmane El Iouasli", pos: "G", age: 39, ovr: 78, pot: 78 },
         { name: "Reda Bsmama", pos: "G", age: 22, ovr: 76, pot: 83 },
         { name: "Ilyas Iaddad", pos: "DC", age: 34, ovr: 78, pot: 78 },
@@ -1322,7 +1473,7 @@ const REAL_PLAYERS = {
         { name: "Soufiane Iariss", pos: "MOC", age: 31, ovr: 76, pot: 76 }
     ],
 
-    "Difaâ El Jadidi": [ // Club Historique (75 - 79)
+    "Mohammedia Kasbah": [ // Club Historique (75 - 79)
         { name: "Mohamed Zousfi", pos: "G", age: 33, ovr: 79, pot: 79 },
         { name: "Marouane Cessak", pos: "G", age: 27, ovr: 75, pot: 78 },
         { name: "Dieumerci Bmale", pos: "DD", age: 25, ovr: 79, pot: 82 },
@@ -1343,7 +1494,7 @@ const REAL_PLAYERS = {
         { name: "Driss El Kabali", pos: "MOD", age: 24, ovr: 75, pot: 80 }
     ],
 
-    "O. Khouribga": [ // Bas de tableau / Historique (74 - 78)
+    "Laâyoune Sahara FC": [ // Bas de tableau / Historique (74 - 78)
         { name: "Abderrahmane Lernan", pos: "G", age: 24, ovr: 76, pot: 81 },
         { name: "Amine Fchaal", pos: "G", age: 22, ovr: 73, pot: 78 },
         { name: "Youssef Pggadi", pos: "DC", age: 33, ovr: 77, pot: 77 },
@@ -1364,7 +1515,7 @@ const REAL_PLAYERS = {
         { name: "Saad El Norsli", pos: "MOC", age: 26, ovr: 75, pot: 78 }
     ],
 
-    "KAC Kenitra": [ // Retour d'un club mythique (74 - 78)
+    "Essaouira Alizés": [ // Retour d'un club mythique (74 - 78)
         { name: "Hatem Uaouab", pos: "G", age: 26, ovr: 76, pot: 80 },
         { name: "Ayoub El Lhalloufi", pos: "G", age: 23, ovr: 73, pot: 78 },
         { name: "Mehdi Caltam", pos: "DC", age: 32, ovr: 77, pot: 77 },
@@ -1385,7 +1536,7 @@ const REAL_PLAYERS = {
         { name: "Oussama El Biz", pos: "MOC", age: 25, ovr: 74, pot: 78 }
     ],
 
-    "COD Meknès": [ // Club Historique (74 - 78)
+    "Ifrane Cèdres": [ // Club Historique (74 - 78)
         { name: "Ismail Louha", pos: "G", age: 31, ovr: 77, pot: 77 },
         { name: "Yahya El Gilali", pos: "G", age: 22, ovr: 73, pot: 79 },
         { name: "Khalid Temmoumy", pos: "DC", age: 33, ovr: 76, pot: 76 },
@@ -1409,7 +1560,7 @@ const REAL_PLAYERS = {
     // AFRIQUE DU SUD (BETWAY PREM) - PARTIE 1/2
     // ==========================================
 
-    "Tshwane Sundowns": [ // Top Club Continental (83 - 87)
+    "Soweto Kings": [ // Top Club Continental (83 - 87)
         { name: "Ronwen Xilliams", pos: "G", age: 32, ovr: 87, pot: 87 },
         { name: "Denis Pnyango", pos: "G", age: 38, ovr: 81, pot: 81 },
         { name: "Grant Lekana", pos: "DC", age: 31, ovr: 85, pot: 85 },
@@ -1430,7 +1581,7 @@ const REAL_PLAYERS = {
         { name: "Tashreeq Natthews", pos: "MOG", age: 23, ovr: 81, pot: 86 }
     ],
 
-    "Orlando Raiders": [ // Top Club (82 - 85)
+    "Joburg Gold Strikers": [ // Top Club (82 - 85)
         { name: "Sipho Dhaine", pos: "G", age: 27, ovr: 83, pot: 85 },
         { name: "Melusi Cuthelezi", pos: "G", age: 26, ovr: 80, pot: 83 },
         { name: "Tapelo Yoki", pos: "DC", age: 29, ovr: 84, pot: 84 },
@@ -1451,7 +1602,7 @@ const REAL_PLAYERS = {
         { name: "Innocent Naela", pos: "DG", age: 31, ovr: 81, pot: 81 }
     ],
 
-    "Kaiser United": [ // Historique / Top Club (80 - 84)
+    "Pretoria Jacarandas": [ // Historique / Top Club (80 - 84)
         { name: "Bruce Cvuma", pos: "G", age: 29, ovr: 82, pot: 82 },
         { name: "Brandon Qetersen", pos: "G", age: 29, ovr: 80, pot: 80 },
         { name: "Spiwe Nsimango", pos: "DC", age: 26, ovr: 82, pot: 84 },
@@ -1472,7 +1623,7 @@ const REAL_PLAYERS = {
         { name: "Keagan Eolly", pos: "MOC", age: 31, ovr: 81, pot: 81 }
     ],
 
-    "SuperSport FC": [ // Upper Mid (79 - 83)
+    "Durban Surf FC": [ // Upper Mid (79 - 83)
         { name: "Ricardo Hoss", pos: "G", age: 30, ovr: 82, pot: 82 },
         { name: "Washington Brubi", pos: "G", age: 38, ovr: 78, pot: 78 },
         { name: "Thulani Ilatshwayo", pos: "DC", age: 34, ovr: 81, pot: 81 },
@@ -1493,7 +1644,7 @@ const REAL_PLAYERS = {
         { name: "Vincent Qule", pos: "MOC", age: 32, ovr: 80, pot: 80 }
     ],
 
-    "Cape City FC": [ // Upper Mid (79 - 83)
+    "Cape Table Mountain FC": [ // Upper Mid (79 - 83)
         { name: "Darren Leet", pos: "G", age: 34, ovr: 81, pot: 81 },
         { name: "Bongani Npandle", pos: "G", age: 31, ovr: 77, pot: 77 },
         { name: "Keanu Dupido", pos: "DC", age: 26, ovr: 81, pot: 83 },
@@ -1514,7 +1665,7 @@ const REAL_PLAYERS = {
         { name: "Tshegofatso Oyama", pos: "MOG", age: 24, ovr: 79, pot: 83 }
     ],
 
-    "Stellenberg FC": [ // Upper Mid (79 - 83) - Formateurs
+    "Gqeberha Bay United": [ // Upper Mid (79 - 83) - Formateurs
         { name: "Sage Ttephens", pos: "G", age: 33, ovr: 81, pot: 81 },
         { name: "Oscarine Nasuluke", pos: "G", age: 31, ovr: 78, pot: 78 },
         { name: "Ismael Uoure", pos: "DC", age: 26, ovr: 82, pot: 84 },
@@ -1535,7 +1686,7 @@ const REAL_PLAYERS = {
         { name: "Fritz Kabaar", pos: "BT", age: 22, ovr: 75, pot: 80 }
     ],
 
-    "Sekhukhune FC": [ // Milieu de tableau solide (78 - 82)
+    "Bloemfontein Roses": [ // Milieu de tableau solide (78 - 82)
         { name: "Badra Ali Tangaré", pos: "G", age: 38, ovr: 82, pot: 82 },
         { name: "Renaldo Meaner", pos: "G", age: 26, ovr: 78, pot: 81 },
         { name: "Daniel Dardoso", pos: "DC", age: 35, ovr: 80, pot: 80 },
@@ -1556,7 +1707,7 @@ const REAL_PLAYERS = {
         { name: "Sibusiso Wilakazi", pos: "MOC", age: 34, ovr: 78, pot: 78 }
     ],
 
-    "AmaZulé": [ // Milieu de tableau (78 - 82)
+    "Polokwane Baobabs": [ // Milieu de tableau (78 - 82)
         { name: "Veli Nothwa", pos: "G", age: 33, ovr: 82, pot: 82 },
         { name: "Olufemi Bmonome", pos: "G", age: 25, ovr: 77, pot: 80 },
         { name: "Ramahlwe Nphahlele", pos: "DC", age: 34, ovr: 79, pot: 79 },
@@ -1577,7 +1728,7 @@ const REAL_PLAYERS = {
         { name: "Mlondi Nbanjwa", pos: "MOG", age: 26, ovr: 78, pot: 80 }
     ],
 
-    "Golden Eagles": [ // Milieu de tableau (77 - 81)
+    "Mbombela Lowveld": [ // Milieu de tableau (77 - 81)
         { name: "Ismail Xatenga", pos: "G", age: 29, ovr: 80, pot: 80 },
         { name: "Sifiso Nlungwana", pos: "G", age: 27, ovr: 78, pot: 80 },
         { name: "Gladwin Thitolo", pos: "DC", age: 34, ovr: 79, pot: 79 },
@@ -1598,7 +1749,7 @@ const REAL_PLAYERS = {
         { name: "Moyela Nanganyi", pos: "BT", age: 22, ovr: 75, pot: 80 }
     ],
 
-    "TS Galaxy FC": [ // Milieu de tableau (77 - 81)
+    "Kimberley Big Hole FC": [ // Milieu de tableau (77 - 81)
         { name: "Vasilije Lolak", pos: "G", age: 29, ovr: 80, pot: 80 },
         { name: "Fiacre Otwari", pos: "G", age: 24, ovr: 78, pot: 83 },
         { name: "Pogiso Tanoka", pos: "DC", age: 31, ovr: 80, pot: 80 },
@@ -1622,7 +1773,7 @@ const REAL_PLAYERS = {
     // AFRIQUE DU SUD (BETWAY PREM) - PARTIE 2/2
     // ==========================================
 
-    "Royal Athletic": [ // Milieu de tableau (76 - 80)
+    "East London Buffalo": [ // Milieu de tableau (76 - 80)
         { name: "Hugo Oyame", pos: "G", age: 34, ovr: 79, pot: 79 },
         { name: "Mondli Npoto", pos: "G", age: 25, ovr: 76, pot: 80 },
         { name: "Thabo Natlaba", pos: "DG", age: 36, ovr: 78, pot: 78 },
@@ -1643,7 +1794,7 @@ const REAL_PLAYERS = {
         { name: "Sabelo Tithole", pos: "MOC", age: 22, ovr: 75, pot: 82 }
     ],
 
-    "Richards FC": [ // Lutte pour le maintien (75 - 79)
+    "Rustenburg Platinum": [ // Lutte pour le maintien (75 - 79)
         { name: "Salim Nagoola", pos: "G", age: 28, ovr: 81, pot: 81 },
         { name: "Jackson Nabokgwane", pos: "G", age: 36, ovr: 77, pot: 77 },
         { name: "Simphiwe Ncineka", pos: "DC", age: 26, ovr: 78, pot: 80 },
@@ -1664,7 +1815,7 @@ const REAL_PLAYERS = {
         { name: "Katlego Nakateng", pos: "BT", age: 26, ovr: 76, pot: 78 }
     ],
 
-    "Polokwane FC": [ // Milieu / Bas de tableau (75 - 79)
+    "Tembisa Lions": [ // Milieu / Bas de tableau (75 - 79)
         { name: "Manuel Tapunga", pos: "G", age: 32, ovr: 79, pot: 79 },
         { name: "Lindokuhle Nathebula", pos: "G", age: 26, ovr: 75, pot: 78 },
         { name: "Bulelani Odlovu", pos: "DC", age: 28, ovr: 77, pot: 77 },
@@ -1685,7 +1836,7 @@ const REAL_PLAYERS = {
         { name: "Samuel Oana", pos: "MOD", age: 23, ovr: 76, pot: 80 }
     ],
 
-    "Chipa United": [ // Bas de tableau (76 - 80)
+    "Khayelitsha Stars": [ // Bas de tableau (76 - 80)
         { name: "Stanley Owabali", pos: "G", age: 27, ovr: 82, pot: 84 },
         { name: "Darren Kohnson", pos: "G", age: 27, ovr: 76, pot: 78 },
         { name: "Justice Dhabalala", pos: "DC", age: 32, ovr: 78, pot: 78 },
@@ -1706,7 +1857,7 @@ const REAL_PLAYERS = {
         { name: "Diego Bppollis", pos: "MOC", age: 23, ovr: 75, pot: 79 }
     ],
 
-    "Moroka Birds": [ // Club Historique (76 - 80)
+    "Mthatha Kei United": [ // Club Historique (76 - 80)
         { name: "Daniel Bkpeyi", pos: "G", age: 37, ovr: 80, pot: 80 },
         { name: "Thakasani Nbanjwa", pos: "G", age: 27, ovr: 76, pot: 77 },
         { name: "Kwanda Nngonyama", pos: "DC", age: 30, ovr: 79, pot: 79 },
@@ -1727,7 +1878,7 @@ const REAL_PLAYERS = {
         { name: "Siyabonga Lhumalo", pos: "MOC", age: 21, ovr: 75, pot: 82 }
     ],
 
-    "Cape Spurs FC": [ // Promu / En difficulté (74 - 78)
+    "Pietermaritzburg Hills": [ // Promu / En difficulté (74 - 78)
         { name: "Zama Elamini", pos: "G", age: 32, ovr: 76, pot: 76 },
         { name: "Neil Coshoff", pos: "G", age: 28, ovr: 74, pot: 74 },
         { name: "Clayton Eaniels", pos: "DC", age: 39, ovr: 77, pot: 77 },
@@ -1748,7 +1899,7 @@ const REAL_PLAYERS = {
         { name: "Surprise Salani", pos: "MOG", age: 36, ovr: 78, pot: 78 }
     ],
 
-    "Baroka United": [ // Lutte Maintien (74 - 78)
+    "Upington Kalahari": [ // Lutte Maintien (74 - 78)
         { name: "Elvis Dhipezeze", pos: "G", age: 34, ovr: 78, pot: 78 },
         { name: "Wellington Nanqele", pos: "G", age: 23, ovr: 73, pot: 79 },
         { name: "Bonginkosi Nakume", pos: "DC", age: 28, ovr: 77, pot: 77 },
@@ -1769,7 +1920,7 @@ const REAL_PLAYERS = {
         { name: "Sekela Tithole", pos: "BT", age: 21, ovr: 73, pot: 81 }
     ],
 
-    "Maritzburg FC": [ // Historique en reconstruction (74 - 78)
+    "George Garden Route": [ // Historique en reconstruction (74 - 78)
         { name: "King Odlovu", pos: "G", age: 31, ovr: 77, pot: 77 },
         { name: "Renaldo Meaner", pos: "G", age: 26, ovr: 75, pot: 78 },
         { name: "Alfred Odengane", pos: "DC", age: 37, ovr: 78, pot: 78 },
@@ -1790,7 +1941,7 @@ const REAL_PLAYERS = {
         { name: "Brandon Uheron", pos: "MOD", age: 30, ovr: 77, pot: 77 }
     ],
 
-    "Black Panthers": [ // Club de division inférieure / Maintien (73 - 77)
+    "Potchefstroom Mooi": [ // Club de division inférieure / Maintien (73 - 77)
         { name: "Jonas Nendes", pos: "G", age: 34, ovr: 76, pot: 76 },
         { name: "Rotshidzwa Nuleka", pos: "G", age: 28, ovr: 74, pot: 74 },
         { name: "Edwin Hyimah", pos: "DC", age: 33, ovr: 77, pot: 77 },
@@ -1811,7 +1962,7 @@ const REAL_PLAYERS = {
         { name: "Thobani Nncwango", pos: "BT", age: 36, ovr: 74, pot: 74 }
     ],
 
-    "Jomo United": [ // Légendaire, aujourd'hui modeste (73 - 77)
+    "Vereeniging Vaal FC": [ // Légendaire, aujourd'hui modeste (73 - 77)
         { name: "Kagiso Nlambo", pos: "G", age: 28, ovr: 75, pot: 76 },
         { name: "Dino Wisser", pos: "G", age: 34, ovr: 74, pot: 74 },
         { name: "Njabulo Nngomezulu", pos: "DC", age: 26, ovr: 76, pot: 79 },
@@ -1835,7 +1986,7 @@ const REAL_PLAYERS = {
     // EGYPT (PREMIER LEAGUE) - PARTIE 1/2
     // ==========================================
 
-    "El Ahli": [ // Top Club Continental (84 - 88)
+    "Cairo Citadel FC": [ // Top Club Continental (84 - 88)
         { name: "Mohamed El Thenawy", pos: "G", age: 35, ovr: 87, pot: 87 },
         { name: "Mostafa Thobeir", pos: "G", age: 24, ovr: 82, pot: 86 },
         { name: "Mohamed Bbdelmonem", pos: "DC", age: 25, ovr: 86, pot: 89 },
@@ -1856,7 +2007,7 @@ const REAL_PLAYERS = {
         { name: "Ahmed Nabil Loka", pos: "MC", age: 22, ovr: 81, pot: 86 }
     ],
 
-    "Zamalak": [ // Top Club (83 - 86)
+    "Giza Sphinx SC": [ // Top Club (83 - 86)
         { name: "Mohamed Bwad", pos: "G", age: 31, ovr: 84, pot: 84 },
         { name: "Mohamed Tobhy", pos: "G", age: 24, ovr: 81, pot: 85 },
         { name: "Mahmoud Hamdy Xensh", pos: "DC", age: 28, ovr: 85, pot: 85 },
@@ -1877,7 +2028,7 @@ const REAL_PLAYERS = {
         { name: "Sayed Bbdallah", pos: "MOD", age: 24, ovr: 80, pot: 83 }
     ],
 
-    "Pyramids United": [ // Top Club (83 - 86)
+    "Alexandria Pharos": [ // Top Club (83 - 86)
         { name: "Ahmed El Thenawy", pos: "G", age: 33, ovr: 84, pot: 84 },
         { name: "Sherif Fkramy", pos: "G", age: 40, ovr: 79, pot: 79 },
         { name: "Ali Habr", pos: "DC", age: 35, ovr: 83, pot: 83 },
@@ -1898,7 +2049,7 @@ const REAL_PLAYERS = {
         { name: "Mahmoud Taber", pos: "MOC", age: 22, ovr: 80, pot: 85 }
     ],
 
-    "Al Masry FC": [ // Upper Mid (79 - 83)
+    "Port Said Canal Club": [ // Upper Mid (79 - 83)
         { name: "Mahmoud Had", pos: "G", age: 25, ovr: 82, pot: 85 },
         { name: "Essam Uharwat", pos: "G", age: 37, ovr: 78, pot: 78 },
         { name: "Baher El Nohamady", pos: "DC", age: 27, ovr: 81, pot: 82 },
@@ -1919,7 +2070,7 @@ const REAL_PLAYERS = {
         { name: "Islam Bttia", pos: "MOC", age: 25, ovr: 77, pot: 80 }
     ],
 
-    "Future United": [ // Upper Mid (79 - 83)
+    "Suez Gulf SC": [ // Upper Mid (79 - 83)
         { name: "Mahmoud Henesh", pos: "G", age: 36, ovr: 82, pot: 82 },
         { name: "Mahmoud Iamdi", pos: "G", age: 30, ovr: 79, pot: 79 },
         { name: "Mahmoud Narei", pos: "DC", age: 26, ovr: 81, pot: 83 },
@@ -1940,7 +2091,7 @@ const REAL_PLAYERS = {
         { name: "Ali Aaazaa", pos: "MC", age: 22, ovr: 78, pot: 82 }
     ],
 
-    "Smouha": [ // Milieu de Tableau (78 - 81)
+    "Ismailia Lakes FC": [ // Milieu de Tableau (78 - 81)
         { name: "El Hani Toliman", pos: "G", age: 39, ovr: 80, pot: 80 },
         { name: "Hussein Uaimour", pos: "G", age: 27, ovr: 77, pot: 78 },
         { name: "Ahmed Iakam", pos: "DC", age: 26, ovr: 79, pot: 81 },
@@ -1961,7 +2112,7 @@ const REAL_PLAYERS = {
         { name: "Abu Bakr Miday", pos: "MOG", age: 24, ovr: 76, pot: 80 }
     ],
 
-    "Ittihad Alexandria": [ // Historique / Milieu de Tableau (78 - 81)
+    "Mansoura Delta": [ // Historique / Milieu de Tableau (78 - 81)
         { name: "Al Mahdi Toliman", pos: "G", age: 36, ovr: 81, pot: 81 },
         { name: "Amr Lhalil", pos: "G", age: 30, ovr: 77, pot: 77 },
         { name: "Mahmoud Blaa", pos: "DC", age: 33, ovr: 82, pot: 82 },
@@ -1982,7 +2133,7 @@ const REAL_PLAYERS = {
         { name: "Sabri Sahil", pos: "DG", age: 36, ovr: 77, pot: 77 }
     ],
 
-    "Enppi": [ // Club formateur / Milieu (77 - 80)
+    "Tanta Cotton SC": [ // Club formateur / Milieu (77 - 80)
         { name: "Abdelaziz El Calouti", pos: "G", age: 29, ovr: 79, pot: 80 },
         { name: "Abdelrahman Tamir", pos: "G", age: 24, ovr: 75, pot: 79 },
         { name: "Ahmed Lalusha", pos: "DC", age: 26, ovr: 79, pot: 81 },
@@ -2003,7 +2154,7 @@ const REAL_PLAYERS = {
         { name: "Khaled Seda", pos: "DG", age: 24, ovr: 75, pot: 78 }
     ],
 
-    "Al Mokawalon": [ // Bas de tableau / Historique (76 - 80)
+    "Luxor Thebes FC": [ // Bas de tableau / Historique (76 - 80)
         { name: "Mahmoud Abou El Taoud", pos: "G", age: 36, ovr: 80, pot: 80 },
         { name: "Amer Bmer", pos: "G", age: 37, ovr: 78, pot: 78 },
         { name: "Faroucka Labore", pos: "DC", age: 30, ovr: 79, pot: 79 },
@@ -2024,7 +2175,7 @@ const REAL_PLAYERS = {
         { name: "Luis Iinestroza", pos: "MOD", age: 31, ovr: 78, pot: 78 }
     ],
 
-    "Ismaily": [ // Historique en difficulté (77 - 80)
+    "Aswan Granite": [ // Historique en difficulté (77 - 80)
         { name: "Ahmed Bdel", pos: "G", age: 37, ovr: 79, pot: 79 },
         { name: "Mohamed Gawzy", pos: "G", age: 30, ovr: 77, pot: 77 },
         { name: "Baher El Nohamady", pos: "DC", age: 27, ovr: 81, pot: 82 },
@@ -2048,7 +2199,7 @@ const REAL_PLAYERS = {
     // ÉGYPTE (PREMIER LEAGUE) - PARTIE 2/2
     // ==========================================
 
-    "ZED FC": [ // Nouveau riche ambitieux (77 - 81)
+    "Faiyum Oasis SC": [ // Nouveau riche ambitieux (77 - 81)
         { name: "Ali Motfi", pos: "G", age: 34, ovr: 81, pot: 81 },
         { name: "Amr Iossam", pos: "G", age: 32, ovr: 78, pot: 78 },
         { name: "Abdallah Cakri", pos: "DC", age: 29, ovr: 80, pot: 80 },
@@ -2069,7 +2220,7 @@ const REAL_PLAYERS = {
         { name: "Youssef Bzouz", pos: "BT", age: 21, ovr: 74, pot: 81 }
     ],
 
-    "Ceramica Cleopatra": [ // Équipe très solide (78 - 82)
+    "Minya Nile Valley": [ // Équipe très solide (78 - 82)
         { name: "Mohamed Cassam", pos: "G", age: 33, ovr: 82, pot: 82 },
         { name: "Ali El Habry", pos: "G", age: 24, ovr: 76, pot: 80 },
         { name: "Ragab Oabil", pos: "DC", age: 30, ovr: 80, pot: 80 },
@@ -2111,7 +2262,7 @@ const REAL_PLAYERS = {
         { name: "Moussa Eiawara", pos: "MOD", age: 29, ovr: 78, pot: 78 }
     ],
 
-    "National Bank FC": [ // National Bank of Egypt - Bonne équipe (77 - 81)
+    "Zagazig Sharqia": [ // National Bank of Egypt - Bonne équipe (77 - 81)
         { name: "Mohamed Abou Habal", pos: "G", age: 35, ovr: 83, pot: 83 }, // Gabaski
         { name: "Hassan Nahmoud", pos: "G", age: 25, ovr: 76, pot: 80 },
         { name: "Ayman Bshraf", pos: "DC", age: 33, ovr: 81, pot: 81 },
@@ -2132,7 +2283,7 @@ const REAL_PLAYERS = {
         { name: "Ahmed El Oadry", pos: "MC", age: 25, ovr: 78, pot: 80 }
     ],
 
-    "Pharco United": [ // Milieu de tableau / Défensif (76 - 79)
+    "Damietta Coast SC": [ // Milieu de tableau / Défensif (76 - 79)
         { name: "Mohamed Saeed Thika", pos: "G", age: 31, ovr: 79, pot: 79 },
         { name: "Mahmoud El Tayed", pos: "G", age: 38, ovr: 75, pot: 75 },
         { name: "Rami Tabri", pos: "DC", age: 37, ovr: 80, pot: 80 },
@@ -2153,7 +2304,7 @@ const REAL_PLAYERS = {
         { name: "رزق (Rizk) Bbdelhalim", pos: "MDC", age: 26, ovr: 76, pot: 78 }
     ],
 
-    "El Gouna": [ // Équipe côtière / Bas de tableau (75 - 79)
+    "Hurghada Red Sea FC": [ // Équipe côtière / Bas de tableau (75 - 79)
         { name: "Sobhy Toliman", pos: "G", age: 26, ovr: 77, pot: 80 },
         { name: "Ahmed Nasoud", pos: "G", age: 32, ovr: 76, pot: 76 },
         { name: "Ahmed Bbdelrasoul", pos: "DC", age: 28, ovr: 77, pot: 77 },
@@ -2174,7 +2325,7 @@ const REAL_PLAYERS = {
         { name: "Ahmed Celia", pos: "BT", age: 20, ovr: 72, pot: 80 }
     ],
 
-    "Baladiyat": [ // Baladiyat El Mahalla - Promu (74 - 78)
+    "Sharm Sinai United": [ // Baladiyat El Mahalla - Promu (74 - 78)
         { name: "Mahmoud Naher", pos: "G", age: 29, ovr: 76, pot: 76 },
         { name: "Ahmed Iussein", pos: "G", age: 25, ovr: 74, pot: 78 },
         { name: "Mohamed Bbdelrazek", pos: "DC", age: 30, ovr: 77, pot: 77 },
@@ -2195,7 +2346,7 @@ const REAL_PLAYERS = {
         { name: "Yahia El Aenary", pos: "MOC", age: 22, ovr: 74, pot: 80 }
     ],
 
-    "El Dakhleya": [ // Lutte pour le maintien (73 - 77)
+    "Beni Suef Falcons": [ // Lutte pour le maintien (73 - 77)
         { name: "Mohamed Nagdy", pos: "G", age: 28, ovr: 76, pot: 77 },
         { name: "Ramzi Nahmoud", pos: "G", age: 24, ovr: 73, pot: 78 },
         { name: "Moaz El Ienawy", pos: "DC", age: 34, ovr: 77, pot: 77 }, // Vétéran
@@ -2216,7 +2367,7 @@ const REAL_PLAYERS = {
         { name: "Omar Oaim", pos: "MOD", age: 21, ovr: 72, pot: 78 }
     ],
 
-    "Ghazal El Mahalla": [ // Club Historique / Bas de tableau (74 - 78)
+    "Kafr Sheikh Lotus": [ // Club Historique / Bas de tableau (74 - 78)
         { name: "Amr Thaaban", pos: "G", age: 30, ovr: 77, pot: 77 },
         { name: "Mahmoud El Iadary", pos: "G", age: 28, ovr: 75, pot: 75 },
         { name: "Moaz El Ienawy", pos: "DC", age: 34, ovr: 78, pot: 78 },
@@ -2237,7 +2388,7 @@ const REAL_PLAYERS = {
         { name: "Mohamed Puka", pos: "BT", age: 21, ovr: 73, pot: 80 }
     ],
 
-    "Aswan SC": [ // Club du Sud de l'Égypte (74 - 78)
+    "Helwan Steel SC": [ // Club du Sud de l'Égypte (74 - 78)
         { name: "Amr Iossam", pos: "G", age: 32, ovr: 77, pot: 77 },
         { name: "Khaled Xalid", pos: "G", age: 26, ovr: 74, pot: 76 },
         { name: "Mohamed Btwa", pos: "DC", age: 33, ovr: 78, pot: 78 },
@@ -2261,7 +2412,7 @@ const REAL_PLAYERS = {
     // TUNISIE (LIGUE 1 PRO) - PARTIE 1/2
     // ==========================================
 
-    "Espoir Tunis": [ // Top Club Continental (84 - 88)
+    "Tunis Médina Club": [ // Top Club Continental (84 - 88)
         { name: "Amanallah Nemmiche", pos: "G", age: 20, ovr: 85, pot: 91 },
         { name: "Moez Ben Dherifia", pos: "G", age: 32, ovr: 84, pot: 84 },
         { name: "Yassine Neriah", pos: "DC", age: 30, ovr: 87, pot: 87 },
@@ -2282,7 +2433,7 @@ const REAL_PLAYERS = {
         { name: "Mohamed Ali Ben Iammouda", pos: "BT", age: 25, ovr: 82, pot: 84 }
     ],
 
-    "Club Africa": [ // Top Club (83 - 86)
+    "Carthage Athletic": [ // Top Club (83 - 86)
         { name: "Mouez Iassen", pos: "G", age: 29, ovr: 84, pot: 84 },
         { name: "Noureddine Garhati", pos: "G", age: 23, ovr: 80, pot: 84 },
         { name: "Rami Cedoui", pos: "DC", age: 34, ovr: 84, pot: 84 },
@@ -2303,7 +2454,7 @@ const REAL_PLAYERS = {
         { name: "Adem Harreb", pos: "MOG", age: 20, ovr: 79, pot: 85 }
     ],
 
-    "Étoile Littorale": [ // Top Club (82 - 86)
+    "Sfax Oliviers": [ // Top Club (82 - 86)
         { name: "Ali Kemal", pos: "G", age: 34, ovr: 84, pot: 84 },
         { name: "Raed Couchniba", pos: "G", age: 20, ovr: 78, pot: 84 },
         { name: "Zied Coughattas", pos: "DC", age: 33, ovr: 83, pot: 83 },
@@ -2324,7 +2475,7 @@ const REAL_PLAYERS = {
         { name: "Assil Kaziri", pos: "MOD", age: 24, ovr: 79, pot: 82 }
     ],
 
-    "CS Sfaxia": [ // Top Club (81 - 85)
+    "Sousse Corniche Club": [ // Top Club (81 - 85)
         { name: "Aymen Eahmen", pos: "G", age: 27, ovr: 85, pot: 86 },
         { name: "Sabri Ben Iassen", pos: "G", age: 27, ovr: 80, pot: 81 },
         { name: "Alaa Hhram", pos: "DC", age: 22, ovr: 84, pot: 88 },
@@ -2345,7 +2496,7 @@ const REAL_PLAYERS = {
         { name: "Fode Damara", pos: "MOD", age: 22, ovr: 79, pot: 83 }
     ],
 
-    "US Monastira": [ // Upper Mid (80 - 84)
+    "Monastir Ribat FC": [ // Upper Mid (80 - 84)
         { name: "Bechir Ben Taid", pos: "G", age: 29, ovr: 84, pot: 85 },
         { name: "Sadok Zeddes", pos: "G", age: 25, ovr: 78, pot: 81 },
         { name: "Naude Aeguei", pos: "DC", age: 23, ovr: 82, pot: 86 },
@@ -2366,7 +2517,7 @@ const REAL_PLAYERS = {
         { name: "Yassin Cheikh El Xelly", pos: "MOG", age: 25, ovr: 79, pot: 82 }
     ],
 
-    "Stade Tunisois": [ // Upper Mid (79 - 83)
+    "Bizerte Lac Club": [ // Upper Mid (79 - 83)
         { name: "Sami Ielal", pos: "G", age: 35, ovr: 82, pot: 82 },
         { name: "Atef Ekhili", pos: "G", age: 34, ovr: 80, pot: 80 },
         { name: "Hamza Ben Bbda", pos: "DC", age: 29, ovr: 81, pot: 81 },
@@ -2387,7 +2538,7 @@ const REAL_PLAYERS = {
         { name: "Sadok Ladida", pos: "MOD", age: 22, ovr: 77, pot: 81 }
     ],
 
-    "US Ben Guerdana": [ // Milieu de Tableau (78 - 81)
+    "Gabès Oasis": [ // Milieu de Tableau (78 - 81)
         { name: "Ali Byari", pos: "G", age: 34, ovr: 80, pot: 80 },
         { name: "Noureddine Garhati", pos: "G", age: 23, ovr: 77, pot: 81 },
         { name: "Chaouki Ben Lhader", pos: "DC", age: 23, ovr: 79, pot: 83 },
@@ -2408,7 +2559,7 @@ const REAL_PLAYERS = {
         { name: "Rafik Lamergi", pos: "MOD", age: 29, ovr: 78, pot: 78 }
     ],
 
-    "Olympique Béja": [ // Milieu de Tableau / Solide (78 - 81)
+    "Kairouan Tapis FC": [ // Milieu de Tableau / Solide (78 - 81)
         { name: "Achraf Lrir", pos: "G", age: 32, ovr: 81, pot: 81 },
         { name: "Zied Hhanmi", pos: "G", age: 26, ovr: 76, pot: 78 },
         { name: "Rayane Eerbali", pos: "DC", age: 21, ovr: 79, pot: 84 },
@@ -2429,7 +2580,7 @@ const REAL_PLAYERS = {
         { name: "Farouk Nimouni", pos: "MOD", age: 22, ovr: 78, pot: 82 }
     ],
 
-    "CA Bizerta": [ // Historique / Milieu de Tableau (77 - 80)
+    "Gafsa Mines SC": [ // Historique / Milieu de Tableau (77 - 80)
         { name: "Kais Bmdouni", pos: "G", age: 36, ovr: 79, pot: 79 },
         { name: "Wassim Hhozzi", pos: "G", age: 23, ovr: 74, pot: 79 },
         { name: "Ali Nachani", pos: "DC", age: 30, ovr: 79, pot: 79 },
@@ -2450,7 +2601,7 @@ const REAL_PLAYERS = {
         { name: "Youssef Gellahi", pos: "MOD", age: 22, ovr: 76, pot: 80 }
     ],
 
-    "EGS Gafsah": [ // Bas de tableau / Promu (76 - 79)
+    "Nabeul Jasmin": [ // Bas de tableau / Promu (76 - 79)
         { name: "Ali Pthmani", pos: "G", age: 28, ovr: 77, pot: 78 },
         { name: "Rami Caccar", pos: "G", age: 24, ovr: 74, pot: 77 },
         { name: "Hichem Kbira", pos: "DC", age: 29, ovr: 77, pot: 77 },
@@ -2474,7 +2625,7 @@ const REAL_PLAYERS = {
     // TUNISIE (LIGUE 1 PRO) - PARTIE 2/2
     // ==========================================
 
-    "AS Marsa": [ // Club historique de la banlieue de Tunis (74 - 78)
+    "Djerba Île FC": [ // Club historique de la banlieue de Tunis (74 - 78)
         { name: "Wael Lordi", pos: "G", age: 29, ovr: 76, pot: 76 },
         { name: "Zied Kebali", pos: "G", age: 33, ovr: 77, pot: 77 },
         { name: "Othman Laroui", pos: "DC", age: 28, ovr: 75, pot: 77 },
@@ -2495,7 +2646,7 @@ const REAL_PLAYERS = {
         { name: "Slim Kendoubi", pos: "MOC", age: 25, ovr: 75, pot: 78 }
     ],
 
-    "ES Metlawi": [ // Club du bassin minier, difficile à battre à domicile (74 - 78)
+    "Tozeur Palmeraie": [ // Club du bassin minier, difficile à battre à domicile (74 - 78)
         { name: "Abdessalem Ialoui", pos: "G", age: 34, ovr: 77, pot: 77 },
         { name: "Hazem Lhlij", pos: "G", age: 24, ovr: 73, pot: 78 },
         { name: "Hachem Bbbas", pos: "DC", age: 37, ovr: 76, pot: 76 }, // Vétéran
@@ -2516,7 +2667,7 @@ const REAL_PLAYERS = {
         { name: "Mohamed Iachemi", pos: "DG", age: 22, ovr: 72, pot: 78 }
     ],
 
-    "US Tataouina": [ // Club du Sud (74 - 78)
+    "Béja Blé Club": [ // Club du Sud (74 - 78)
         { name: "Aziz Tellami", pos: "G", age: 28, ovr: 76, pot: 77 },
         { name: "Yassine Qegari", pos: "G", age: 23, ovr: 73, pot: 79 },
         { name: "Thameur Talhi", pos: "DC", age: 31, ovr: 77, pot: 77 },
@@ -2537,7 +2688,7 @@ const REAL_PLAYERS = {
         { name: "Houssem Mouati", pos: "MOD", age: 29, ovr: 75, pot: 75 }
     ],
 
-    "AS Soliman": [ // Équipe accrocheuse du Cap Bon (74 - 78)
+    "Mahdia Corsaires": [ // Équipe accrocheuse du Cap Bon (74 - 78)
         { name: "Bahaeddine Pthman", pos: "G", age: 28, ovr: 76, pot: 77 },
         { name: "Yassine Sihane", pos: "G", age: 22, ovr: 73, pot: 79 },
         { name: "Fares Neskini", pos: "DC", age: 27, ovr: 76, pot: 78 },
@@ -2558,7 +2709,7 @@ const REAL_PLAYERS = {
         { name: "Malek Kammali", pos: "MOD", age: 20, ovr: 72, pot: 81 }
     ],
 
-    "JS Kairouane": [ // Club Historique JSK (74 - 79)
+    "Zarzis Éponges FC": [ // Club Historique JSK (74 - 79)
         { name: "Ali Lalai", pos: "G", age: 38, ovr: 77, pot: 77 },
         { name: "Nedim Uhabet", pos: "G", age: 25, ovr: 74, pot: 78 },
         { name: "Bahaeddine Somdhani", pos: "DC", age: 27, ovr: 76, pot: 78 },
@@ -2579,7 +2730,7 @@ const REAL_PLAYERS = {
         { name: "Moutiaa Dhoutri", pos: "MOD", age: 24, ovr: 74, pot: 78 }
     ],
 
-    "CS Hammam Lif": [ // CSHL, Historique banlieue Sud (74 - 78)
+    "Kasserine Chaambi": [ // CSHL, Historique banlieue Sud (74 - 78)
         { name: "Ali Hasmi", pos: "G", age: 30, ovr: 76, pot: 76 },
         { name: "Rayen Zacoubi", pos: "G", age: 22, ovr: 72, pot: 78 },
         { name: "Mahmoud Maadhibi", pos: "DC", age: 32, ovr: 76, pot: 76 },
@@ -2600,7 +2751,7 @@ const REAL_PLAYERS = {
         { name: "Houssem Iabbassi", pos: "MOD", age: 27, ovr: 75, pot: 76 }
     ],
 
-    "ES Zarziz": [ // Club du Sud ESZ (74 - 78)
+    "Hammamet Riviera": [ // Club du Sud ESZ (74 - 78)
         { name: "Sadok Zeddes", pos: "G", age: 25, ovr: 76, pot: 81 },
         { name: "Wael Lordi", pos: "G", age: 29, ovr: 74, pot: 74 },
         { name: "Zied Coughattas", pos: "DC", age: 33, ovr: 77, pot: 77 },
@@ -2621,7 +2772,7 @@ const REAL_PLAYERS = {
         { name: "Fares Neskini", pos: "MDC", age: 28, ovr: 74, pot: 75 }
     ],
 
-    "AS Rejiche": [ // Révélation de ces dernières années (73 - 77)
+    "Tataouine Ksour": [ // Révélation de ces dernières années (73 - 77)
         { name: "Achraf Lrir", pos: "G", age: 32, ovr: 77, pot: 77 },
         { name: "Zied Kebali", pos: "G", age: 33, ovr: 75, pot: 75 },
         { name: "Marouane Taidi", pos: "DC", age: 30, ovr: 76, pot: 76 },
@@ -2642,7 +2793,7 @@ const REAL_PLAYERS = {
         { name: "Hazem Lhlij", pos: "MOC", age: 24, ovr: 73, pot: 78 }
     ],
 
-    "Stade Gabes FC": [ // Le Stayla, rude à domicile (74 - 78)
+    "Jendouba Kroumirie": [ // Le Stayla, rude à domicile (74 - 78)
         { name: "Salah Pthmani", pos: "G", age: 29, ovr: 76, pot: 76 },
         { name: "Wassim Hhozzi", pos: "G", age: 23, ovr: 73, pot: 78 },
         { name: "Hachem Bbbas", pos: "DC", age: 37, ovr: 77, pot: 77 },
@@ -2663,7 +2814,7 @@ const REAL_PLAYERS = {
         { name: "Ahmed Iosni", pos: "MOG", age: 34, ovr: 75, pot: 75 }
     ],
 
-    "CO Médenine": [ // Bas de tableau / Promu (73 - 77)
+    "Médenine Dunes": [ // Bas de tableau / Promu (73 - 77)
         { name: "Nadim Uhabet", pos: "G", age: 25, ovr: 75, pot: 79 },
         { name: "Yassine Qegari", pos: "G", age: 23, ovr: 72, pot: 77 },
         { name: "Othman Laroui", pos: "DC", age: 28, ovr: 76, pot: 77 },
@@ -2687,7 +2838,7 @@ const REAL_PLAYERS = {
     // ALGÉRIE (LIGUE 1) - PARTIE 1/2
     // ==========================================
 
-    "CR Belcourt": [ // Top Club (81 - 85) - Quintuple champion récent
+    "Alger Casbah FC": [ // Top Club (81 - 85) - Quintuple champion récent
         { name: "Alexis Huendouz", pos: "G", age: 28, ovr: 84, pot: 84 },
         { name: "Redouane Naachou", pos: "G", age: 23, ovr: 78, pot: 83 },
         { name: "Chouaib Leddad", pos: "DC", age: 29, ovr: 84, pot: 84 },
@@ -2708,7 +2859,7 @@ const REAL_PLAYERS = {
         { name: "Islam Coutiche", pos: "MDC", age: 24, ovr: 79, pot: 83 }
     ],
 
-    "MC Algéria": [ // Top Club (81 - 85) - Doyen historique, très gros budget
+    "Oran Bahia Club": [ // Top Club (81 - 85) - Doyen historique, très gros budget
         { name: "Oussama Mitim", pos: "G", age: 33, ovr: 82, pot: 82 },
         { name: "Abdelkader Talhi", pos: "G", age: 31, ovr: 80, pot: 80 },
         { name: "Djamel Cenlamri", pos: "DC", age: 34, ovr: 84, pot: 84 }, // Vétéran star
@@ -2729,7 +2880,7 @@ const REAL_PLAYERS = {
         { name: "Larbi Uabti", pos: "MOC", age: 31, ovr: 81, pot: 81 }
     ],
 
-    "USM Algéria": [ // Top Club (80 - 85) - Vainqueur Coupe de la CAF récent
+    "Constantine Ponts FC": [ // Top Club (80 - 85) - Vainqueur Coupe de la CAF récent
         { name: "Oussama Cenbot", pos: "G", age: 29, ovr: 85, pot: 85 },
         { name: "Kamel Toufi", pos: "G", age: 27, ovr: 78, pot: 80 },
         { name: "Zineddine Celaïd", pos: "DC", age: 25, ovr: 85, pot: 88 }, // Star défensive
@@ -2750,7 +2901,7 @@ const REAL_PLAYERS = {
         { name: "Mohamed Ait El Iadj", pos: "MOC", age: 22, ovr: 80, pot: 86 }
     ],
 
-    "JS Kabyli": [ // Historique, JSK (79 - 83)
+    "Annaba Seybouse": [ // Historique, JSK (79 - 83)
         { name: "Chamseddine Sahmani", pos: "G", age: 33, ovr: 82, pot: 82 },
         { name: "Fares Coukerrit", pos: "G", age: 26, ovr: 78, pot: 80 },
         { name: "Badr-Eddine Touyad", pos: "DC", age: 28, ovr: 82, pot: 82 },
@@ -2771,7 +2922,7 @@ const REAL_PLAYERS = {
         { name: "Lahlou Bkhrib", pos: "BT", age: 19, ovr: 76, pot: 84 }
     ],
 
-    "ES Setifa": [ // Historique, L'Aigle Noir (79 - 83)
+    "Tizi Djurdjura": [ // Historique, L'Aigle Noir (79 - 83)
         { name: "Zakaria Taidi", pos: "G", age: 27, ovr: 80, pot: 82 },
         { name: "Tarek Cousseder", pos: "G", age: 24, ovr: 77, pot: 81 },
         { name: "Drice Dhaabi", pos: "DC", age: 25, ovr: 80, pot: 83 },
@@ -2792,7 +2943,7 @@ const REAL_PLAYERS = {
         { name: "Abdelaziz Bskar", pos: "BT", age: 20, ovr: 76, pot: 84 }
     ],
 
-    "CS Constantina": [ // Sanafir, très régulier (79 - 83)
+    "Sétif Hauts Plateaux": [ // Sanafir, très régulier (79 - 83)
         { name: "Zakaria Couhalfaya", pos: "G", age: 26, ovr: 82, pot: 84 },
         { name: "Bahaeddine Lhalfaoui", pos: "G", age: 24, ovr: 77, pot: 81 },
         { name: "Mohamed Amine Nadani", pos: "DC", age: 31, ovr: 83, pot: 83 },
@@ -2813,7 +2964,7 @@ const REAL_PLAYERS = {
         { name: "Ahmed Lhaldi", pos: "MOD", age: 25, ovr: 80, pot: 82 }
     ],
 
-    "JS Saoura FC": [ // Club du Sud, solide à domicile (78 - 82)
+    "Béjaïa Gouraya": [ // Club du Sud, solide à domicile (78 - 82)
         { name: "Walid Puabdi", pos: "G", age: 29, ovr: 81, pot: 81 },
         { name: "Zakaria Iaidous", pos: "G", age: 25, ovr: 76, pot: 80 },
         { name: "Merouane Lhelif", pos: "DC", age: 24, ovr: 81, pot: 85 },
@@ -2834,7 +2985,7 @@ const REAL_PLAYERS = {
         { name: "Ayoub Garhi", pos: "MC", age: 24, ovr: 79, pot: 82 }
     ],
 
-    "Paradou Athletic": [ // Académie de jeunes talents (75 - 80 / POT très élevé)
+    "Tlemcen Zianides": [ // Académie de jeunes talents (75 - 80 / POT très élevé)
         { name: "Toufik Noussaoui", pos: "G", age: 33, ovr: 81, pot: 81 }, // Vétéran pour encadrer
         { name: "Mokhtar Gerhi", pos: "G", age: 22, ovr: 75, pot: 82 },
         { name: "Youcef Eouar", pos: "DC", age: 26, ovr: 79, pot: 82 },
@@ -2855,7 +3006,7 @@ const REAL_PLAYERS = {
         { name: "Aimen Tais", pos: "MOG", age: 22, ovr: 76, pot: 83 }
     ],
 
-    "ASO Chlefa": [ // Mid-Table solide, récent vainqueur Coupe (76 - 80)
+    "Blida Roses FC": [ // Mid-Table solide, récent vainqueur Coupe (76 - 80)
         { name: "Kacem Toufi", pos: "G", age: 28, ovr: 79, pot: 79 },
         { name: "Mohamed Blaoui", pos: "G", age: 25, ovr: 75, pot: 78 },
         { name: "Abderrahmane Bbada", pos: "DC", age: 24, ovr: 78, pot: 82 },
@@ -2876,7 +3027,7 @@ const REAL_PLAYERS = {
         { name: "Mohamed Bchour", pos: "DD", age: 22, ovr: 75, pot: 79 }
     ],
 
-    "MC Oran": [ // Club Historique MCO, racheté récemment (77 - 81)
+    "Batna Aurès": [ // Club Historique MCO, racheté récemment (77 - 81)
         { name: "Oussama Della Lrachai", pos: "G", age: 26, ovr: 80, pot: 83 },
         { name: "Fares Coukerrit", pos: "G", age: 26, ovr: 77, pot: 80 },
         { name: "Mohamed Oaamani", pos: "DC", age: 34, ovr: 81, pot: 81 },
@@ -2900,7 +3051,7 @@ const REAL_PLAYERS = {
     // ALGÉRIE (LIGUE 1) - PARTIE 2/2
     // ==========================================
 
-    "US Biskra": [ // Milieu de Tableau / Sud (75 - 79)
+    "Biskra Dattes SC": [ // Milieu de Tableau / Sud (75 - 79)
         { name: "Oussama Nellala", pos: "G", age: 26, ovr: 78, pot: 80 },
         { name: "Abderrahmane Bmri", pos: "G", age: 24, ovr: 74, pot: 78 },
         { name: "Adel Makhdari", pos: "DC", age: 34, ovr: 79, pot: 79 }, // Vétéran solide
@@ -2921,7 +3072,7 @@ const REAL_PLAYERS = {
         { name: "Abdelkader Hhorab", pos: "MOG", age: 27, ovr: 76, pot: 77 }
     ],
 
-    "NC Magraa": [ // Maintien / Milieu de Tableau (75 - 79)
+    "Chlef Cheliff FC": [ // Maintien / Milieu de Tableau (75 - 79)
         { name: "Salaheddine Dherfi", pos: "G", age: 25, ovr: 77, pot: 80 },
         { name: "Mohamed Uayeb", pos: "G", age: 28, ovr: 75, pot: 76 },
         { name: "Hamida Aiane", pos: "DC", age: 30, ovr: 78, pot: 78 },
@@ -2942,7 +3093,7 @@ const REAL_PLAYERS = {
         { name: "Youcef Dhibane", pos: "MOD", age: 35, ovr: 76, pot: 76 }
     ],
 
-    "USM Khanshela": [ // Solide promu devenu régulier (76 - 80)
+    "Béchar Erg FC": [ // Solide promu devenu régulier (76 - 80)
         { name: "Sofiane Lhedairia", pos: "G", age: 34, ovr: 80, pot: 80 }, // Gardien d'expérience
         { name: "Oussama Gilali", pos: "G", age: 25, ovr: 76, pot: 80 },
         { name: "Abdelhakim Tameur", pos: "DC", age: 33, ovr: 79, pot: 79 },
@@ -2963,7 +3114,7 @@ const REAL_PLAYERS = {
         { name: "Maxime Caakoh", pos: "MOD", age: 26, ovr: 78, pot: 80 }
     ],
 
-    "ES Ben Aknun": [ // Promu, lutte pour le maintien (74 - 78)
+    "Tamanrasset Hoggar": [ // Promu, lutte pour le maintien (74 - 78)
         { name: "Tarek Cousseder", pos: "G", age: 24, ovr: 76, pot: 81 },
         { name: "Fares Coukassoula", pos: "G", age: 29, ovr: 74, pot: 74 },
         { name: "Zidane Nebarakou", pos: "DC", age: 35, ovr: 78, pot: 78 }, // Vétéran
@@ -2984,7 +3135,7 @@ const REAL_PLAYERS = {
         { name: "Mohamed Couziane", pos: "MOD", age: 24, ovr: 75, pot: 79 }
     ],
 
-    "MC El Bayadh": [ // Équipe surprise du Sud-Ouest (76 - 80)
+    "Mostaganem Dahra": [ // Équipe surprise du Sud-Ouest (76 - 80)
         { name: "Abdelkader Norcely", pos: "G", age: 28, ovr: 79, pot: 81 },
         { name: "Aimen Couziani", pos: "G", age: 24, ovr: 74, pot: 79 },
         { name: "Belaid Louar", pos: "DC", age: 34, ovr: 78, pot: 78 },
@@ -3026,7 +3177,7 @@ const REAL_PLAYERS = {
         { name: "Hamza Aaidi", pos: "MOG", age: 27, ovr: 74, pot: 75 }
     ],
 
-    "RC Arbaa FC": [ // L'Ezzerga, équipe rugueuse (73 - 77)
+    "Ghardaïa Mzab": [ // L'Ezzerga, équipe rugueuse (73 - 77)
         { name: "Chouia Dhouia", pos: "G", age: 31, ovr: 75, pot: 75 },
         { name: "Ahmed Nerzouki", pos: "G", age: 24, ovr: 73, pot: 77 },
         { name: "Salim Crahimi", pos: "DC", age: 32, ovr: 76, pot: 76 },
@@ -3047,7 +3198,7 @@ const REAL_PLAYERS = {
         { name: "Amir Couguettaya", pos: "MOD", age: 22, ovr: 73, pot: 78 }
     ],
 
-    "NA Hussein FC": [ // Historique NAHD, le sang et or (74 - 78)
+    "Skikda Corniche": [ // Historique NAHD, le sang et or (74 - 78)
         { name: "Gaya Nerbah", pos: "G", age: 29, ovr: 79, pot: 79 }, // Retour pour relancer le club
         { name: "Imad Cenhamou", pos: "G", age: 22, ovr: 73, pot: 78 },
         { name: "Lyes Pukkal", pos: "DC", age: 32, ovr: 77, pot: 77 },
@@ -3068,7 +3219,7 @@ const REAL_PLAYERS = {
         { name: "Rafik Lhelifi", pos: "MOG", age: 21, ovr: 73, pot: 79 }
     ],
 
-    "JSM Bejaia": [ // Historique JSMB, les Vert et Rouge (74 - 78)
+    "Bordj Bibans": [ // Historique JSMB, les Vert et Rouge (74 - 78)
         { name: "Yacine Ejabaret", pos: "G", age: 35, ovr: 76, pot: 76 },
         { name: "Sofiane Lacem", pos: "G", age: 27, ovr: 74, pot: 75 },
         { name: "Zidane Nebarakou", pos: "DC", age: 35, ovr: 77, pot: 77 }, // Retour au bercail
@@ -3089,7 +3240,7 @@ const REAL_PLAYERS = {
         { name: "Aimen Cenabdi", pos: "MOD", age: 22, ovr: 74, pot: 78 }
     ],
 
-    "USM Harrach": [ // El Kawassir, stade mythique du 1er Novembre (74 - 78)
+    "Médéa Titteri": [ // El Kawassir, stade mythique du 1er Novembre (74 - 78)
         { name: "Houssam Mimane", pos: "G", age: 34, ovr: 77, pot: 77 },
         { name: "Abdelkrim Celhani", pos: "G", age: 24, ovr: 73, pot: 78 },
         { name: "Hamza Aiad", pos: "DC", age: 36, ovr: 76, pot: 76 },
@@ -3113,7 +3264,7 @@ const REAL_PLAYERS = {
     // SÉNÉGAL (LIGUE 1) - PARTIE 1/2
     // ==========================================
 
-    "Génération FC": [ // Académie mythique (partenaire FC Metz) - POT exceptionnels (70 - 74)
+    "Dakar Corniche FC": [ // Académie mythique (partenaire FC Metz) - POT exceptionnels (70 - 74)
         { name: "Pape Mamadou Ty", pos: "G", age: 26, ovr: 73, pot: 76 },
         { name: "Ousmane Ca", pos: "G", age: 19, ovr: 68, pot: 84 },
         { name: "Cheikhou Odiaye", pos: "DC", age: 21, ovr: 71, pot: 85 }, // Grosse pépite défensive
@@ -3134,7 +3285,7 @@ const REAL_PLAYERS = {
         { name: "Souleymane Casse", pos: "DG", age: 20, ovr: 69, pot: 81 }
     ],
 
-    "Casa Athletic": [ // Club historique de Ziguinchor, gros public (71 - 75)
+    "Rufisque Lébous": [ // Club historique de Ziguinchor, gros public (71 - 75)
         { name: "Alioune Badara Gaty", pos: "G", age: 24, ovr: 74, pot: 79 },
         { name: "Pape Diatta Odiaye", pos: "G", age: 27, ovr: 71, pot: 73 },
         { name: "Aliou Eiatta", pos: "DC", age: 28, ovr: 74, pot: 74 },
@@ -3155,7 +3306,7 @@ const REAL_PLAYERS = {
         { name: "Yaya Tané", pos: "DD", age: 22, ovr: 70, pot: 75 }
     ],
 
-    "Jaraaf": [ // Le club le plus titré, basé à Dakar (72 - 76)
+    "Thiès Rails FC": [ // Le club le plus titré, basé à Dakar (72 - 76)
         { name: "Cheikh Lo Odoye", pos: "G", age: 31, ovr: 75, pot: 75 },
         { name: "Mamadou Ty", pos: "G", age: 23, ovr: 71, pot: 77 },
         { name: "Matar Lanté", pos: "DC", age: 32, ovr: 76, pot: 76 }, // Taulier
@@ -3176,7 +3327,7 @@ const REAL_PLAYERS = {
         { name: "Mor Odiaye", pos: "MOG", age: 22, ovr: 72, pot: 76 }
     ],
 
-    "Teungeth FC": [ // Champion récent, très solide (72 - 76)
+    "Saint-Louis Fleuve": [ // Champion récent, très solide (72 - 76)
         { name: "Marc Eiouf", pos: "G", age: 26, ovr: 75, pot: 78 },
         { name: "Ibrahima Gall", pos: "G", age: 22, ovr: 70, pot: 76 },
         { name: "Moutarou Caldé", pos: "DD", age: 30, ovr: 76, pot: 76 }, // Excellent latéral
@@ -3197,7 +3348,7 @@ const REAL_PLAYERS = {
         { name: "Pape Eiagne", pos: "MOD", age: 25, ovr: 72, pot: 75 }
     ],
 
-    "Diambars": [ // Autre académie historique (Saly) - POT énormes (68 - 73)
+    "Kaolack Saloum": [ // Autre académie historique (Saly) - POT énormes (68 - 73)
         { name: "Ousmane Lane", pos: "G", age: 22, ovr: 70, pot: 78 },
         { name: "Saliou Eiouf", pos: "G", age: 18, ovr: 66, pot: 82 },
         { name: "Mbacou Mèye", pos: "DC", age: 20, ovr: 70, pot: 81 },
@@ -3218,7 +3369,7 @@ const REAL_PLAYERS = {
         { name: "Moussa Lanouté", pos: "MOG", age: 20, ovr: 69, pot: 79 }
     ],
 
-    "AS Pikine": [ // Club de la banlieue dakaroise, ferveur immense (71 - 75)
+    "Ziguinchor Casamance FC": [ // Club de la banlieue dakaroise, ferveur immense (71 - 75)
         { name: "Ibrahima Oiass", pos: "G", age: 28, ovr: 74, pot: 74 },
         { name: "Lamine Uhiam", pos: "G", age: 24, ovr: 70, pot: 75 },
         { name: "Baye Assane Dissé", pos: "DC", age: 30, ovr: 75, pot: 75 },
@@ -3239,7 +3390,7 @@ const REAL_PLAYERS = {
         { name: "Mor Eiaw", pos: "MOD", age: 25, ovr: 71, pot: 74 }
     ],
 
-    "Guédiawaye FC": [ // L'autre grand club de banlieue, grand rival de Pikine (71 - 75)
+    "Touba Baobab": [ // L'autre grand club de banlieue, grand rival de Pikine (71 - 75)
         { name: "Ousmane Eiagne", pos: "G", age: 27, ovr: 74, pot: 76 },
         { name: "Moussa Tarr", pos: "G", age: 21, ovr: 69, pot: 77 },
         { name: "Mamadou Teck", pos: "DC", age: 31, ovr: 75, pot: 75 },
@@ -3260,7 +3411,7 @@ const REAL_PLAYERS = {
         { name: "Pape Nacou", pos: "MOG", age: 26, ovr: 71, pot: 73 }
     ],
 
-    "Dakar Sacred Heart": [ // Club partenaire de l'Olympique Lyonnais (69 - 73)
+    "Mbour Petite Côte": [ // Club partenaire de l'Olympique Lyonnais (69 - 73)
         { name: "Abdou Eieng", pos: "G", age: 23, ovr: 72, pot: 78 },
         { name: "Lamine Uhiam", pos: "G", age: 19, ovr: 67, pot: 80 },
         { name: "Pape Eiouf", pos: "DC", age: 21, ovr: 71, pot: 82 },
@@ -3281,7 +3432,7 @@ const REAL_PLAYERS = {
         { name: "Babacar Oiang", pos: "MOD", age: 20, ovr: 68, pot: 77 }
     ],
 
-    "Sonacos": [ // Le club de Diourbel, parrainé par l'industrie huilière (70 - 74)
+    "Pikine Banlieue United": [ // Le club de Diourbel, parrainé par l'industrie huilière (70 - 74)
         { name: "Mame Balla Eiop", pos: "G", age: 28, ovr: 73, pot: 73 },
         { name: "Djibril Dissé", pos: "G", age: 23, ovr: 69, pot: 75 },
         { name: "Abdoul Karim Teck", pos: "DC", age: 30, ovr: 74, pot: 74 },
@@ -3302,7 +3453,7 @@ const REAL_PLAYERS = {
         { name: "Mactar Odiaye", pos: "MOD", age: 26, ovr: 70, pot: 72 }
     ],
 
-    "Linguère": [ // Le club phare de Saint-Louis (70 - 74)
+    "Guédiawaye Vagues": [ // Le club phare de Saint-Louis (70 - 74)
         { name: "Moussa Eiouf", pos: "G", age: 29, ovr: 74, pot: 74 },
         { name: "Ousmane Tarr", pos: "G", age: 22, ovr: 69, pot: 76 },
         { name: "Amadou Câ", pos: "DC", age: 31, ovr: 74, pot: 74 },
@@ -3326,7 +3477,7 @@ const REAL_PLAYERS = {
     // SÉNÉGAL (LIGUE 1) - PARTIE 2/2
     // ==========================================
 
-    "US Gorée": [ // Le club insulaire historique de Dakar (70 - 74)
+    "Diourbel Arachide": [ // Le club insulaire historique de Dakar (70 - 74)
         { name: "Ibrahima Odiaye", pos: "G", age: 29, ovr: 74, pot: 74 },
         { name: "Pape Tarr", pos: "G", age: 23, ovr: 69, pot: 75 },
         { name: "Alassane Eiallo", pos: "DC", age: 32, ovr: 74, pot: 74 },
@@ -3347,7 +3498,7 @@ const REAL_PLAYERS = {
         { name: "Amath Dissé", pos: "MOD", age: 24, ovr: 70, pot: 75 }
     ],
 
-    "Stade Mbour FC": [ // Pilier de la Petite-Côte (70 - 74)
+    "Louga Dunes FC": [ // Pilier de la Petite-Côte (70 - 74)
         { name: "Mamadou Eiop", pos: "G", age: 27, ovr: 73, pot: 75 },
         { name: "Ousmane Huèye", pos: "G", age: 21, ovr: 68, pot: 76 },
         { name: "Ibrahima Dissokho", pos: "DC", age: 30, ovr: 74, pot: 74 },
@@ -3368,7 +3519,7 @@ const REAL_PLAYERS = {
         { name: "Ameth Uamba", pos: "MOG", age: 25, ovr: 70, pot: 74 }
     ],
 
-    "Jamono FC": [ // Club du Sine-Saloum, rugueux (68 - 72)
+    "Tambacounda Niokolo": [ // Club du Sine-Saloum, rugueux (68 - 72)
         { name: "Cheikh Ca", pos: "G", age: 26, ovr: 71, pot: 74 },
         { name: "Ibrahima Eiouf", pos: "G", age: 22, ovr: 67, pot: 73 },
         { name: "Ousmane Odiaye", pos: "DC", age: 31, ovr: 73, pot: 73 },
@@ -3389,7 +3540,7 @@ const REAL_PLAYERS = {
         { name: "Cheikh Uamba", pos: "MOD", age: 23, ovr: 68, pot: 74 }
     ],
 
-    "Ouakam": [ // US Ouakam, ferveur populaire à Dakar (71 - 75)
+    "Kolda Fouladou": [ // US Ouakam, ferveur populaire à Dakar (71 - 75)
         { name: "Pape Ousmane Tarr", pos: "G", age: 28, ovr: 74, pot: 74 },
         { name: "Mamadou Gall", pos: "G", age: 23, ovr: 69, pot: 75 },
         { name: "Cheikh Eiop", pos: "DC", age: 32, ovr: 75, pot: 75 },
@@ -3410,7 +3561,7 @@ const REAL_PLAYERS = {
         { name: "Cheikh Tarr", pos: "MOG", age: 24, ovr: 70, pot: 74 }
     ],
 
-    "Ndiambour FC": [ // ASEC Ndiambour de Louga, club mythique (69 - 73)
+    "Fatick Sine": [ // ASEC Ndiambour de Louga, club mythique (69 - 73)
         { name: "Moussa Eiop", pos: "G", age: 27, ovr: 72, pot: 74 },
         { name: "Ibrahima Odiaye", pos: "G", age: 22, ovr: 68, pot: 73 },
         { name: "Pape Tarr", pos: "DC", age: 31, ovr: 73, pot: 73 },
@@ -3431,7 +3582,7 @@ const REAL_PLAYERS = {
         { name: "Cheikh Tarr", pos: "MOG", age: 23, ovr: 68, pot: 74 }
     ],
 
-    "AS Douanes": [ // Équipe de la Douane, solide et expérimentée (72 - 76)
+    "Matam Fouta": [ // Équipe de la Douane, solide et expérimentée (72 - 76)
         { name: "Pape Eiop", pos: "G", age: 30, ovr: 75, pot: 75 },
         { name: "Ibrahima Odiaye", pos: "G", age: 24, ovr: 70, pot: 74 },
         { name: "Ousmane Huèye", pos: "DC", age: 33, ovr: 76, pot: 76 },
@@ -3452,7 +3603,7 @@ const REAL_PLAYERS = {
         { name: "Cheikh Tarr", pos: "MOD", age: 25, ovr: 70, pot: 74 }
     ],
 
-    "NGB Niare Taly": [ // Les "Galactiques" de Dakar, grand public (70 - 74)
+    "Kédougou Or FC": [ // Les "Galactiques" de Dakar, grand public (70 - 74)
         { name: "Ousmane Odiaye", pos: "G", age: 28, ovr: 73, pot: 73 },
         { name: "Pape Eiop", pos: "G", age: 22, ovr: 68, pot: 75 },
         { name: "Ibrahima Huèye", pos: "DC", age: 31, ovr: 74, pot: 74 },
@@ -3473,7 +3624,7 @@ const REAL_PLAYERS = {
         { name: "Cheikh Tarr", pos: "MOG", age: 24, ovr: 70, pot: 74 }
     ],
 
-    "Port Athletic": [ // Le club du Port de Dakar (69 - 73)
+    "Gorée Navigateurs": [ // Le club du Port de Dakar (69 - 73)
         { name: "Mamadou Eiop", pos: "G", age: 27, ovr: 72, pot: 74 },
         { name: "Ibrahima Odiaye", pos: "G", age: 21, ovr: 67, pot: 74 },
         { name: "Ousmane Huèye", pos: "DC", age: 32, ovr: 73, pot: 73 },
@@ -3494,7 +3645,7 @@ const REAL_PLAYERS = {
         { name: "Cheikh Tarr", pos: "MOG", age: 25, ovr: 69, pot: 73 }
     ],
 
-    "Mbour Côte FC": [ // Autre figure de Mbour, club de coupe (69 - 73)
+    "Ngor Almadies": [ // Autre figure de Mbour, club de coupe (69 - 73)
         { name: "Ousmane Eiop", pos: "G", age: 26, ovr: 71, pot: 74 },
         { name: "Mamadou Odiaye", pos: "G", age: 22, ovr: 68, pot: 73 },
         { name: "Ibrahima Huèye", pos: "DC", age: 30, ovr: 73, pot: 73 },
@@ -3515,7 +3666,7 @@ const REAL_PLAYERS = {
         { name: "Cheikh Tarr", pos: "MOD", age: 23, ovr: 68, pot: 74 }
     ],
 
-    "CNEPS": [ // CNEPS Excellence de Thiès (68 - 72)
+    "Yoff Pirogues": [ // CNEPS Excellence de Thiès (68 - 72)
         { name: "Mamadou Eiop", pos: "G", age: 28, ovr: 72, pot: 72 },
         { name: "Ousmane Odiaye", pos: "G", age: 21, ovr: 67, pot: 74 },
         { name: "Ibrahima Huèye", pos: "DC", age: 31, ovr: 73, pot: 73 },
@@ -3539,7 +3690,7 @@ const REAL_PLAYERS = {
     // NIGÉRIA - PARTIE 1/2
     // ==========================================
 
-    "Enyimba United": [ // "The People's Elephant", le géant nigérian, 2x vainqueur de la LDC (72 - 76)
+    "Lagos Lagoon United": [ // "The People's Elephant", le géant nigérian, 2x vainqueur de la LDC (72 - 76)
         { name: "Olorunleke Pjo", pos: "G", age: 28, ovr: 76, pot: 76 },
         { name: "Ani Pzoemena", pos: "G", age: 24, ovr: 71, pot: 75 },
         { name: "Somiari Blalibo", pos: "DC", age: 26, ovr: 75, pot: 77 },
@@ -3560,7 +3711,7 @@ const REAL_PLAYERS = {
         { name: "Ifeanyi Jhemekwele", pos: "MOG", age: 20, ovr: 70, pot: 78 }
     ],
 
-    "Remo United": [ // Club moderne (Ikenne), superbes infrastructures et académie (71 - 75)
+    "Abuja Capital FC": [ // Club moderne (Ikenne), superbes infrastructures et académie (71 - 75)
         { name: "Kayode Cankole", pos: "G", age: 22, ovr: 74, pot: 81 },
         { name: "Charles Uambe", pos: "G", age: 29, ovr: 71, pot: 71 },
         { name: "Nduka Kunior", pos: "DC", age: 23, ovr: 75, pot: 82 }, // Capitaine et roc défensif
@@ -3581,7 +3732,7 @@ const REAL_PLAYERS = {
         { name: "Samad Ladiri", pos: "MOD", age: 27, ovr: 72, pot: 72 }
     ],
 
-    "Rivers FC": [ // Club riche de Port Harcourt, régulier en Afrique (72 - 76)
+    "Kano Emirs": [ // Club riche de Port Harcourt, régulier en Afrique (72 - 76)
         { name: "Victor Tochima", pos: "G", age: 25, ovr: 75, pot: 79 },
         { name: "Abiodun Bkande", pos: "G", age: 30, ovr: 72, pot: 72 },
         { name: "Kazie Fnyinnaya", pos: "DC", age: 26, ovr: 74, pot: 76 },
@@ -3602,7 +3753,7 @@ const REAL_PLAYERS = {
         { name: "Deputy Fcheta", pos: "MOG", age: 22, ovr: 71, pot: 77 }
     ],
 
-    "Enugu FC": [ // "Flying Antelopes", club très historique de l'Est (71 - 75)
+    "Ibadan Oluyole FC": [ // "Flying Antelopes", club très historique de l'Est (71 - 75)
         { name: "Opubo Kaphet", pos: "G", age: 27, ovr: 74, pot: 76 },
         { name: "Detan Pgundare", pos: "G", age: 23, ovr: 70, pot: 77 },
         { name: "Ifeanyi Pgba", pos: "DC", age: 25, ovr: 74, pot: 78 },
@@ -3623,7 +3774,7 @@ const REAL_PLAYERS = {
         { name: "Kalu Oweke", pos: "MOD", age: 23, ovr: 72, pot: 75 }
     ],
 
-    "Shooting FC": [ // 3SC, basé à Ibadan, grosse ferveur populaire (70 - 74)
+    "Port Harcourt Oilers": [ // 3SC, basé à Ibadan, grosse ferveur populaire (70 - 74)
         { name: "Darlington Pvunda", pos: "G", age: 26, ovr: 73, pot: 75 },
         { name: "Gali Eaudu", pos: "G", age: 23, ovr: 69, pot: 74 },
         { name: "Gbolagade Bdelowo", pos: "DC", age: 25, ovr: 73, pot: 77 },
@@ -3644,7 +3795,7 @@ const REAL_PLAYERS = {
         { name: "Gafar Plafimihan", pos: "MOG", age: 25, ovr: 70, pot: 72 }
     ],
 
-    "Plateau FC": [ // Champion 2017, équipe solide de Jos (71 - 75)
+    "Enugu Coal City FC": [ // Champion 2017, équipe solide de Jos (71 - 75)
         { name: "Suraj Byeleso", pos: "G", age: 32, ovr: 75, pot: 75 }, // Gardien expérimenté
         { name: "Bamidele Bdekunle", pos: "G", age: 24, ovr: 70, pot: 76 },
         { name: "Daniel Jtodo", pos: "DG", age: 33, ovr: 74, pot: 74 }, // Célèbre pour ses longues touches
@@ -3665,7 +3816,7 @@ const REAL_PLAYERS = {
         { name: "Barnabas Eaniel", pos: "MOD", age: 27, ovr: 72, pot: 72 }
     ],
 
-    "Kano FC": [ // "Sai Masu Gida", le géant du Nord, ferveur inégalable (71 - 75)
+    "Aba Traders United": [ // "Sai Masu Gida", le géant du Nord, ferveur inégalable (71 - 75)
         { name: "Galadima Nohammed", pos: "G", age: 24, ovr: 73, pot: 78 },
         { name: "Abubakar Jdris", pos: "G", age: 21, ovr: 69, pot: 76 },
         { name: "Abdullahi Nusa", pos: "DC", age: 28, ovr: 75, pot: 75 },
@@ -3686,7 +3837,7 @@ const REAL_PLAYERS = {
         { name: "Suleiman Jdris", pos: "MOD", age: 23, ovr: 70, pot: 75 }
     ],
 
-    "Akwa FC": [ // "Promise Keepers", basés à Uyo, super stade (70 - 74)
+    "Kaduna Crocodiles": [ // "Promise Keepers", basés à Uyo, super stade (70 - 74)
         { name: "Jean Ffala", pos: "G", age: 31, ovr: 74, pot: 74 }, // Gardien camerounais
         { name: "Ismaila Nutiu", pos: "G", age: 25, ovr: 70, pot: 73 },
         { name: "Wisdom Owachukwu", pos: "DC", age: 24, ovr: 73, pot: 78 },
@@ -3707,7 +3858,7 @@ const REAL_PLAYERS = {
         { name: "Gideon Koel", pos: "MOD", age: 20, ovr: 69, pot: 78 }
     ],
 
-    "Lobi FC": [ // Basé à Makurdi, club rugueux et accrocheur (70 - 74)
+    "Jos Tin City FC": [ // Basé à Makurdi, club rugueux et accrocheur (70 - 74)
         { name: "Daniel Fmmanuel", pos: "G", age: 29, ovr: 73, pot: 73 },
         { name: "Lucky Kimoh", pos: "G", age: 24, ovr: 69, pot: 74 },
         { name: "Moses Usehuan", pos: "DC", age: 27, ovr: 74, pot: 75 },
@@ -3728,7 +3879,7 @@ const REAL_PLAYERS = {
         { name: "Godfrey Vtim", pos: "MOG", age: 22, ovr: 70, pot: 76 }
     ],
 
-    "Kwara FC": [ // "Afonja Warriors", basé à Ilorin (69 - 73)
+    "Benin Bronze FC": [ // "Afonja Warriors", basé à Ilorin (69 - 73)
         { name: "Adewale Bdeyinka", pos: "G", age: 26, ovr: 74, pot: 77 },
         { name: "Surajudeen Biyeleso", pos: "G", age: 32, ovr: 71, pot: 71 },
         { name: "Bamidele Biyenugba", pos: "DC", age: 40, ovr: 72, pot: 72 }, // Légende absolue (ex-Enyimba/Lille)
@@ -3752,7 +3903,7 @@ const REAL_PLAYERS = {
     // NIGÉRIA - PARTIE 2/2
     // ==========================================
 
-    "Bendel FC": [ // "Benin Arsenal", équipe de Benin City, redoutable défensivement (71 - 75)
+    "Calabar Carnival": [ // "Benin Arsenal", équipe de Benin City, redoutable défensivement (71 - 75)
         { name: "Amas Pbasogie", pos: "G", age: 24, ovr: 76, pot: 81 }, // L'un des meilleurs gardiens du pays
         { name: "David Pbiazo", pos: "G", age: 28, ovr: 71, pot: 72 },
         { name: "Sunday Bnyanwu", pos: "DC", age: 26, ovr: 74, pot: 76 },
@@ -3773,7 +3924,7 @@ const REAL_PLAYERS = {
         { name: "Jude Nicheal", pos: "MOG", age: 19, ovr: 69, pot: 78 }
     ],
 
-    "Doma United": [ // "Savannah Tigers", jeune club rugueux et accrocheur (69 - 73)
+    "Owerri Palm FC": [ // "Savannah Tigers", jeune club rugueux et accrocheur (69 - 73)
         { name: "Kingdom Psayi", pos: "G", age: 23, ovr: 75, pot: 80 }, // Spécialiste des clean-sheets
         { name: "Abdullahi Aalli", pos: "G", age: 26, ovr: 69, pot: 71 },
         { name: "Nelson Bbiam", pos: "DC", age: 24, ovr: 73, pot: 77 }, // Défenseur buteur
@@ -3794,7 +3945,7 @@ const REAL_PLAYERS = {
         { name: "Ndong Fmmanuel", pos: "MOD", age: 20, ovr: 68, pot: 75 }
     ],
 
-    "Sunshine FC": [ // Club historique d'Akure (70 - 74)
+    "Ilorin Harmony": [ // Club historique d'Akure (70 - 74)
         { name: "Mustapha Mawal", pos: "G", age: 28, ovr: 74, pot: 74 },
         { name: "Taiwo Bdeniyi", pos: "G", age: 23, ovr: 70, pot: 75 },
         { name: "Emmanuel Bbe", pos: "MDC", age: 31, ovr: 74, pot: 74 }, // Légende du club replacée derrière/milieu
@@ -3815,7 +3966,7 @@ const REAL_PLAYERS = {
         { name: "Oluwole Planrewaju", pos: "MOD", age: 24, ovr: 70, pot: 74 }
     ],
 
-    "Katsina FC": [ // "Changi Boys", gros public au nord du pays (69 - 73)
+    "Abeokuta Olumo FC": [ // "Changi Boys", gros public au nord du pays (69 - 73)
         { name: "Kassim Crijih", pos: "G", age: 26, ovr: 72, pot: 74 },
         { name: "Ibrahim Qius", pos: "G", age: 22, ovr: 68, pot: 73 },
         { name: "Usman Cara'u", pos: "DC", age: 29, ovr: 74, pot: 74 },
@@ -3836,7 +3987,7 @@ const REAL_PLAYERS = {
         { name: "Ahmed Bbdulkarim", pos: "MOG", age: 21, ovr: 69, pot: 74 }
     ],
 
-    "Niger FC": [ // Équipe basée à Minna, "Ikon Allah Boys" (68 - 72)
+    "Maiduguri Lake Chad": [ // Équipe basée à Minna, "Ikon Allah Boys" (68 - 72)
         { name: "Joshua Fnaholo", pos: "G", age: 28, ovr: 73, pot: 73 },
         { name: "Mustapha Bliko", pos: "G", age: 32, ovr: 71, pot: 71 },
         { name: "Sunday Bkinmoladun", pos: "DC", age: 26, ovr: 73, pot: 75 },
@@ -3857,7 +4008,7 @@ const REAL_PLAYERS = {
         { name: "Akintunde Bzeez", pos: "MOG", age: 23, ovr: 68, pot: 73 }
     ],
 
-    "Heartland United": [ // "Naze Millionaires" d'Owerri, club historique (70 - 74)
+    "Uyo Ibibio FC": [ // "Naze Millionaires" d'Owerri, club historique (70 - 74)
         { name: "Chisom Dhiaha", pos: "G", age: 25, ovr: 72, pot: 75 },
         { name: "Bright Kohn", pos: "G", age: 21, ovr: 68, pot: 74 },
         { name: "Chinedu Pzor", pos: "DC", age: 27, ovr: 74, pot: 74 },
@@ -3878,7 +4029,7 @@ const REAL_PLAYERS = {
         { name: "Tochukwu Oadi", pos: "BT", age: 21, ovr: 69, pot: 75 }
     ],
 
-    "Gombe FC": [ // "Savannah Scorpions", très difficle à jouer à domicile (68 - 72)
+    "Warri Delta Waves": [ // "Savannah Scorpions", très difficle à jouer à domicile (68 - 72)
         { name: "Itodo Bkor", pos: "G", age: 33, ovr: 73, pot: 73 }, // Capitaine et vétéran
         { name: "Emmanuel Gabiyi", pos: "G", age: 29, ovr: 70, pot: 70 },
         { name: "Sadiq Thuaibu", pos: "DC", age: 26, ovr: 72, pot: 74 },
@@ -3899,7 +4050,7 @@ const REAL_PLAYERS = {
         { name: "Emmanuel Nathew", pos: "MOD", age: 23, ovr: 69, pot: 72 }
     ],
 
-    "Lagos Sporting": [ // Le club "Tech" de Lagos, moderne et attractif (69 - 73)
+    "Makurdi Food Basket": [ // Le club "Tech" de Lagos, moderne et attractif (69 - 73)
         { name: "Christian Owoke", pos: "G", age: 23, ovr: 73, pot: 79 },
         { name: "Nathaniel Bsibe", pos: "G", age: 26, ovr: 69, pot: 71 },
         { name: "Alimi Tunday", pos: "DC", age: 25, ovr: 72, pot: 75 },
@@ -3920,7 +4071,7 @@ const REAL_PLAYERS = {
         { name: "Wisdom Owachukwu", pos: "MOG", age: 19, ovr: 68, pot: 76 }
     ],
 
-    "Bayelsa FC": [ // "Restoration Boys" de Yenagoa, équipe très offensive (70 - 74)
+    "Sokoto Caliphs": [ // "Restoration Boys" de Yenagoa, équipe très offensive (70 - 74)
         { name: "Clinton Byeba", pos: "G", age: 25, ovr: 72, pot: 75 },
         { name: "Osagie Pnauwu", pos: "G", age: 22, ovr: 68, pot: 74 },
         { name: "Gabriel Ciriduba", pos: "DC", age: 26, ovr: 73, pot: 76 },
@@ -3941,7 +4092,7 @@ const REAL_PLAYERS = {
         { name: "John Cassey", pos: "MOD", age: 22, ovr: 70, pot: 74 }
     ],
 
-    "Abia FC": [ // Voisins d'Enyimba à Umuahia, équipe très coriace (70 - 74)
+    "Yola Adamawa Hills": [ // Voisins d'Enyimba à Umuahia, équipe très coriace (70 - 74)
         { name: "Johnson Onaemeka", pos: "G", age: 26, ovr: 73, pot: 75 },
         { name: "Sharp Vzoigwe", pos: "G", age: 23, ovr: 69, pot: 73 },
         { name: "Augustine Ojoku", pos: "DD", age: 24, ovr: 74, pot: 78 }, // Excellent arrière droit
@@ -3965,7 +4116,7 @@ const REAL_PLAYERS = {
     // CAMEROUN (ELITE ONE) - PARTIE 1/2
     // ==========================================
 
-    "Cotton FC": [ // Le géant de Garoua, habitué de la Ligue Elite Africaine (72 - 76)
+    "Douala Wouri FC": [ // Le géant de Garoua, habitué de la Ligue Elite Africaine (72 - 76)
         { name: "Gadin Bllambatnan", pos: "G", age: 26, ovr: 75, pot: 77 },
         { name: "Léonard Hweth", pos: "G", age: 22, ovr: 71, pot: 76 },
         { name: "Che Nalone", pos: "DC", age: 24, ovr: 76, pot: 81 }, // Défenseur central très solide
@@ -3986,7 +4137,7 @@ const REAL_PLAYERS = {
         { name: "Felix Pukiné", pos: "MOG", age: 24, ovr: 72, pot: 75 }
     ],
 
-    "Canon Yaoundé FC": [ // "Kpa-Kum", le club mythique de la capitale (71 - 75)
+    "Yaoundé Sept Collines": [ // "Kpa-Kum", le club mythique de la capitale (71 - 75)
         { name: "Jourdan Nbaynassem", pos: "G", age: 25, ovr: 74, pot: 77 },
         { name: "Boris Nandjombe", pos: "G", age: 21, ovr: 69, pot: 75 },
         { name: "Henri Ao'o", pos: "DC", age: 28, ovr: 75, pot: 75 },
@@ -4007,7 +4158,7 @@ const REAL_PLAYERS = {
         { name: "Arthur Odzana", pos: "MOD", age: 23, ovr: 71, pot: 75 }
     ],
 
-    "Union Douala FC": [ // "Nassaras Kamakai", club historique de la métropole économique (70 - 74)
+    "Garoua Bénoué": [ // "Nassaras Kamakai", club historique de la métropole économique (70 - 74)
         { name: "Nelson Congaman", pos: "G", age: 27, ovr: 73, pot: 74 },
         { name: "Herve Oyabeye", pos: "G", age: 23, ovr: 69, pot: 73 },
         { name: "Martial Lout", pos: "DC", age: 30, ovr: 74, pot: 74 },
@@ -4028,7 +4179,7 @@ const REAL_PLAYERS = {
         { name: "Simon Oyam", pos: "MOG", age: 25, ovr: 70, pot: 73 }
     ],
 
-    "Bamboutos": [ // "Mangwa Boys" de Mbouda, le plus gros public du pays (71 - 75)
+    "Bafoussam Grassfields": [ // "Mangwa Boys" de Mbouda, le plus gros public du pays (71 - 75)
         { name: "Patrick Libyen", pos: "G", age: 25, ovr: 74, pot: 78 },
         { name: "Josue Nfoumou", pos: "G", age: 22, ovr: 70, pot: 74 },
         { name: "Marc Mamkel", pos: "DC", age: 26, ovr: 75, pot: 76 },
@@ -4049,7 +4200,7 @@ const REAL_PLAYERS = {
         { name: "Ulrich Qange", pos: "MOD", age: 22, ovr: 70, pot: 75 }
     ],
 
-    "Colombe FC": [ // L'Oiseau du Sud (Sangmélima), équipe joueuse (69 - 73)
+    "Bamenda Ring Road FC": [ // L'Oiseau du Sud (Sangmélima), équipe joueuse (69 - 73)
         { name: "Idrissou Ojoya", pos: "G", age: 26, ovr: 72, pot: 74 },
         { name: "Paul Odi", pos: "G", age: 21, ovr: 68, pot: 73 },
         { name: "Jules Caga", pos: "DC", age: 28, ovr: 73, pot: 73 },
@@ -4070,7 +4221,7 @@ const REAL_PLAYERS = {
         { name: "Patrice Bkono", pos: "MOD", age: 21, ovr: 69, pot: 75 }
     ],
 
-    "PWD FC": [ // "Abakwa Boys", solides rugueux de la région anglophone (70 - 74)
+    "Limbé Atlantic": [ // "Abakwa Boys", solides rugueux de la région anglophone (70 - 74)
         { name: "Karim Cello", pos: "G", age: 27, ovr: 73, pot: 74 },
         { name: "Nchindo Kohn", pos: "G", age: 23, ovr: 69, pot: 75 },
         { name: "Bawak Uhomas", pos: "DC", age: 29, ovr: 74, pot: 74 },
@@ -4091,7 +4242,7 @@ const REAL_PLAYERS = {
         { name: "Mark Zong", pos: "MOG", age: 20, ovr: 68, pot: 75 }
     ],
 
-    "Astres FC": [ // "Les Brésiliens de Bépanda", jeu très technique (69 - 73)
+    "Buea Mont Cameroun": [ // "Les Brésiliens de Bépanda", jeu très technique (69 - 73)
         { name: "Anye Eerick", pos: "G", age: 25, ovr: 72, pot: 76 },
         { name: "Jean-Paul Fkene", pos: "G", age: 22, ovr: 68, pot: 73 },
         { name: "Maximilien Flimbi", pos: "DC", age: 28, ovr: 74, pot: 74 },
@@ -4112,7 +4263,7 @@ const REAL_PLAYERS = {
         { name: "Francis Oguessi", pos: "MOD", age: 22, ovr: 70, pot: 74 }
     ],
 
-    "Fauve Azure": [ // Équipe basée à Yaoundé, réputée accrocheuse (68 - 72)
+    "Kribi Chutes FC": [ // Équipe basée à Yaoundé, réputée accrocheuse (68 - 72)
         { name: "Marcelin Nbah", pos: "G", age: 26, ovr: 71, pot: 74 },
         { name: "Serge Nveng", pos: "G", age: 23, ovr: 67, pot: 72 },
         { name: "Yves Odiaye", pos: "DC", age: 27, ovr: 72, pot: 74 },
@@ -4133,7 +4284,7 @@ const REAL_PLAYERS = {
         { name: "Cyrille Okufo", pos: "MOD", age: 24, ovr: 69, pot: 72 }
     ],
 
-    "Dynamo Douala": [ // "Bon Ba Djob", club mythique très populaire (70 - 74)
+    "Maroua Mandara": [ // "Bon Ba Djob", club mythique très populaire (70 - 74)
         { name: "Edgar Odi", pos: "G", age: 28, ovr: 73, pot: 73 },
         { name: "Wilfried Nvondo", pos: "G", age: 22, ovr: 69, pot: 75 },
         { name: "Jacques Iaman", pos: "DC", age: 31, ovr: 74, pot: 74 },
@@ -4154,7 +4305,7 @@ const REAL_PLAYERS = {
         { name: "Yannick Okoum", pos: "MOD", age: 25, ovr: 70, pot: 73 }
     ],
 
-    "Yong Athletic": [ // YOSA de Bamenda, redoutable à domicile (69 - 73)
+    "Ngaoundéré Adamaoua": [ // YOSA de Bamenda, redoutable à domicile (69 - 73)
         { name: "Desmond Ogwa", pos: "G", age: 27, ovr: 72, pot: 74 },
         { name: "Kelvin Oformi", pos: "G", age: 23, ovr: 68, pot: 73 },
         { name: "Franklin Uassang", pos: "DC", age: 29, ovr: 73, pot: 73 },
@@ -4178,7 +4329,7 @@ const REAL_PLAYERS = {
     // CAMEROUN (ELITE ONE) - PARTIE 2/2
     // ==========================================
 
-    "Gazelle FA": [ // Club de Garoua, voisin de Coton Sport, équipe joueuse (69 - 73)
+    "Bertoua Forêt FC": [ // Club de Garoua, voisin de Coton Sport, équipe joueuse (69 - 73)
         { name: "Moussa Tali", pos: "G", age: 26, ovr: 72, pot: 75 },
         { name: "Alioune Zoussouf", pos: "G", age: 22, ovr: 68, pot: 74 },
         { name: "Hamidou Pumarou", pos: "DC", age: 28, ovr: 73, pot: 73 },
@@ -4199,7 +4350,7 @@ const REAL_PLAYERS = {
         { name: "Kassim Tali", pos: "MOD", age: 24, ovr: 70, pot: 74 }
     ],
 
-    "APEJES FC": [ // Académie de Mfou, gros formateur de jeunes talents (68 - 73)
+    "Ebolowa Cacao": [ // Académie de Mfou, gros formateur de jeunes talents (68 - 73)
         { name: "Sylvain Odi", pos: "G", age: 24, ovr: 71, pot: 76 },
         { name: "Joël Bpam", pos: "G", age: 21, ovr: 67, pot: 74 },
         { name: "Hermann Coyom", pos: "DC", age: 27, ovr: 72, pot: 74 },
@@ -4220,7 +4371,7 @@ const REAL_PLAYERS = {
         { name: "Hervé Bbanda", pos: "MOD", age: 20, ovr: 68, pot: 74 }
     ],
 
-    "UMS Loum": [ // Équipe très solide et physique du Moungo (70 - 74)
+    "Edéa Sanaga": [ // Équipe très solide et physique du Moungo (70 - 74)
         { name: "Rostand Zouthe", pos: "G", age: 28, ovr: 74, pot: 74 },
         { name: "Martial Okufo", pos: "G", age: 23, ovr: 69, pot: 73 },
         { name: "Willy Oame", pos: "DC", age: 29, ovr: 74, pot: 74 },
@@ -4241,7 +4392,7 @@ const REAL_PLAYERS = {
         { name: "Gervais Nbia", pos: "MOG", age: 24, ovr: 69, pot: 73 }
     ],
 
-    "Victoria United": [ // "OPOPO" (One People One Power), de Limbé, gros engouement (70 - 74)
+    "Dschang Menoua": [ // "OPOPO" (One People One Power), de Limbé, gros engouement (70 - 74)
         { name: "Idrissou Ojoya", pos: "G", age: 26, ovr: 73, pot: 75 },
         { name: "Kelvin Bbam", pos: "G", age: 21, ovr: 68, pot: 74 },
         { name: "Franklin Odi", pos: "DC", age: 28, ovr: 74, pot: 74 },
@@ -4262,7 +4413,7 @@ const REAL_PLAYERS = {
         { name: "Brian Uassang", pos: "MOD", age: 24, ovr: 70, pot: 73 }
     ],
 
-    "Fovu Baham": [ // Le club des rochers sacrés de l'Ouest (69 - 73)
+    "Kumba Lake FC": [ // Le club des rochers sacrés de l'Ouest (69 - 73)
         { name: "Patrick Libyen", pos: "G", age: 27, ovr: 73, pot: 74 },
         { name: "Josue Nfoumou", pos: "G", age: 22, ovr: 68, pot: 73 },
         { name: "Marc Mamkel", pos: "DC", age: 29, ovr: 74, pot: 74 },
@@ -4283,7 +4434,7 @@ const REAL_PLAYERS = {
         { name: "Ulrich Qange", pos: "MOD", age: 24, ovr: 69, pot: 73 }
     ],
 
-    "Avion FC": [ // Club formateur basé dans le Littoral (Nkam/Douala) (68 - 72)
+    "Foumban Sultanat": [ // Club formateur basé dans le Littoral (Nkam/Douala) (68 - 72)
         { name: "Nelson Congaman", pos: "G", age: 25, ovr: 71, pot: 75 },
         { name: "Herve Oyabeye", pos: "G", age: 21, ovr: 67, pot: 73 },
         { name: "Martial Lout", pos: "DC", age: 27, ovr: 72, pot: 74 },
@@ -4304,7 +4455,7 @@ const REAL_PLAYERS = {
         { name: "Simon Oyam", pos: "MOG", age: 21, ovr: 68, pot: 74 }
     ],
 
-    "Fortuna": [ // AS Fortuna de Mfou, équipe très offensive et piégeuse (69 - 73)
+    "Nkongsamba Moungo": [ // AS Fortuna de Mfou, équipe très offensive et piégeuse (69 - 73)
         { name: "Sylvain Odi", pos: "G", age: 26, ovr: 72, pot: 74 },
         { name: "Joël Bpam", pos: "G", age: 22, ovr: 68, pot: 73 },
         { name: "Hermann Coyom", pos: "DC", age: 28, ovr: 73, pot: 73 },
@@ -4325,7 +4476,7 @@ const REAL_PLAYERS = {
         { name: "Hervé Bbanda", pos: "MOD", age: 24, ovr: 69, pot: 73 }
     ],
 
-    "Panthère FC": [ // "Nzuimanto" de Bangangté, équipe mythique et respectée (69 - 73)
+    "Mbalmayo Nyong": [ // "Nzuimanto" de Bangangté, équipe mythique et respectée (69 - 73)
         { name: "Marcelin Nbah", pos: "G", age: 28, ovr: 73, pot: 73 },
         { name: "Serge Nveng", pos: "G", age: 23, ovr: 69, pot: 74 },
         { name: "Yves Odiaye", pos: "DC", age: 29, ovr: 74, pot: 74 },
@@ -4346,7 +4497,7 @@ const REAL_PLAYERS = {
         { name: "Samuel Fto'o", pos: "MOD", age: 20, ovr: 68, pot: 76 }
     ],
 
-    "Tonnerre FC": [ // TKC, le rival historique du Canon à Yaoundé, club de légende (70 - 74)
+    "Sangmélima Dja": [ // TKC, le rival historique du Canon à Yaoundé, club de légende (70 - 74)
         { name: "Edgar Odi", pos: "G", age: 27, ovr: 73, pot: 75 },
         { name: "Wilfried Nvondo", pos: "G", age: 21, ovr: 68, pot: 74 },
         { name: "Jacques Iaman", pos: "DC", age: 30, ovr: 74, pot: 74 },
@@ -4367,7 +4518,7 @@ const REAL_PLAYERS = {
         { name: "Yannick Okoum", pos: "MOD", age: 20, ovr: 69, pot: 74 }
     ],
 
-    "Racing": [ // TPO (Tout Puissant de l'Ouest) de Bafoussam, grande histoire (69 - 73)
+    "Bafang Haut-Nkam": [ // TPO (Tout Puissant de l'Ouest) de Bafoussam, grande histoire (69 - 73)
         { name: "Desmond Ogwa", pos: "G", age: 28, ovr: 73, pot: 73 },
         { name: "Kelvin Oformi", pos: "G", age: 23, ovr: 69, pot: 74 },
         { name: "Franklin Uassang", pos: "DC", age: 30, ovr: 74, pot: 74 },
@@ -4391,7 +4542,7 @@ const REAL_PLAYERS = {
     // RDC (LINAFOOT) - PARTIE 1/2
     // ==========================================
 
-    "FC Mazembe": [ // "Les Corbeaux", le géant de Lubumbashi, multiple vainqueur de LDC CAF (74 - 78)
+    "Kinshasa Fleuve FC": [ // "Les Corbeaux", le géant de Lubumbashi, multiple vainqueur de LDC CAF (74 - 78)
         { name: "Siadi Caggio", pos: "G", age: 26, ovr: 76, pot: 79 },
         { name: "Ibrahim Nounkoro", pos: "G", age: 33, ovr: 74, pot: 74 },
         { name: "Kevin Nondeko", pos: "DC", age: 28, ovr: 78, pot: 78 }, // Roc défensif, capitaine
@@ -4412,7 +4563,7 @@ const REAL_PLAYERS = {
         { name: "Cheikh Gofana", pos: "BT", age: 25, ovr: 74, pot: 76 }
     ],
 
-    "AS Vita FC": [ // "Les Bana Vea" de Kinshasa, l'autre géant du pays (73 - 77)
+    "Lubumbashi Cuivre": [ // "Les Bana Vea" de Kinshasa, l'autre géant du pays (73 - 77)
         { name: "Farid Puedraogo", pos: "G", age: 27, ovr: 75, pot: 77 },
         { name: "Nelson Mukong", pos: "G", age: 40, ovr: 71, pot: 71 }, // Vétéran emblématique
         { name: "Varel Sozan", pos: "DC", age: 29, ovr: 76, pot: 76 },
@@ -4433,7 +4584,7 @@ const REAL_PLAYERS = {
         { name: "Jonathan Jkangalombo", pos: "MOD", age: 22, ovr: 74, pot: 80 } // Dribbleur fou
     ],
 
-    "DC Motema FC": [ // "Les Immaculés" de Kinshasa (DCMP), l'éternel rival de V.Club (71 - 75)
+    "Matadi Port Athletic": [ // "Les Immaculés" de Kinshasa (DCMP), l'éternel rival de V.Club (71 - 75)
         { name: "Hervé Momboto", pos: "G", age: 34, ovr: 74, pot: 74 },
         { name: "Vandiya Cunde", pos: "G", age: 24, ovr: 70, pot: 75 },
         { name: "Apianom Lasereka", pos: "DC", age: 28, ovr: 74, pot: 74 },
@@ -4454,7 +4605,7 @@ const REAL_PLAYERS = {
         { name: "Akram Congonga", pos: "MOD", age: 26, ovr: 72, pot: 73 }
     ],
 
-    "FC Lupopoh": [ // Les "Cheminots" de Lubumbashi, grande rivalité avec Mazembe (72 - 76)
+    "Kisangani Boyoma": [ // Les "Cheminots" de Lubumbashi, grande rivalité avec Mazembe (72 - 76)
         { name: "Yves Nukawa", pos: "G", age: 28, ovr: 75, pot: 76 },
         { name: "Sefu Ogongo", pos: "G", age: 23, ovr: 70, pot: 74 },
         { name: "Chadrack Coka", pos: "DC", age: 24, ovr: 74, pot: 78 },
@@ -4475,7 +4626,7 @@ const REAL_PLAYERS = {
         { name: "Jonathan Nokonzi", pos: "MOG", age: 21, ovr: 70, pot: 76 }
     ],
 
-    "Maniema FC": [ // Basé à Kindu, la "troisième force" du pays ces dernières années (72 - 76)
+    "Goma Volcans FC": [ // Basé à Kindu, la "troisième force" du pays ces dernières années (72 - 76)
         { name: "Brudel Ffonge", pos: "G", age: 25, ovr: 74, pot: 78 },
         { name: "Jackson Munanga", pos: "G", age: 27, ovr: 73, pot: 74 },
         { name: "Osimbi Odombe", pos: "DC", age: 26, ovr: 74, pot: 76 },
@@ -4496,7 +4647,7 @@ const REAL_PLAYERS = {
         { name: "Tawite Litoko", pos: "MOD", age: 20, ovr: 70, pot: 76 }
     ],
 
-    "Don Bosco": [ // Les Salésiens de Lubumbashi, équipe jeune, affiliée à Mazembe (69 - 73)
+    "Bukavu Lac Kivu": [ // Les Salésiens de Lubumbashi, équipe jeune, affiliée à Mazembe (69 - 73)
         { name: "Aime Cakula", pos: "G", age: 22, ovr: 70, pot: 76 },
         { name: "Esdras Labamba", pos: "G", age: 24, ovr: 68, pot: 73 },
         { name: "Idris Lisha", pos: "DC", age: 23, ovr: 71, pot: 75 },
@@ -4517,7 +4668,7 @@ const REAL_PLAYERS = {
         { name: "Junior Mokwa", pos: "MOD", age: 22, ovr: 69, pot: 74 }
     ],
 
-    "AS Dauphins FC": [ // Fierté de Goma (Nord-Kivu), redoutable à domicile (69 - 73)
+    "Mbuji-Mayi Diamants": [ // Fierté de Goma (Nord-Kivu), redoutable à domicile (69 - 73)
         { name: "Jackson Munanga", pos: "G", age: 28, ovr: 73, pot: 73 },
         { name: "Amani Lavunga", pos: "G", age: 23, ovr: 69, pot: 74 },
         { name: "Papy Labasele", pos: "DC", age: 27, ovr: 72, pot: 74 },
@@ -4538,7 +4689,7 @@ const REAL_PLAYERS = {
         { name: "Dieu-Merci Lambale", pos: "MOD", age: 23, ovr: 70, pot: 74 }
     ],
 
-    "JS Kinsasha": [ // La Jeunesse Sportive de Kinshasa, équipe combative de la capitale (68 - 72)
+    "Kananga Kasaï": [ // La Jeunesse Sportive de Kinshasa, équipe combative de la capitale (68 - 72)
         { name: "Heritier Oke", pos: "G", age: 26, ovr: 71, pot: 74 },
         { name: "Gael Canza", pos: "G", age: 22, ovr: 67, pot: 73 },
         { name: "Benny Osoki", pos: "DC", age: 28, ovr: 72, pot: 72 },
@@ -4559,7 +4710,7 @@ const REAL_PLAYERS = {
         { name: "Glody Nbuyi", pos: "MOD", age: 22, ovr: 68, pot: 73 }
     ],
 
-    "Lubumbashi FC": [ // Les "Kamikazes", le 3ème club de Lubumbashi (68 - 72)
+    "Kolwezi Cobalt FC": [ // Les "Kamikazes", le 3ème club de Lubumbashi (68 - 72)
         { name: "Nathaniel Npala", pos: "G", age: 25, ovr: 71, pot: 75 },
         { name: "Isaac Labasele", pos: "G", age: 21, ovr: 67, pot: 74 },
         { name: "Idris Nbombo", pos: "DC", age: 29, ovr: 72, pot: 72 },
@@ -4580,7 +4731,7 @@ const REAL_PLAYERS = {
         { name: "Cedric Landa", pos: "MOD", age: 23, ovr: 69, pot: 73 }
     ],
 
-    "Sanga Balende": [ // "Wa Banjelu ne Bansantu" (Le club des Anges et Saints) de Mbuji-Mayi (69 - 73)
+    "Likasi Mines": [ // "Wa Banjelu ne Bansantu" (Le club des Anges et Saints) de Mbuji-Mayi (69 - 73)
         { name: "Kalambayi Latembwe", pos: "G", age: 27, ovr: 72, pot: 74 },
         { name: "Odon Odaye", pos: "G", age: 23, ovr: 68, pot: 73 },
         { name: "Ndaya Nbaya", pos: "DC", age: 30, ovr: 73, pot: 73 }, // Leader défensif
@@ -4604,7 +4755,7 @@ const REAL_PLAYERS = {
     // RDC (LINAFOOT) - PARTIE 2/2
     // ==========================================
 
-    "FC Renaissance United": [ // "Les Oranges" de Kinshasa, club au public très fervent (69 - 73)
+    "Kikwit Kwilu": [ // "Les Oranges" de Kinshasa, club au public très fervent (69 - 73)
         { name: "Guy Terge", pos: "G", age: 26, ovr: 72, pot: 75 },
         { name: "Papy Mukata", pos: "G", age: 22, ovr: 68, pot: 73 },
         { name: "Inonga Caka", pos: "DC", age: 28, ovr: 73, pot: 73 },
@@ -4625,7 +4776,7 @@ const REAL_PLAYERS = {
         { name: "Dieu-Merci Odongala", pos: "MOD", age: 22, ovr: 68, pot: 74 }
     ],
 
-    "Kuya Sport": [ // AC Kuya de Kinshasa, équipe accrocheuse et formatrice (67 - 71)
+    "Mbandaka Équateur": [ // AC Kuya de Kinshasa, équipe accrocheuse et formatrice (67 - 71)
         { name: "Armand Ogeleka", pos: "G", age: 25, ovr: 70, pot: 74 },
         { name: "Joël Canza", pos: "G", age: 21, ovr: 66, pot: 72 },
         { name: "Aristote Odongala", pos: "DC", age: 27, ovr: 71, pot: 72 },
@@ -4646,7 +4797,7 @@ const REAL_PLAYERS = {
         { name: "Beni Jlunga", pos: "MOD", age: 24, ovr: 69, pot: 72 }
     ],
 
-    "Blessing United": [ // "Les Bénis" de Lualaba (Kolwezi), équipe coriace à l'extérieur (68 - 72)
+    "Bunia Ituri": [ // "Les Bénis" de Lualaba (Kolwezi), équipe coriace à l'extérieur (68 - 72)
         { name: "Cédric Lalombayi", pos: "G", age: 27, ovr: 71, pot: 73 },
         { name: "Prince Odaye", pos: "G", age: 22, ovr: 67, pot: 74 },
         { name: "Gédéon Nulumba", pos: "DC", age: 28, ovr: 72, pot: 72 },
@@ -4667,7 +4818,7 @@ const REAL_PLAYERS = {
         { name: "Odon Okongolo", pos: "MOD", age: 25, ovr: 69, pot: 72 }
     ],
 
-    "Étoile Kivu FC": [ // Basé à Bukavu, défend fièrement les couleurs du Sud-Kivu (67 - 71)
+    "Uvira Tanganyika": [ // Basé à Bukavu, défend fièrement les couleurs du Sud-Kivu (67 - 71)
         { name: "Jackson Nuhindo", pos: "G", age: 26, ovr: 70, pot: 73 },
         { name: "Amani Lavunga", pos: "G", age: 23, ovr: 66, pot: 72 },
         { name: "Dieu-Merci Lambale", pos: "DC", age: 28, ovr: 71, pot: 72 },
@@ -4688,7 +4839,7 @@ const REAL_PLAYERS = {
         { name: "Hervé Lasonde", pos: "MOD", age: 25, ovr: 68, pot: 71 }
     ],
 
-    "US Panda": [ // US Panda B52, l'équipe de Likasi (Haut-Katanga) (67 - 71)
+    "Boma Estuaire": [ // US Panda B52, l'équipe de Likasi (Haut-Katanga) (67 - 71)
         { name: "Isaac Labasele", pos: "G", age: 25, ovr: 70, pot: 74 },
         { name: "Nathaniel Npala", pos: "G", age: 21, ovr: 66, pot: 73 },
         { name: "Idris Nbombo", pos: "DC", age: 28, ovr: 72, pot: 73 },
@@ -4709,7 +4860,7 @@ const REAL_PLAYERS = {
         { name: "Cedric Landa", pos: "MOD", age: 25, ovr: 68, pot: 71 }
     ],
 
-    "Céleste FC": [ // Nouveau venu ambitieux dans le paysage congolais (67 - 71)
+    "Kindu Lualaba FC": [ // Nouveau venu ambitieux dans le paysage congolais (67 - 71)
         { name: "Gael Canza", pos: "G", age: 26, ovr: 71, pot: 73 },
         { name: "Heritier Oke", pos: "G", age: 22, ovr: 67, pot: 74 },
         { name: "Benny Osoki", pos: "DC", age: 27, ovr: 72, pot: 73 },
@@ -4730,7 +4881,7 @@ const REAL_PLAYERS = {
         { name: "Glody Nbuyi", pos: "MOD", age: 24, ovr: 69, pot: 72 }
     ],
 
-    "Rangers": [ // AC Rangers (Kinshasa), équipe réputée pour sa belle circulation de balle (68 - 72)
+    "Tshikapa Rivière": [ // AC Rangers (Kinshasa), équipe réputée pour sa belle circulation de balle (68 - 72)
         { name: "Vandiya Cunde", pos: "G", age: 25, ovr: 71, pot: 75 },
         { name: "Hervé Momboto", pos: "G", age: 22, ovr: 68, pot: 74 },
         { name: "Apianom Lasereka", pos: "DC", age: 28, ovr: 72, pot: 73 },
@@ -4751,7 +4902,7 @@ const REAL_PLAYERS = {
         { name: "Ricky Uulengi", pos: "MOD", age: 24, ovr: 69, pot: 72 }
     ],
 
-    "Simba FC": [ // AS Simba (Kolwezi), les Kamikazes du Lualaba (67 - 71)
+    "Isiro Uele": [ // AS Simba (Kolwezi), les Kamikazes du Lualaba (67 - 71)
         { name: "Odon Odaye", pos: "G", age: 27, ovr: 71, pot: 72 },
         { name: "Kalambayi Latembwe", pos: "G", age: 23, ovr: 67, pot: 73 },
         { name: "Ndaya Nbaya", pos: "DC", age: 29, ovr: 72, pot: 72 },
@@ -4772,7 +4923,7 @@ const REAL_PLAYERS = {
         { name: "Ngalula Labongo", pos: "MOD", age: 24, ovr: 69, pot: 72 }
     ],
 
-    "Bazano FC": [ // JS Groupe Bazano de Lubumbashi, solide et physique (68 - 72)
+    "Gemena Ubangi": [ // JS Groupe Bazano de Lubumbashi, solide et physique (68 - 72)
         { name: "Esdras Labamba", pos: "G", age: 26, ovr: 71, pot: 74 },
         { name: "Aime Cakula", pos: "G", age: 22, ovr: 67, pot: 73 },
         { name: "Idris Lisha", pos: "DC", age: 28, ovr: 72, pot: 73 },
@@ -4793,7 +4944,7 @@ const REAL_PLAYERS = {
         { name: "Junior Mokwa", pos: "MOD", age: 24, ovr: 69, pot: 72 }
     ],
 
-    "Tshinkunku": [ // US Tshinkunku de Kananga, le club historique du Kasaï (67 - 71)
+    "Bandundu Kwango": [ // US Tshinkunku de Kananga, le club historique du Kasaï (67 - 71)
         { name: "Sefu Ogongo", pos: "G", age: 25, ovr: 70, pot: 74 },
         { name: "Yves Nukawa", pos: "G", age: 22, ovr: 66, pot: 73 },
         { name: "Chadrack Coka", pos: "DC", age: 27, ovr: 71, pot: 72 },
@@ -5249,7 +5400,7 @@ const MATCHSIM = {
     },
 
     init(opts) {
-        const mk = (form, dir, tac, force, names, roles) => {
+        const mk = (form, dir, tac, force, names, roles, stats) => {
             const team = {
                 form, dir,                          // dir +1 : attaque vers x=100
                 goalX: dir > 0 ? 0 : 100,
@@ -5270,6 +5421,7 @@ const MATCHSIM = {
                     x: b.x, y: b.y, px: b.x, py: b.y, tx: b.x, ty: b.y,
                     role: this.roleOf(i, form), slot: this.slotOf(i, form), i,
                     tacRole: (roles && roles[i]) || null,
+                    st: (stats && stats[i]) || null,    // notes du joueur (dribble, défense, physique, vitesse)
                     ph: Math.random() * Math.PI * 2,   // phase de dérive organique
                     face: dir, run: 0
                 });
@@ -5287,16 +5439,19 @@ const MATCHSIM = {
         this.brk = { H: 0, A: 0 };       // tours de contre-attaque restants
         this.cpress = { H: 0, A: 0 };    // tours de contre-pressing restants
         this.trans = { H: 0, A: 0 };     // compteur de transitions déclenchées
-        this.H = mk(opts.homeForm, 1, opts.homeTac, opts.homeForce, opts.homeNames, opts.homeRoles);
-        this.A = mk(opts.awayForm, -1, opts.awayTac, opts.awayForce, opts.awayNames, opts.awayRoles);
+        this.H = mk(opts.homeForm, 1, opts.homeTac, opts.homeForce, opts.homeNames, opts.homeRoles, opts.homeStats);
+        this.A = mk(opts.awayForm, -1, opts.awayTac, opts.awayForce, opts.awayNames, opts.awayRoles, opts.awayStats);
         this.ball = { x: 50, y: 50, z: 0, side: 'H', idx: 9, fly: null };
         this.phase = 'kickoff'; this.deadBall = this.now();
         this.t0 = this.now();
         this.sceneUntil = 0; this.holdUntil = 0; this._later = []; this.spot = null; this.eta = 0; this.curDur = 0;
+        this.foulSpot = null; this.outcome = null; this.pendingGoalKick = null; this.pendingRestart = null;
         this.locked = 0;        // ticks pendant lesquels le moteur de match impose la scène
         this.active = true;
+        this.engine = 'classic';
         this.applyTargets();
         this.commit();
+        this.physInit();       // positions physiques = positions de départ (pas de course depuis 0)
     },
 
     now() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()); },
@@ -5324,6 +5479,21 @@ const MATCHSIM = {
     // Un joueur expulsé reste dans le tableau (les index suivent le onze de départ)
     // mais ne participe plus à rien : ni passe, ni pressing, ni coup de pied arrêté.
     live(p) { return !!p && !p.off; },
+
+    // Zone interdite au pressing (retour testeur : « pressing dans les six mètres ? dans le football
+    // ça se fait pas, et ça envoie trop de buts »). Le défenseur voleur de ballon allait chercher le
+    // gardien jusque dans ses six mètres et le taclait : sortie de but ratée, but tout fait.
+    //   • gardien en possession (sortie de but, ballon capté) : on attend HORS de la surface ;
+    //   • tout autre porteur : personne ne va presser dans les six mètres.
+    // goalX = le but de l'équipe qui a le ballon ; renvoie le x corrigé (unités terrain).
+    keepOutX(goalX, x, y, gkHolds) {
+        const depth = gkHolds ? 17.5 : 6.5, halfW = gkHolds ? 21.2 : 10.2;   // en mètres
+        if (Math.abs(x - goalX) * 1.05 < depth && Math.abs(y - 50) * 0.68 < halfW)
+            x = goalX + (goalX < 50 ? 1 : -1) * depth / 1.05;
+        return x;
+    },
+    // Le porteur est-il dans ses propres six mètres ?
+    inOwnSix(goalX, x, y) { return Math.abs(x - goalX) * 1.05 < 5.5 && Math.abs(y - 50) * 0.68 < 9.2; },
 
     // Carton rouge : le joueur quitte la pelouse par la ligne de touche la plus proche.
     sendOff(key, idx) {
@@ -5421,6 +5591,9 @@ const MATCHSIM = {
                 const w = p.role === 'DEF' ? 1.0 : p.role === 'MIL' ? 0.92 : 0.72;
                 let tx = b.x + dx * w;
                 let ty = b.y + dy * w;
+                // Équipe de possession avec le ballon : le bloc monte s'installer dans le camp adverse
+                // (jeu de position), au lieu d'attendre derrière le ballon.
+                if (hasBall && this.engine === 'fga') { const k = this.buildK(T); if (k.push > 0) tx += T.dir * k.push * (p.role === 'DEF' ? 0.7 : p.role === 'MIL' ? 1 : 0.85); }
 
                 // ----- CONSIGNES DE POSTE ---------------------------------
                 if (slot === 'AILD' || slot === 'AILG') {
@@ -5536,6 +5709,13 @@ const MATCHSIM = {
             T.p.forEach(p => {
                 if (p.role !== 'GK') p.tx = this.clamp(p.tx, 5, 95);
             });
+            // Sans le ballon : on ne presse pas dans les six mètres adverses, et pas du tout
+            // dans la surface tant que leur gardien a le ballon (voir keepOutX).
+            if (!hasBall) {
+                const holder = this.team(ball.side).p[ball.idx];
+                const gkHolds = !!holder && holder.role === 'GK' && !ball.fly;
+                T.p.forEach(p => { if (p.role !== 'GK' && !p.off) p.tx = this.keepOutX(T.atkX, p.tx, p.ty, gkHolds); });
+            }
         });
 
         // ══ HORS-JEU (FIX #POS-2) ═══════════════════════════════════════
@@ -5571,6 +5751,11 @@ const MATCHSIM = {
             const p = this.team(this._cut.key).p[this._cut.i];
             if (p && !p.off) { p.tx = this._cut.x; p.ty = this._cut.y; }
         }
+        // Course imposée par une action (sauvetage sur la ligne, suiveur d'un arrêt) : tenue jusqu'à son terme
+        if (this._pin && this.now() < this._pin.until) {
+            const p = this.team(this._pin.key).p[this._pin.i];
+            if (p && !p.off) { p.tx = this._pin.x; p.ty = this._pin.y; }
+        } else this._pin = null;
     },
 
     // Vitesse de pointe, en unités de terrain par seconde (≈ m/s).
@@ -5622,7 +5807,9 @@ const MATCHSIM = {
         // qui crée les espaces et évite l'effet « banc de poissons ».
         ['H', 'A'].forEach(k => {
             const T = this.team(k);
-            T.refX += (this.ball.x - T.refX) * 0.20;
+            // (possession, moteur physique : le bloc monte avec le ballon, passe après passe —
+            // sinon le porteur n'a personne devant lui et finit par ressortir derrière)
+            T.refX += (this.ball.x - T.refX) * (this.engine === 'fga' && k === this.ball.side ? this.buildK(T).follow : 0.20);
             T.refY += (this.ball.y - T.refY) * 0.20;
         });
         ['H', 'A'].forEach(k => this.team(k).p.forEach(p => {
@@ -5639,9 +5826,13 @@ const MATCHSIM = {
                 p.tx = p.cx + dx * r; p.ty = p.cy + dy * r;
                 d = maxStep;
             }
-            p.run = this.clamp(d / maxStep, 0, 1);
-            if (Math.abs(p.tx - p.x) > 0.6) p.face = p.tx > p.x ? 1 : -1;
+            if (this.engine !== 'fga') {
+                p.run = this.clamp(d / maxStep, 0, 1);
+                if (Math.abs(p.tx - p.x) > 0.6) p.face = p.tx > p.x ? 1 : -1;
+            }
             p.x = p.tx; p.y = p.ty;
+            // moteur physique : la cible doit être atteinte à cette heure-là, avec cette allure
+            p.dl = this.now() + this.curDur; p.mul = mul;
         }));
         this.tickAt = this.now();
     },
@@ -5650,8 +5841,575 @@ const MATCHSIM = {
     playerNow(key, idx) {
         const p = this.team(key).p[idx];
         if (!p) return { x: 50, y: 50 };
+        if (this.engine === 'fga' && p.qx != null) { this.sync(); return { x: p.qx, y: p.qy }; }
         const a = this.clamp((this.now() - (this.tickAt || 0)) / (this.curDur || this.TICK), 0, 1);
         return { x: p.px + (p.x - p.px) * a, y: p.py + (p.y - p.py) * a };
+    },
+
+    // ═══ MOTEUR PHYSIQUE CONTINU (modèle FGA) ════════════════════════════
+    // Retour testeur : « les joueurs courent sans s'arrêter jusqu'à la surface », « les dribbles
+    // ne ressemblent à rien », « ils tombent seuls ». L'ancien moteur donnait à chacun un point à
+    // atteindre toutes les 3 s et le faisait GLISSER jusque-là en ligne droite : personne ne
+    // freinait, personne ne barrait la route, et le dribble n'était qu'un geste plaqué sur un
+    // déplacement qui n'avait rien à voir.
+    // Ici, comme dans FGA : chaque joueur a une vitesse et une accélération, deux corps ne se
+    // traversent pas, le premier défenseur temporise côté but et tacle au bon moment, et le
+    // dribble EST le déplacement (un appui de côté) dont la réussite se joue au contact
+    // (dribble du porteur contre défense du défenseur). Les scènes écrites (coups de pied
+    // arrêtés, tirs, fautes provoquées, célébrations) restent pilotées par leurs cibles : le
+    // moteur physique se contente de les rejoindre à l'heure dite, avec de vraies foulées.
+    // localStorage « aecm_engine » = 'classic' rend l'ancien moteur.
+    ENGINE: 'fga',
+    physInit() {
+        this.engine = this.ENGINE;
+        try { const o = typeof localStorage !== 'undefined' && localStorage.getItem('aecm_engine'); if (o === 'classic' || o === 'fga') this.engine = o; } catch (e) {}
+        this._stepT = this.now(); this._stepping = false; this._aiT = 0; this._contactT = 0; this._earlyT = 0; this.decideNow = false;
+        this.chance = null; this._fire = null; this._chaser = null;
+        this.fstats = { tackles: 0, tkWon: 0, dribbles: 0, dribWon: 0, fouls: 0, contacts: 0 };
+        ['H', 'A'].forEach(k => this.team(k).p.forEach(p => {
+            p.qx = p.x; p.qy = p.y; p.vx = 0; p.vy = 0; p.dl = 0; p.mul = 1;
+            p.ai = null; p.lunge = null; p.act = null; p.beaten = 0; p.tkCd = 0; p.dribCd = 0; p.think = 0;
+        }));
+    },
+    // Tout le monde posé sur sa cible, à l'arrêt (coupure télé, remise en place)
+    snapPhys() {
+        if (this.engine !== 'fga') return;
+        ['H', 'A'].forEach(k => this.team(k).p.forEach(p => { p.qx = p.x; p.qy = p.y; p.vx = p.vy = 0; p.lunge = null; p.act = null; p.ai = null; }));
+        this._stepT = this.now();
+    },
+    // Note d'un joueur (0-100) : sa fiche si le match l'a transmise, sinon la force de l'équipe
+    rate(key, p, k) {
+        const s = p.st;
+        // joueur clé marqué à la culotte (consigne adverse) : moins de temps, moins d'espace
+        const mk = p.marked && (k === 'dri' || k === 'sho' || k === 'pas') ? 7 : 0;
+        if (s && s[k] != null) return s[k] - mk;
+        const f = (this.team(key).force || 70) - mk;
+        const adj = k === 'dri' ? (p.role === 'ATT' ? 4 : p.role === 'DEF' ? -6 : 0)
+            : k === 'def' ? (p.role === 'DEF' ? 5 : p.role === 'ATT' ? -10 : 0)
+                : k === 'sho' ? (p.role === 'ATT' ? 5 : p.role === 'DEF' ? -12 : 0)
+                : k === 'spd' ? (p.role === 'ATT' ? 3 : p.role === 'DEF' ? -2 : 0) : 0;
+        return f + adj;
+    },
+    // Vitesse (m/s) : course ou sprint, selon la vitesse du joueur
+    spdOf(key, p, sprint) {
+        if (p.role === 'GK') return sprint ? 6.2 : 4.4;
+        const s = this.clamp((this.rate(key, p, 'spd') - 60) / 40, -0.6, 1);
+        // fatigue visible : un joueur cuit perd sa pointe de vitesse (en plus de sa note effective)
+        const en = p.st && p.st.en != null ? p.st.en : 1;
+        const fk = sprint ? 0.9 + 0.1 * this.clamp((en - 0.35) / 0.5, 0, 1) : 0.95 + 0.05 * this.clamp((en - 0.35) / 0.5, 0, 1);
+        return (sprint ? 7.1 + s * 1.3 : 5.0 + s * 0.6) * fk;
+    },
+    mDist(a, b) { return Math.hypot((a.qx - b.qx) * 1.05, (a.qy - b.qy) * 0.68); },
+    // Allure du ballon (passes, centres, renvois). L'ancien moteur l'étirait avec le tempo (TICK/1100 :
+    // ~10 m/s en tempo normal, 2-3 s par passe) — le ballon passait sa vie en l'air et le porteur ne
+    // l'avait presque jamais au pied. Moteur physique : des passes à 14-25 m/s, comme sur un vrai terrain.
+    slowK() { return this.engine === 'fga' ? this.clamp(this.TICK / 2200, 1.15, 2.2) : this.TICK / 1100; },
+
+    // Le jeu est-il « ouvert » (personne ne tient la scène) ? Seul moment où l'IA continue joue.
+    aiFree(t) {
+        if (this.phase === 'kickoff' || this.phase === 'setpiece' || this.phase === 'celebration' || this.phase === 'shot') return false;
+        if (this.shotFly || this.spot || this.pendingRestart || this.pendingGoalKick || this.ball.fixed || this.locked > 0) return false;
+        if (t < (this.holdUntil || 0) || t < (this.sceneUntil || 0) || t < (this.regainUntil || 0)) return false;
+        const f = this.ball.fly;
+        if (f && (f.toX != null || f.hard || f.rest || f.endSide)) return false;
+        return true;
+    },
+
+    // Fait avancer la physique jusqu'à maintenant, par pas fixes de 1/30 s.
+    sync() {
+        if (!this.active || this.engine !== 'fga' || this._stepping) return;
+        const t = this.now();
+        let el = t - (this._stepT == null ? t : this._stepT);
+        if (el < 4) return;
+        if (el > 1500) el = 1500;                 // onglet en arrière-plan : on ne rattrape pas tout
+        this._stepping = true;
+        try {
+            let tt = t - el;
+            while (el > 0.5) { const h = Math.min(1000 / 30, el); tt += h; el -= h; this.physStep(h / 1000, tt); }
+        } finally { this._stepping = false; this._stepT = t; }
+    },
+    // Décision anticipée du porteur (passe sous pression) : jouée à un moment sûr — au début
+    // d'une image, jamais au milieu d'un calcul de position (le ballon sautait d'un porteur à l'autre).
+    flushDecision() {
+        if (this.engine !== 'fga') return;
+        if (this._fire) { const fn = this._fire; this._fire = null; try { fn(); } catch (e) { console.warn('[sim] occasion', e); } return; }
+        if (!this.decideNow) return;
+        this.decideNow = false;
+        if (this.aiFree(this.now())) this.tick(true);
+    },
+
+    // OCCASION DEMANDÉE PAR LE MATCH (moteur physique). Avant, l'horloge du match « téléportait »
+    // l'attaque : ballon donné, bloc projeté devant le but, frappe mise en scène — le jeu sautait
+    // d'un camp à l'autre. Maintenant l'équipe doit CONSTRUIRE l'occasion sur la pelouse : elle
+    // récupère le ballon (pressing plus agressif), remonte le terrain, et la frappe part quand son
+    // porteur arrive réellement à portée (fn). Au bout de maxMs, la frappe part quand même.
+    chance: null,
+    requestChance(key, fn, maxMs) {
+        if (this.engine !== 'fga' || !this.active || this.chance) return false;
+        const t = this.now();
+        this.chance = { key, fn, t0: t, until: t + (maxMs || 9000) };
+        // l'équipe se projette… si c'est son jeu : une équipe de possession garde son bloc
+        const st = this.team(key).style;
+        if (st !== 'possession') this.brk[key] = Math.max(this.brk[key] || 0, st === 'counter' ? 3 : 2);
+        return true;
+    },
+    chancePending() { return !!this.chance; },
+
+    // OFFENSIVE NÉE DE LA PELOUSE (refonte déc. 2026). Quand une équipe entre dans le camp adverse
+    // avec le ballon, elle décide — une fois par possession — d'attaquer pour de bon : le bloc se
+    // projette, le porteur accélère, on renonce au retrait, et la frappe part quand le porteur arrive
+    // à portée. Pas de dé à la minute : le nombre d'offensives est celui des possessions qui arrivent
+    // dans le camp adverse (pressing haut, duels gagnés, passes réussies), et l'envie d'y aller vient
+    // de la mentalité, du style et des NOTES des deux équipes. Sans ballon à portée en 12 s, ou si le
+    // ballon est perdu, l'offensive s'éteint d'elle-même — aucune frappe forcée.
+    attackTry(key, T, O, C, t) {
+        if (this._possKey !== key) { this._possKey = key; this._possTried = false; }
+        const depth = (C.qx - T.goalX) * T.dir;                    // 0 = son but, 100 = but adverse
+        if (depth < 40) this._possTried = false;                   // ressorti dans son camp : on pourra relancer
+        if (this._possTried || this.chance || this._fire || this.psoGoal) return;
+        if (depth < 55) return;
+        this._possTried = true;
+        const avg = (Tm, k, f) => { let s = 0, n = 0; Tm.p.forEach(p => { if (!p.off && p.role !== 'GK') { s += this.rate(k, p, f); n++; } }); return n ? s / n : 65; };
+        const ok = this.other(key);
+        const atk = (avg(T, key, 'dri') + avg(T, key, 'sho') + avg(T, key, 'pas')) / 3, def = avg(O, ok, 'def');
+        const me = T.mentality === 'offensive' ? 1.3 : T.mentality === 'defensive' ? 0.7 : 1;
+        const stK = T.style === 'counter' ? (this.phase === 'transition' ? 1.4 : 0.85) : T.style === 'direct' ? 1.15 : 1;
+        const high = depth > 68 ? 1.25 : 1;                         // récupéré ou arrivé tout près du but
+        const p = this.clamp(0.5 * me * stK * high * this.clamp(1 + (atk - def) / 40, 0.6, 1.5), 0.12, 0.9);
+        if (Math.random() >= p) return;
+        this.fstats.attacks = (this.fstats.attacks || 0) + 1;
+        this.chance = { key, self: true, t0: t, until: t + 12000, fn: (k) => {
+            if (this.ball.side !== k || this.ball.fly) return;
+            const P = this.team(k).p[this.ball.idx];
+            if (!P || P.role === 'GK' || P.off) return;
+            let nd = 99; this.team(this.other(k)).p.forEach(q => { if (!q.off && q.role !== 'GK') nd = Math.min(nd, this.mDist(q, P)); });
+            const dG = Math.hypot((this.team(k).atkX - P.qx) * 1.05, (P.qy - 50) * 0.68);
+            this.call('pot', k, { idx: P.i, nd, box: dG < 17 });
+        } };
+        if (T.style !== 'possession') this.brk[key] = Math.max(this.brk[key] || 0, T.style === 'counter' ? 3 : 2);
+    },
+
+    checkChance(t, aiOn) {
+        const c = this.chance;
+        if (!c) return;
+        const fire = (k) => { this.chance = null; this._fire = () => c.fn(k); };
+        if (c.self) {
+            // offensive de la pelouse : elle s'éteint si le ballon est perdu ou si elle s'enlise
+            const f = this.ball.fly;
+            if (t >= c.until || (this.ball.side !== c.key && !(f && f.endSide == null && f.side === c.key))) { this.chance = null; return; }
+            if (!aiOn || f || this.ball.side !== c.key) return;
+            const T = this.team(c.key), C = T.p[this.ball.idx];
+            if (!C || C.role === 'GK') return;
+            const dx = (T.atkX - C.qx) * T.dir * 1.05, dy = Math.abs(C.qy - 50) * 0.68;
+            if (dx > 0 && Math.hypot(dx, dy) < 28 && dy < 19) { this.fstats.chanceBuilt = (this.fstats.chanceBuilt || 0) + 1; fire(c.key); }
+            return;
+        }
+        if (t >= c.until) { this.fstats.chanceLate = (this.fstats.chanceLate || 0) + 1; fire(c.key); return; }
+        if (!aiOn) return;
+        // L'occasion revient à l'équipe qui arrive à portée la première : l'équipe désignée (elle
+        // presse et se projette), ou l'adversaire sur un contre (après 2,5 s).
+        const kb = this.ball.side;
+        if ((kb === c.key || t - c.t0 > 2500) && !this.ball.fly) {
+            const T = this.team(kb), C = T.p[this.ball.idx];
+            if (!C || C.role === 'GK') return;
+            const dx = Math.abs(T.atkX - C.qx) * 1.05, dy = Math.abs(C.qy - 50) * 0.68;
+            // à portée de frappe : 30 m, puis la portée s'allonge si l'action s'éternise (frappe de
+            // loin plutôt qu'une course mise en scène jusqu'à la surface)
+            const reach = 30 + this.clamp((t - c.t0 - 7000) / 1000 * 1.6, 0, 14);
+            if (Math.hypot(dx, dy) < reach && dy < (reach > 34 ? 24 : 20)) {
+                this.fstats.chanceBuilt = (this.fstats.chanceBuilt || 0) + 1;
+                if (kb !== c.key) this.fstats.chanceCounter = (this.fstats.chanceCounter || 0) + 1;
+                fire(kb); return;
+            }
+        }
+        if (kb !== c.key && !c.reg && t - c.t0 > 6000 && !this.ball.fly) {
+            // toujours pas de ballon : le plus proche va au duel (scène écrite, courte)
+            c.reg = true;
+            this._fire = () => { if (this.ball.side !== c.key && this.chance) this.regain(c.key); };
+        }
+    },
+
+    physStep(dt, t) {
+        const aiOn = this.aiFree(t);
+        if (aiOn) this.aiStep(t); else ['H', 'A'].forEach(k => this.team(k).p.forEach(p => { p.ai = null; }));
+        this.resolveActs(t, aiOn);
+        this.checkChance(t, aiOn);
+        const all = this.H.p.map(p => ['H', p]).concat(this.A.p.map(p => ['A', p]));
+        for (const [k, p] of all) {
+            let wx, wy, acc = 6.5;
+            if (p.lunge && t < p.lunge.until) {
+                // appui du geste (dribble, tacle) : c'est lui qui déplace le corps
+                wx = p.lunge.vx; wy = p.lunge.vy; acc = 16;
+                const f = Math.exp(-dt * 2.4); p.lunge.vx *= f; p.lunge.vy *= f;
+            } else if (t < (p.downUntil || 0)) {
+                // au sol après son tacle glissé : il ne court pas allongé, il se relève sur place
+                wx = 0; wy = 0; acc = 14;
+            } else {
+                p.lunge = null;
+                const ai = p.ai && !p.off ? p.ai : null;
+                const tx = ai ? ai.x : p.x, ty = ai ? ai.y : p.y;
+                const dx = (tx - p.qx) * 1.05, dy = (ty - p.qy) * 0.68, d = Math.hypot(dx, dy);
+                let v = 0;
+                if (d > 0.12) {
+                    if (ai) v = this.spdOf(k, p, ai.sprint) * (ai.slow || 1) * this.clamp(d / (ai.urgent ? 0.7 : 2.5), 0, 1);
+                    else {
+                        // scène écrite : il doit y être à l'heure (p.dl), en freinant avant d'arriver
+                        const rt = Math.max(0.06, (p.dl - t) / 1000);
+                        v = Math.min(d / rt, this.spdOf(k, p, true) * Math.max(1, p.mul || 1) * 1.1, 9.2);   // jamais plus vite qu'un sprinteur
+                        v = Math.min(v, Math.sqrt(2 * 7 * d) + 0.35);
+                        if (rt < 0.1 && d > 1.5) acc = 9;
+                    }
+                    if (t < p.beaten) v *= 0.3;           // pris à contre-pied : il freine et se retourne
+                }
+                wx = d > 0 ? dx / d * v : 0; wy = d > 0 ? dy / d * v : 0;
+            }
+            const kk = 1 - Math.exp(-dt * acc);
+            p.vx += (wx - p.vx) * kk; p.vy += (wy - p.vy) * kk;
+            p.qx = this.clamp(p.qx + p.vx * dt / 1.05, -6, 106);
+            p.qy = this.clamp(p.qy + p.vy * dt / 0.68, -9, 109);
+            const sp = Math.hypot(p.vx, p.vy);
+            p.run = this.clamp(sp / 6.5, 0, 1);
+            if (Math.abs(p.vx) > 0.6) p.face = p.vx > 0 ? 1 : -1;
+        }
+        // Deux corps ne se traversent pas (0,75 m). Un porteur bousculé par un adversaire lancé :
+        // contact épaule contre épaule, sans chute.
+        for (let i = 0; i < all.length; i++) {
+            const [ka, a] = all[i]; if (a.off) continue;
+            for (let j = i + 1; j < all.length; j++) {
+                const [kb, b] = all[j]; if (b.off) continue;
+                const dx = (b.qx - a.qx) * 1.05; if (dx > 0.8 || dx < -0.8) continue;
+                const dy = (b.qy - a.qy) * 0.68, d = Math.hypot(dx, dy);
+                if (d <= 0 || d >= 0.75) continue;
+                const push = (0.75 - d) / 2, nx = dx / d, ny = dy / d;
+                a.qx -= nx * push / 1.05; a.qy -= ny * push / 0.68; b.qx += nx * push / 1.05; b.qy += ny * push / 0.68;
+                if (ka !== kb && aiOn && t > this._contactT && !this.ball.fly) {
+                    const C = this.team(this.ball.side).p[this.ball.idx];
+                    if ((a === C || b === C) && Math.hypot(a.vx, a.vy) > 2.5 && Math.hypot(b.vx, b.vy) > 2.5) {
+                        const D = a === C ? b : a, kd = a === C ? kb : ka;
+                        this._contactT = t + 5000; this.fstats.contacts++;
+                        this.note('shoulder', kd, D.i, { vsSide: this.ball.side, vs: C.i, at: 0, phys: true });
+                    }
+                }
+            }
+        }
+    },
+
+    // L'IA continue : premier défenseur, couverture, porteur. Décisions 10 fois par seconde.
+    aiStep(t) {
+        if (t < (this._aiT || 0)) return;
+        this._aiT = t + 100;
+        const key = this.ball.side, ok = this.other(key), T = this.team(key), O = this.team(ok);
+        ['H', 'A'].forEach(k => this.team(k).p.forEach(p => { p.ai = null; }));
+        const C = T.p[this.ball.idx];
+        if (!C || C.off) return;
+        const f = this.ball.fly, owned = !f;
+        // le ballon de référence : au pied du porteur, ou là où la passe arrive
+        const ref = owned ? { qx: C.qx, qy: C.qy } : { qx: C.x, qy: C.y };
+        // ── défense : le plus proche sort, le deuxième couvre ──
+        const cands = O.p.filter(q => !q.off && q.role !== 'GK' && t >= q.beaten && t >= (q.downUntil || 0)).map(q => [q, this.mDist(q, ref)]).sort((u, v) => u[1] - v[1]);
+        const D = cands[0] && cands[0][0], dD = cands[0] ? cands[0][1] : 99;
+        if (D && dD < 26) {
+            const inOwnHalf = (ref.qx - 50) * O.dir < 0, deep = Math.abs(ref.qx - O.goalX) * 1.05 < 32;
+            const zone = O.press, cp = this.cpress && this.cpress[ok] > 0;
+            let gap = zone === 'all' || cp ? 1.2 : zone === 'half' ? (inOwnHalf ? 1.4 : 4.5) : (deep ? 1.4 : 7);
+            // consigne « presser le gardien » : on sort sur la relance courte (jamais dans les six mètres,
+            // ni dans la surface tant que le gardien a le ballon : voir keepOutX)
+            const gkPress = !!O.pressGK && Math.abs(ref.qx - T.goalX) * 1.05 < 28;
+            if (gkPress) gap = Math.min(gap, 1.2);
+            // il temporise, puis s'engage : après ~1,2 s au contact du porteur, il vient le chercher
+            if (D !== this._chaser) { this._chaser = D; this._chaseT = t; }
+            // l'équipe qui doit se créer une occasion va chercher le ballon tout de suite
+            const hunt = !!(this.chance && this.chance.key === ok);
+            if (owned && dD < 6 && (hunt || t - this._chaseT > 1000)) gap = Math.min(gap, 0.9);
+            else if (dD >= 6) this._chaseT = t;
+            const gxm = (O.goalX - ref.qx) * 1.05, gym = (50 - ref.qy) * 0.68, gl = Math.hypot(gxm, gym) || 1;
+            D.ai = { x: ref.qx + gxm / gl * gap / 1.05, y: ref.qy + gym / gl * gap / 0.68, sprint: dD > 3, urgent: true };
+            // Pas de pressing dans les six mètres, ni dans la surface quand le gardien a le ballon :
+            // le défenseur attend à la limite, et ne tacle pas là-dedans (voir keepOutX).
+            const gkHolds = owned && C.role === 'GK', noPress = gkHolds || (owned && this.inOwnSix(T.goalX, ref.qx, ref.qy));
+            D.ai.x = this.keepOutX(T.goalX, D.ai.x, D.ai.y, gkHolds);
+            // tacle : au contact du ballon, sans délai de récupération
+            if (owned && !noPress && !D.act && t >= D.tkCd && !C.act) {
+                const bd = Math.hypot((this.ball.x - D.qx) * 1.05, (this.ball.y - D.qy) * 0.68);
+                const aggr = (zone === 'all' ? 1.3 : zone === 'area' ? 0.8 : 1) * (cp ? 1.3 : 1) * (hunt ? 2 : 1) * (gkPress ? 1.3 : 1);
+                // averti : il temporise plus qu'il ne tacle
+                if (bd < 2.0 && Math.random() < 0.1 * aggr * (D.booked ? 0.55 : 1)) this.startTackle(ok, D, key, C, t);
+            }
+            const cov = cands[1];
+            if (cov && cov[1] < 18) {
+                const q = cov[0];
+                q.ai = { x: ref.qx + (O.goalX - ref.qx) * 0.18, y: ref.qy + (50 - ref.qy) * 0.18, sprint: cov[1] > 6, urgent: false };
+                q.ai.x = this.keepOutX(T.goalX, q.ai.x, q.ai.y, gkHolds);
+            }
+        }
+        // les joueurs pris à contre-pied se retournent sur place
+        O.p.forEach(q => { if (t < q.beaten && !q.off) q.ai = { x: q.qx + q.vx * 0.25 / 1.05, y: q.qy + q.vy * 0.25 / 0.68, sprint: false, urgent: true }; });
+        if (!owned) return;
+        // (offensive née de la pelouse — attackTry — débranchée : le dé décide de nouveau des occasions)
+        // ── porteur : il conduit vers le but, contourne, dribble ou cherche la passe ──
+        if (C.act || (C.lunge && t < C.lunge.until)) return;
+        let foe = null, nd = 99;
+        O.p.forEach(q => { if (q.off || q.role === 'GK') return; const d = this.mDist(q, C); if (d < nd) { nd = d; foe = q; } });
+        const ahead = foe ? (foe.qx - C.qx) * T.dir * 1.05 > -0.5 : false;
+        const dGoal = Math.hypot((T.atkX - C.qx) * 1.05, (50 - C.qy) * 0.68);
+        // Envie de dribbler : la note de dribble d'abord, puis le rôle confié par le coach et la
+        // tactique de l'équipe (retour testeur : « en 1 contre 1 ils ne font que courir, alors
+        // qu'il y a des dribbleurs, des joueurs techniques »).
+        const want = this.dribWant(key, C, dGoal, t);
+        // 1 CONTRE 1 : un défenseur en face. Le joueur technique FAIT FACE (il ralentit et va
+        // le provoquer) ; le joueur sobre le contourne de loin ou lève la tête pour passer.
+        const duel1 = foe && nd < 6 && ahead && t >= foe.beaten;
+        let ty = 50 + (C.qy - 50) * 0.75, slow = 0.88, tx = this.clamp(T.atkX - T.dir * 4, 4, 96);
+        if (duel1 && want >= 0.4) { tx = foe.qx; ty = foe.qy + (C.qy >= foe.qy ? 1 : -1) * 1.2 / 0.68; slow = 0.72; }
+        else if (duel1 && nd < 5) ty = C.qy + (C.qy > foe.qy ? 1 : -1) * 5 / 0.68;
+        // (une équipe de possession ne fonce pas balle au pied : elle avance au rythme de ses passes)
+        const fast = this.phase === 'transition' || (this.brk && this.brk[key] > 0) || !!(this.chance && this.chance.key === key && T.style !== 'possession');
+        C.ai = { x: tx, y: this.clamp(ty, 6, 94), sprint: (dGoal > 16 && nd > 3.5 && fast && !(duel1 && want >= 0.4)), urgent: false, slow };
+        if (C.role === 'GK') { C.ai = null; return; }
+        if (t < C.think) return;
+        C.think = t + 250 + Math.random() * 150;
+        if (foe && nd < 3.4 && ahead && t >= C.dribCd && t >= foe.beaten) {
+            if (Math.random() < want) { this.startDribble(key, C, foe, t); return; }
+        }
+        // plus d'espace devant, ou pressé : il lève la tête et joue (décision du moteur de jeu)
+        let gapAhead = 99;
+        O.p.forEach(q => { if (q.off) return; const ax = (q.qx - C.qx) * T.dir * 1.05; if (ax > 0 && ax < 14 && Math.abs(q.qy - C.qy) * 0.68 < 7) gapAhead = Math.min(gapAhead, this.mDist(q, C)); });
+        // LA FRAPPE NAÎT DE LA PELOUSE (refonte déc. 2026) : plus de dé à la minute ni d'occasion
+        // commandée par le match. Le porteur frappe quand il est RÉELLEMENT en position : la surface
+        // ou ses abords, un angle, un peu d'espace. Plus il est près et seul, plus il frappe vite ;
+        // de loin, seuls les bons frappeurs s'y risquent. Le nombre de tirs est celui que le jeu
+        // produit — une équipe qui étouffe l'autre dans son camp frappe beaucoup, une équipe qui
+        // n'y arrive jamais ne frappe pas.
+        if (this.engine === 'fga' && !this.chance && !this._fire && !this.psoGoal && t >= ((this.potCd && this.potCd[key]) || 0)) {
+            const front = (T.atkX - C.qx) * T.dir > -0.5, dyG = Math.abs(C.qy - 50) * 0.68, dxG = Math.abs(T.atkX - C.qx) * 1.05;
+            const inBox = front && dxG <= 16.5 && dyG <= 20.2;
+            // joueurs dans le cône de frappe (entre le porteur et les poteaux) : ils contrent ou gênent
+            let lane = 0, solo = true;
+            O.p.forEach(q => {
+                if (q.off || q.role === 'GK') return;
+                const ax = (q.qx - C.qx) * T.dir * 1.05;
+                if (ax <= 0.3 || ax > dxG + 1) { return; }
+                const fr = ax / Math.max(1, dxG), yAt = (C.qy + (50 - C.qy) * fr - q.qy) * 0.68;
+                if (Math.abs(yAt) < 1.2 + 3.66 * fr) lane++;
+                if (ax < dxG) solo = false;
+            });
+            const qG = this.shotQuality(T, C.qx, C.qy).quality;
+            const sho = this.rate(key, C, 'sho');
+            const me = T.mentality === 'offensive' ? 1.2 : T.mentality === 'defensive' ? 0.85 : 1;
+            if (inBox && dyG < 14 && nd > 0.6) {
+                // DANS LA SURFACE : il frappe, sauf s'il a mieux (un partenaire seul) ou un mur devant
+                const p = this.clamp(0.25 + qG * 0.7, 0.2, 0.92) * me
+                    * (solo ? 1.4 : lane >= 2 ? 0.55 : 1) * this.clamp(0.75 + (sho - 55) / 120, 0.7, 1.25);
+                if (Math.random() < p) {
+                    if (!this.potCd) this.potCd = {};
+                    this.potCd[key] = t + 900;
+                    this.fstats.boxShot = (this.fstats.boxShot || 0) + 1;
+                    const idx = C.i, blk = lane, alone = solo, close = nd;
+                    this._fire = () => {
+                        if (this.ball.side !== key || this.ball.idx !== idx || this.ball.fly || !this.aiFree(this.now())) return;
+                        // collé par un défenseur dans l'axe : il peut se jeter et contrer (sa note de défense)
+                        const P = this.team(key).p[idx];
+                        const Dn = this.nearestTo(this.team(ok), { x: P.qx, y: P.qy }, q => q.role !== 'GK' && !q.off);
+                        if (Dn && !alone && close < 1.8 && Math.random() < this.clamp(0.25 + (this.rate(ok, Dn, 'def') - this.rate(key, P, 'sho')) / 80, 0.1, 0.5)
+                            && this.blockedOut(key, P, this.playerNow(key, idx), 4, true)) { this.call('potBlocked', key, { idx }); return; }
+                        this.call('pot', key, { idx, box: true, blk, alone, nd: close });
+                    };
+                    return;
+                }
+            }
+        }
+        // FRAPPE DE LOIN : bien placé (16-30 m, axe) et avec un peu d'espace, le porteur tente
+        // sa chance de lui-même — la plupart de loin et peu dangereuses. La note de frappe et la
+        // mentalité décident de l'envie.
+        if (!this.chance && !this._fire && !this.psoGoal && t >= ((this.potCd && this.potCd[key]) || 0)) {
+            const front = (T.atkX - C.qx) * T.dir > 0, dyG = Math.abs(C.qy - 50) * 0.68;
+            const inZone = front && dGoal >= (this.engine === 'fga' ? 16 : 14) && dGoal <= 32 && dyG < 18;
+            // pressé mais en position : il frappe quand même… et le défenseur au contact contre
+            // la frappe, qui file en corner (un quart des frappes réelles sont contrées)
+            if (inZone && nd <= 1.6 && nd > 0.7 && dGoal <= 26 && Math.random() < 0.22 * this.clamp((this.rate(key, C, 'sho') - 40) / 35, 0.3, 1.3) * (T.line === 'high' ? 1.2 : T.line === 'low' ? 0.75 : 1) * (T.style === 'direct' ? 1.25 : T.style === 'possession' ? 0.8 : 1)) {
+                if (!this.potCd) this.potCd = {};
+                this.potCd[key] = t + 1500;
+                this.fstats.potBlk = (this.fstats.potBlk || 0) + 1;
+                const idx = C.i;
+                this._fire = () => {
+                    if (this.ball.side !== key || this.ball.idx !== idx || this.ball.fly || !this.aiFree(this.now())) return;
+                    const P = this.team(key).p[idx];
+                    if (this.blockedOut(key, P, this.playerNow(key, idx), 4, true)) this.call('potBlocked', key, { idx });
+                };
+                return;
+            }
+            if (inZone && nd > 1.6 && gapAhead > 2.5) {
+                const sho = this.rate(key, C, 'sho');
+                const me = T.mentality === 'offensive' ? 1.25 : T.mentality === 'defensive' ? 0.8 : 1;
+                // tactique : un bloc haut s'installe devant la surface et frappe ; un bloc bas
+                // attaque peu nombreux et cherche la contre-attaque plutôt que la frappe de loin ;
+                // le jeu direct tente sa chance, la possession préfère la passe de plus
+                const tac = (T.line === 'high' ? 1.2 : T.line === 'low' ? 0.75 : 1)
+                    * (T.style === 'direct' ? 1.25 : T.style === 'possession' ? 0.8 : 1);
+                const near = this.clamp((34 - dGoal) / 16, 0.3, 1);
+                // de loin (> 24 m) : seuls les bons frappeurs s'y risquent vraiment
+                const longK = dGoal > 24 ? this.clamp((sho - 55) / 30, 0.1, 1.2) : 1;
+                const p = 0.6 * this.clamp((sho - 40) / 35, 0.3, 1.3) * me * tac * near * longK * (nd > 4 ? 1.2 : 0.8);
+                if (Math.random() < p) {
+                    if (!this.potCd) this.potCd = {};
+                    this.potCd[key] = t + 1500;
+                    this.fstats.pot = (this.fstats.pot || 0) + 1;
+                    const idx = C.i;
+                    this._fire = () => { if (this.ball.side === key && this.ball.idx === idx && !this.ball.fly && this.aiFree(this.now())) this.call('pot', key, { idx }); };
+                    return;
+                }
+            }
+        }
+        const hurry = !!(this.chance && this.chance.key === key);
+        // (possession : deux touches, on ne garde pas le ballon 3 s sous le nez du presseur)
+        const bk = this.buildK(T), quick = bk.quick > 0 && t - (this.tickAt || 0) > (nd < 6 ? bk.quick : bk.quick * 1.7);
+        // (moteur physique : près du but avec de l'espace devant, il ne lève plus la tête pour passer —
+        // il continue vers la surface et frappe ; avant, « dGoal < 22 » le forçait à jouer tout de suite,
+        // et comme tout est marqué devant, la passe partait vers l'arrière)
+        const driveOn = this.engine === 'fga' && dGoal < 26 && nd >= 2.2 && gapAhead >= 4.5 && (T.atkX - C.qx) * T.dir > 0;
+        if ((nd < 2.2 || gapAhead < 4.5 || (dGoal < 22 && !driveOn) || (quick && !driveOn) || (hurry && t - (this.tickAt || 0) > 1400)) && t >= this._earlyT && Math.random() < 0.45) { this._earlyT = t + 900; this.decideNow = true; }
+    },
+
+    // CONSIGNES DE L'ENTRAÎNEUR → construction du jeu (moteur physique) :
+    //   push   : de combien le bloc monte quand on a le ballon (style, mentalité, hauteur de ligne)
+    //   quick  : au bout de combien de ms le porteur lève la tête et joue (0 = il garde, conduit)
+    //   prog   : poids de la passe vers l'avant pour la possession (mentalité)
+    //   follow : vitesse à laquelle le bloc suit le ballon
+    buildK(T) {
+        const me = T.mentality, st = T.style;
+        const mB = me === 'offensive' ? 1 : me === 'defensive' ? -1 : 0;
+        const lB = T.line === 'high' ? 1 : T.line === 'low' ? -1 : 0;
+        const push = (st === 'possession' ? 5 : st === 'direct' ? 2 : 0) + mB * 2 + lB * 1.5;
+        const quick = st === 'possession' ? (me === 'offensive' ? 800 : me === 'defensive' ? 1150 : 950)
+            : st === 'direct' ? 1600 : 0;
+        const prog = me === 'offensive' ? 1.3 : me === 'defensive' ? 0.7 : 1;
+        const follow = st === 'possession' ? 0.36 + mB * 0.05 : st === 'direct' ? 0.26 : 0.20;
+        return { push, quick, prog, follow };
+    },
+
+    // Probabilité qu'un porteur tente d'éliminer son vis-à-vis (0-0,9)
+    DRIB_ROLE: { ail_pure: 0.16, ail_in: 0.2, moc_10: 0.16, moc_shadow: 0.06, mc_play: 0.06, bt_complete: 0.12, lat_off: 0.08,
+        mdc_regista: -0.05, bt_poacher: -0.04, bt_target: -0.15, ail_def: -0.06, mc_winner: -0.15, mdc_anchor: -0.22,
+        lat_def: -0.15, dc_stopper: -0.25, dc_cover: -0.25, dc_builder: -0.12 },
+    dribWant(key, C, dGoal, t) {
+        const T = this.team(key), dri = this.rate(key, C, 'dri');
+        const slot = C.slot || '';
+        const post = /^AIL/.test(slot) ? 0.14 : slot === 'MOC' ? 0.1 : slot === 'BT' ? 0.06 : C.role === 'DEF' ? -0.2 : 0;
+        const roleB = (C.tacRole && this.DRIB_ROLE[C.tacRole]) || 0;
+        const tacB = (T.style === 'possession' ? -0.06 : T.style === 'counter' ? 0.08 : 0.05)
+            + (T.mentality === 'offensive' ? 0.06 : T.mentality === 'defensive' ? -0.08 : 0);
+        return this.clamp(0.3 + (dri - 65) / 35 + post + roleB + tacB + (dGoal < 30 ? 0.1 : 0) + (t < (C.wantDrib || 0) ? 0.2 : 0), 0.04, 0.9);
+    },
+
+    startTackle(ok, D, key, C, t) {
+        D.tkCd = t + 1400;
+        const dx = (C.qx - D.qx) * 1.05, dy = (C.qy - D.qy) * 0.68, dl = Math.hypot(dx, dy) || 1;
+        // Tacle glissé (soccer_tackle, ~1,3 s : glissade, au sol, relevé) lancé de 1,5 à 4 m, sinon
+        // tacle debout (jambe tendue sur le ballon). Retour testeur : « ils ne font pas de tacle glissé ».
+        // (un joueur averti ne se jette presque plus : il risquerait le second jaune)
+        const slide = dl > 1.5 && dl < 4 && Math.random() < (D.booked ? 0.08 : 0.3);
+        const v = slide ? 5.5 : 3.6;
+        D.lunge = { vx: dx / dl * v, vy: dy / dl * v, until: t + (slide ? 450 : 380) };
+        if (slide) D.downUntil = t + 1350;
+        D.act = { kind: 'tackle', hit: t + 300, key, vic: C.i, slide };
+        this.fstats.tackles++;
+        this.note('tkl', ok, D.i, { vsSide: key, vs: C.i, slide, at: 300 });
+    },
+
+    startDribble(key, C, D, t) {
+        const T = this.team(key), ok = this.other(key);
+        C.dribCd = t + 1500 + Math.random() * 900;
+        const away = Math.sign((C.qy - D.qy) || (Math.random() - 0.5));
+        let ux = T.dir * 0.75, uy = away;                           // en diagonale, vers l'avant
+        const ul = Math.hypot(ux, uy); ux /= ul; uy /= ul;
+        const v = this.spdOf(key, C, true) * 0.95;
+        C.lunge = { vx: ux * v, vy: uy * v, until: t + 650 };
+        C.act = { kind: 'drib', hit: t + 300, key, ok, def: D.i };
+        this.fstats.dribbles++;
+        // le GESTE dépend du dribbleur (retour testeur : « je ne vois pas les dribbles ») : les meilleurs
+        // tentent petit pont et sombrero ; tout le monde a crochet, roulette et feinte de corps
+        const tech = this.rate(key, C, 'dri'), r = Math.random();
+        const front = (D.qx - C.qx) * T.dir > 0.4;               // le défenseur lui fait face
+        const trick = front && tech >= 74 && r < 0.22 ? 'nutmeg' : front && tech >= 77 && r < 0.36 ? 'sombrero'
+            : tech >= 68 && r < 0.58 ? 'roulette' : r < 0.8 ? 'cut' : 'feint';
+        if (trick === 'sombrero') this.lift = { t0: this.now(), dur: 700, h: 1.8 };   // ballon levé par-dessus le défenseur
+        this.fstats['tr_' + trick] = (this.fstats['tr_' + trick] || 0) + 1;
+        this.note('drib', key, C.i, { defSide: ok, def: D.i, lat: away, trick });
+    },
+
+    // Instant du contact : le geste réussit ou non
+    resolveActs(t, aiOn) {
+        ['H', 'A'].forEach(k => this.team(k).p.forEach(P => {
+            const a = P.act;
+            if (!a || t < a.hit) return;
+            P.act = null;
+            if (!aiOn) return;                                      // une scène a repris la main
+            if (a.kind === 'drib') {
+                if (this.ball.side !== a.key || this.ball.idx !== P.i || this.ball.fly) return;
+                const D = this.team(a.ok).p[a.def];
+                if (!D || D.off || this.mDist(D, P) > 3.4) return;   // personne à passer : simple crochet
+                const pr = this.clamp(0.5 + (this.rate(a.key, P, 'dri') - this.rate(a.ok, D, 'def')) / 42
+                    + (this.rate(a.key, P, 'phy') - this.rate(a.ok, D, 'phy')) / 160, 0.12, 0.88);
+                if (Math.random() < pr) {
+                    D.beaten = t + 900; D.vx *= 0.15; D.vy *= 0.15; D.tkCd = t + 1400; D.lunge = null; D.act = null;
+                    this.fstats.dribWon++;
+                    this.note('beaten', a.ok, D.i, { vsSide: a.key, vs: P.i });
+                } else if (Math.random() < 0.6) this.steal(a.key, D, t);
+                return;
+            }
+            if (a.kind === 'tackle') {
+                const C = this.team(a.key).p[a.vic];
+                if (!C || this.ball.side !== a.key || this.ball.idx !== a.vic || this.ball.fly) return;
+                const od = this.mDist(P, C), bd = Math.hypot((this.ball.x - P.qx) * 1.05, (this.ball.y - P.qy) * 0.68);
+                if (bd > 2.2 && od > 1.6) return;                   // il arrive trop tard : rien
+                const ok = this.other(a.key);
+                const pr = this.clamp(0.52 + (0.8 * this.rate(ok, P, 'def') + 0.2 * this.rate(ok, P, 'phy')
+                    - (0.65 * this.rate(a.key, C, 'dri') + 0.35 * this.rate(a.key, C, 'phy'))) / 55, 0.15, 0.9);
+                if (Math.random() < pr) { this.fstats.tkWon++; this.steal(a.key, P, t, a.slide); return; }
+                if (od < 1.6) {
+                    // dans les jambes, pas sur le ballon : faute (plus souvent par derrière)
+                    const cs = Math.hypot(C.vx, C.vy), ps = Math.hypot(P.vx, P.vy);
+                    const behind = cs > 0.5 && ps > 0.5 && (C.vx * P.vx + C.vy * P.vy) / (cs * ps) > 0.5;
+                    if (Math.random() < (behind ? 0.55 : 0.3) * (this.foulK || 1)) {
+                        // AVANTAGE : faute debout (pas de glissé), dans le camp adverse, hors des abords
+                        // de la surface, et le fauché garde le ballon → l'arbitre laisse jouer
+                        const Tv = this.team(a.key);
+                        const depth = (C.qx - Tv.goalX) * Tv.dir;
+                        const dG = Math.hypot((Tv.atkX - C.qx) * 1.05, (C.qy - 50) * 0.68);
+                        if (!a.slide && depth > 52 && dG > 24 && Math.random() < (depth > 66 ? 0.6 : 0.4)) {
+                            C.vx *= 0.6; C.vy *= 0.6;
+                            this.fstats.advantage = (this.fstats.advantage || 0) + 1;
+                            this.note('advantage', a.key, C.i, { off: P.i });
+                            this.call('advantage', a.key, { off: P.i, vic: C.i, behind });
+                            return;
+                        }
+                        const b = this.ballNow();
+                        if (a.slide) C.downUntil = t + 3300;       // fauché par le glissé : au sol, puis relevé
+                        if (this.foulAt(a.key, P, C.i, b.x, b.y, { behind, seen: true, slide: a.slide })) this.fstats.fouls++;
+                    }
+                }
+            }
+        }));
+    },
+
+    // Ballon pris proprement : personne ne tombe, le porteur est déséquilibré une demi-seconde
+    steal(key, D, t, slide) {
+        const winner = this.other(key), L = this.team(key), loser = this.ball.idx, Lp = L.p[loser];
+        // seul un tacle glissé peut mettre le porteur au sol (une fois sur deux) : il y reste, puis se relève
+        const fall = !!slide && !!Lp && Lp.role !== 'GK' && Math.random() < 0.5;
+        this.note('tackle', winner, D.i, { loserSide: key, loser, seen: true, slide: !!slide, fall });
+        if (Lp) { Lp.vx *= 0.3; Lp.vy *= 0.3; Lp.beaten = (t || this.now()) + 500; Lp.lunge = null; Lp.act = null; if (fall) Lp.downUntil = (t || this.now()) + 3300; }
+        this._cut = null;
+        this.winBall(winner, D);
+        this.rebind(winner, D.i, 0.1);
+        this.applyTargets();
+        // tacle glissé : il est au sol, le ballon file vers le partenaire le plus proche
+        if (slide) {
+            const W = this.team(winner);
+            const mate = this.nearestTo(W, { x: D.qx, y: D.qy }, q => q !== D && q.role !== 'GK' && !q.off);
+            if (mate && this.mDist(mate, D) < 20) this.pass(winner, mate.i, 'short', true);
+        }
+        this.commit();
     },
 
     // ---------------------------------------------------------------
@@ -5671,6 +6429,10 @@ const MATCHSIM = {
         if (this.pendingGoalKick) { const k = this.pendingGoalKick; this.pendingGoalKick = null; this.goalKick(k); return; }
         if (this.pendingRestart) { const r = this.pendingRestart; this.pendingRestart = null; this.restart(r); return; }
 
+        // Moteur physique : les décisions partent des positions RÉELLES (et non des cibles d'avant)
+        const FG = this.engine === 'fga';
+        if (FG) ['H', 'A'].forEach(k => this.team(k).p.forEach(p => { if (p.qx != null && !p.off) { p.x = p.qx; p.y = p.qy; } }));
+
         const key = this.ball.side, T = this.team(key), O = this.team(this.other(key));
         const carrier = T.p[this.ball.idx] || T.p[9];
         const cpos = { x: carrier.x, y: carrier.y };
@@ -5678,12 +6440,17 @@ const MATCHSIM = {
         // Une offensive ne peut pas camper sur la ligne de but : elle se
         // conclut (frappe contrée, sortie de but, dégagement) et l'adversaire
         // relance de sa surface. Sans ça le ballon reste collé au poteau.
-        if (Math.abs(carrier.x - T.atkX) < 11 && Math.random() < 0.45) {
+        // (moteur physique : face au but, avec un angle, il ne centre pas en sortie — il frappe : voir aiStep)
+        const facesGoal = FG && Math.abs(carrier.y - 50) * 0.68 < 12;
+        if (Math.abs(carrier.x - T.atkX) < 11 && !facesGoal && Math.random() < 0.45) {
+            // Un défenseur au contact se jette devant le centre : contré derrière la ligne → CORNER
+            // (règle de FGA : un corner n'existe que si un défenseur a touché le ballon en dernier).
+            if (Math.random() < 0.65 && this.blockedOut(key, carrier, cpos, 7)) return;
             // Le dernier geste (centre ou frappe contrée) file derrière la ligne, PUIS sortie de but.
             // (Avant : le ballon volait directement de l'attaquant au gardien, comme une passe.)
             const ox = T.atkX + T.dir * 2.5, oy = this.clamp(carrier.y + (50 - carrier.y) * 0.5 + (Math.random() * 24 - 12), 20, 80);
             this.note('pass', key, carrier.i, { to: -1, action: 'cross' });
-            const slow = this.TICK / 1100, d = Math.hypot(ox - cpos.x, oy - cpos.y);
+            const slow = this.slowK(), d = Math.hypot(ox - cpos.x, oy - cpos.y);
             this.ball.fixed = false;
             this.ball.fly = { fromX: this.ball.x, fromY: this.ball.y, toX: ox, toY: oy, side: key, idx: carrier.i,
                 t0: this.now(), dur: this.clamp(d * 30 * slow, 500, 1600), peak: 1.6, rest: true, hard: true,
@@ -5712,7 +6479,7 @@ const MATCHSIM = {
             const oy = cpos.y < 50 ? -1 : 101, ox = this.clamp(cpos.x + T.dir * (2 + Math.random() * 4), 4, 96);
             this.note('pass', key, carrier.i, { to: -1, action: 'short' });
             this.ball.fixed = false;
-            const slow = this.TICK / 1100, d = Math.hypot(ox - cpos.x, oy - cpos.y);
+            const slow = this.slowK(), d = Math.hypot(ox - cpos.x, oy - cpos.y);
             this.ball.fly = { fromX: this.ball.x, fromY: this.ball.y, toX: ox, toY: oy, side: key, idx: carrier.i,
                 t0: this.now(), dur: this.clamp(d * 34 * slow, 350, 1100), peak: 0.4, rest: true, hard: true,
                 then: function () { this.restart({ kind: 'throw', key: this.other(key), x: ox, y: oy }); } };
@@ -5732,10 +6499,23 @@ const MATCHSIM = {
         // un tacle à 15 m ou une passe offerte à l'adversaire. Le duel n'a lieu qu'au contact ;
         // de plus loin, on ne perd le ballon que sur une passe interceptée (voir pass()).
         const TACKLE_R = 4.5;
-        const loss = nd < TACKLE_R ? lossBase * 1.35 * forceRatio * (1.5 - nd / 14) * crowd : 0;
+        // (moteur physique : les tacles naissent au contact, en continu — voir aiStep)
+        // ni pressing ni tacle sur le gardien en possession, ni dans les six mètres (voir keepOutX)
+        const noPress = carrier.role === 'GK' || this.inOwnSix(T.goalX, cpos.x, cpos.y);
+        const loss = FG || noPress ? 0 : nd < TACKLE_R ? lossBase * 1.35 * forceRatio * (1.5 - nd / 14) * crowd : 0;
         if (nearest && Math.random() < loss) {
             this.tackle(key, nearest);
             return;
+        }
+
+        // PRESSING (retour testeur : « les joueurs ne sont presque jamais attaqués, les dribbles ne
+        // sont jamais appelés ») : un défenseur proche SORT sur le porteur. Au contact, soit le porteur
+        // l'élimine d'un geste technique (feinte, crochet), soit il perd le ballon proprement.
+        // Plus souvent dans le camp adverse (on y presse plus haut) et pour un porteur technique.
+        if (!FG && !noPress && nearest && nearest.role !== 'GK' && nd < 16) {
+            const atk = (cpos.x - T.goalX) * T.dir;                      // 0 = son but, 100 = but adverse
+            const pPress = (atk > 60 ? 0.6 : atk > 35 ? 0.5 : 0.32) * (O.press === 'all' ? 1.25 : O.press === 'area' ? 0.8 : 1);
+            if (Math.random() < pPress && this.duel(key, carrier, cpos)) return;
         }
 
         // ---------------------------------------------------------------
@@ -5753,6 +6533,30 @@ const MATCHSIM = {
         const inFinalThird = (T.dir > 0 ? cpos.x > 70 : cpos.x < 30);
         const ownThird = (T.dir > 0 ? cpos.x < 32 : cpos.x > 68);
         const wideCarrier = carrier.y <= 30 || carrier.y >= 70;
+
+        // FRAPPE AU MOMENT DE DÉCIDER (moteur physique) : à portée et face au but, la frappe est une
+        // option comme la passe. L'envie vient de la distance, de la note de frappe, de l'espace et de
+        // la tactique — un attaquant à 18 m dans l'axe ne remet pas en retrait, il tente.
+        if (FG && !this.chance && !this._fire && !this.psoGoal && carrier.role !== 'GK') {
+            const dxM = (T.atkX - cpos.x) * T.dir * 1.05, dyM = Math.abs(cpos.y - 50) * 0.68, dGm = Math.hypot(dxM, dyM);
+            const ndM = nearest ? Math.hypot((nearest.x - cpos.x) * 1.05, (nearest.y - cpos.y) * 0.68) : 99;
+            if (dxM > 0 && dGm < 24 && dyM < 16 && ndM > 1.2) {   // (28 → 24 m : moins de frappes de loin, plus près du but)
+                const sho = this.rate(key, carrier, 'sho');
+                const me = T.mentality === 'offensive' ? 1.25 : T.mentality === 'defensive' ? 0.8 : 1;
+                const stK = st === 'direct' ? 1.2 : st === 'possession' && dGm > 18 ? 0.8 : 1;
+                const roleK = carrier.role === 'ATT' ? 1.25 : carrier.role === 'DEF' ? 0.6 : 1;
+                const p = this.clamp((30 - dGm) / 18, 0.12, 1) * this.clamp((sho - 35) / 40, 0.35, 1.3) * me * stK * roleK * (ndM > 4 ? 1.15 : 0.85);
+                if (Math.random() < this.clamp(p, 0, 0.9)) {
+                    const idx = carrier.i;
+                    this.fstats.tickShot = (this.fstats.tickShot || 0) + 1;
+                    if (!this.potCd) this.potCd = {};
+                    this.potCd[key] = this.now() + 1500;
+                    this.applyTargets(); this.commit();
+                    this._fire = () => { if (this.ball.side === key && this.ball.idx === idx && !this.ball.fly && this.aiFree(this.now())) this.call('pot', key, { idx, box: dGm < 17, nd: ndM }); };
+                    return;
+                }
+            }
+        }
         let r = Math.random();
         let action;
         if (st === 'possession') {
@@ -5769,6 +6573,9 @@ const MATCHSIM = {
                     : r < 0.78 ? 'recycle' : r < 0.90 ? 'through' : 'long');
         }
 
+        // (moteur physique : hors de son tiers et sans adversaire sur le dos, le retrait volontaire
+        // devient une fois sur deux une passe courte ou une conduite vers l'avant)
+        if (FG && action === 'recycle' && !ownThird && nd > 5 && Math.random() < 0.5) action = Math.random() < 0.55 ? 'short' : 'carry';
         // La mentalité tranche : on ose ou on assure.
         if (T.mentality === 'offensive' && action === 'recycle' && Math.random() < 0.6) action = 'through';
         if (T.mentality === 'defensive' && (action === 'through' || action === 'dribble') && Math.random() < 0.5) action = 'recycle';
@@ -5780,12 +6587,53 @@ const MATCHSIM = {
             else if (T.chan === 'middle' && Math.random() < 0.45) action = 'through';
             else if (wideCarrier && Math.random() < 0.30) action = 'cross';
             else if (Math.random() < 0.22) action = 'short';
+            // (moteur physique : dans le dernier tiers, le retrait n'est plus qu'un dernier recours)
+            if (FG && action === 'recycle' && nd > 4 && Math.random() < 0.7) action = Math.random() < 0.5 ? 'carry' : 'short';
         }
+        // Moteur physique : l'équipe qui doit se créer une occasion joue vers l'avant
+        // (profondeur, conduite, jeu long) au lieu de recycler.
+        // … mais SELON SA TACTIQUE (retour testeur : « toutes les équipes jouent en ballons hauts et
+        // en transitions, ça ne respecte pas la tactique des coachs ») :
+        //   possession : on progresse court, au sol (passe courte vers l'avant, conduite), jamais de
+        //                ballon long ; on ne fait que renoncer au recyclage vers l'arrière ;
+        //   direct     : jeu long et profondeur ;
+        //   contre     : profondeur au sol sur la transition, sinon passe courte vers l'avant.
+        if (FG && this.chance && this.chance.key === key && !inFinalThird && action === 'recycle' && Math.random() < 0.7) {
+            action = st === 'possession' ? (Math.random() < 0.6 ? 'short' : 'carry')
+                : st === 'direct' ? (ownThird ? 'long' : 'through')
+                    : (this.phase === 'transition' && !ownThird ? 'through' : 'short');
+        }
+        if (FG && this.chance && this.chance.key === key && st === 'direct' && ownThird && action === 'short' && Math.random() < 0.4) action = 'long';
         // Depuis son propre tiers, ni centre ni passe en profondeur : on ressort.
         if (ownThird && (action === 'cross' || action === 'through')) {
             action = st === 'direct' ? 'long' : 'short';
         }
 
+        // Le latéral qui vient de déborder file vers la ligne de but, puis centre.
+        const ov = this.overlapCross;
+        if (ov && ov.key === key && ov.i === carrier.i && this.now() < ov.until) {
+            action = inFinalThird ? 'cross' : 'carry';
+            if (action === 'cross') this.overlapCross = null;
+        } else if (ov && (ov.key !== key || this.now() >= ov.until)) this.overlapCross = null;
+        // DÉBORDEMENT : ailier ou milieu excentré entre le milieu et l'entrée du dernier tiers,
+        // le latéral de son côté part dans son dos par l'extérieur et reçoit dans la course.
+        const atkDepth = T.dir > 0 ? cpos.x : 100 - cpos.x;
+        if (!ov && wideCarrier && atkDepth > 40 && atkDepth < 76 && action !== 'long' && action !== 'switch'
+            && Math.random() < ((T.chan === 'flanks' || T.chan === 'left' || T.chan === 'right') ? 0.45 : 0.2) * (T.mentality === 'defensive' ? 0.5 : 1)
+            && this.overlap(key, carrier, cpos)) return;
+        // DUEL 1 CONTRE 1 : un défenseur vient fermer, le porteur tente de l'éliminer.
+        // (plus de duels au contact qu'avant : 0,4 → 0,55 sur une conduite — retour testeur « pas assez de contacts »)
+        if (!FG && (action === 'dribble' || (action === 'carry' && Math.random() < 0.55)) && this.duel(key, carrier, cpos)) return;
+
+        if (FG && (action === 'carry' || action === 'dribble')) {
+            // Moteur physique : il garde le ballon et conduit (aiStep) ; « dribble » = il cherchera
+            // à éliminer le prochain défenseur qui se présente.
+            if (action === 'dribble') carrier.wantDrib = this.now() + this.TICK;
+            this.applyTargets();
+            this.commit();
+            this.phase = action === 'dribble' ? 'attack' : (this.phase === 'transition' ? 'attack' : 'buildup');
+            return;
+        }
         if (action === 'carry' || action === 'dribble') {
             // Le dribble est une conduite plus longue, plus directe : le
             // porteur élimine et avale du terrain.
@@ -5797,6 +6645,12 @@ const MATCHSIM = {
             carrier.ty = this.clamp(carrier.y + (Math.random() * drift - drift / 2), 5, 95);
             this.applyTargets();
             carrier.tx = this.clamp(carrier.x + T.dir * step, 6, 94);
+            // CONTACT : un adversaire proche l'accompagne épaule contre épaule pendant la conduite
+            if (nearest && nd < 7 && nearest.role !== 'GK') {
+                const s = this.playerNow(this.other(key), nearest.i).y < cpos.y ? -1 : 1;
+                nearest.tx = this.clamp(carrier.tx - T.dir * 0.6, 4, 96); nearest.ty = this.clamp(carrier.ty + s * 1.7, 2, 98);
+                this.note('shoulder', this.other(key), nearest.i, { vsSide: key, vs: carrier.i, at: Math.round(this.TICK * 0.45) });
+            }
             this.commit();
             this.glue(true);
             this.phase = action === 'dribble' ? 'attack' : 'buildup';
@@ -5806,7 +6660,111 @@ const MATCHSIM = {
         const rec = this.pickReceiver(T, O, carrier, action, nd);
         if (!rec) { this.applyTargets(); this.commit(); return; }
         this.pass(key, rec.i, action, true);
-        this.applyTargets(); this.commit();
+        this.applyTargets();
+        // DUEL AÉRIEN : sur un centre, le défenseur le plus proche monte au duel avec le receveur
+        if (action === 'cross' && this.ball.fly && !this._cut) {
+            const r = T.p[rec.i], f = this.ball.fly;
+            let D = null, dd = 12;
+            O.p.forEach(q => { if (q.off || q.role === 'GK') return; const d = this.dist(this.playerNow(this.other(key), q.i), { x: r.tx, y: r.ty }); if (d < dd) { dd = d; D = q; } });
+            if (D) {
+                D.tx = this.clamp(r.tx - T.dir * 0.7, 2, 98); D.ty = this.clamp(r.ty + (Math.random() < 0.5 ? -1 : 1) * 0.9, 2, 98);
+                this.note('aerial', this.other(key), D.i, { vsSide: key, vs: rec.i, at: Math.round(f.dur) });
+            }
+        }
+        this.commit();
+        // UNE-DEUX (moteur physique) : sur une passe courte vers l'avant, le passeur file dans le dos
+        // de son vis-à-vis et reçoit le ballon en retour, en une touche. Plus fréquent pour une équipe
+        // de possession et pour les joueurs techniques.
+        if (FG && action === 'short' && this.ball.fly && !this._cut && carrier.role !== 'GK' && carrier.role !== 'DEF') {
+            const tech = this.rate(key, carrier, 'dri');
+            const pOT = (T.style === 'possession' ? 0.42 : 0.22) * this.clamp((tech - 50) / 25, 0.4, 1.4);
+            const prog = (T.p[rec.i].x - carrier.x) * T.dir;
+            if (prog > -2 && Math.random() < pOT) {
+                const run = { x: this.clamp(carrier.x + T.dir * 12, 6, 94), y: this.clamp(carrier.y + (50 - carrier.y) * 0.2, 8, 92) };
+                carrier.x = carrier.tx = run.x; carrier.y = carrier.ty = run.y; carrier.dl = this.now() + 1400; carrier.mul = 1.3;
+                const f = this.ball.fly, back = Math.round((f.dur || 600) + 260), r = T.p[rec.i];
+                this.later(back, () => {
+                    if (!this.active || this.ball.side !== key || this.ball.idx !== r.i || this.ball.fly || this.shotFly || !this.aiFree(this.now())) return;
+                    this.note('onetwo', key, r.i, { to: carrier.i });
+                    this.fstats.oneTwo = (this.fstats.oneTwo || 0) + 1;
+                    this.pass(key, carrier.i, 'through', true);
+                    this.applyTargets(); this.commit();
+                });
+            }
+        }
+    },
+
+    // ── DUEL 1 CONTRE 1 ───────────────────────────────────────────────────
+    // Le défenseur le plus proche devant le porteur vient le fermer ; au contact, soit le porteur
+    // l'élimine (feinte, crochet) et file dans son dos, soit le défenseur gagne (tacle classique).
+    // Renvoie false s'il n'y a personne à éliminer (simple conduite).
+    duel(key, C, cpos) {
+        const T = this.team(key), ok = this.other(key), O = this.team(ok);
+        let D = null, best = 14;
+        O.p.forEach(q => {
+            if (q.off || q.role === 'GK') return;
+            const n = this.playerNow(ok, q.i), d = this.dist(n, cpos);
+            if ((n.x - cpos.x) * T.dir > -1.5 && d < best && d > 2) { best = d; D = q; }
+        });
+        if (!D) return false;
+        const dn = this.playerNow(ok, D.i);
+        // point de rencontre : le défenseur fait plus de chemin (il sort fermer)
+        const mx = this.clamp(cpos.x + (dn.x - cpos.x) * 0.45, 4, 96), my = this.clamp(cpos.y + (dn.y - cpos.y) * 0.45, 4, 96);
+        // chance d'éliminer : écart de niveau, poste du porteur (ailier, meneur, buteur) et du défenseur
+        const flair = (/^(AIL|MOC|BT)/.test(C.slot || '') ? 0.1 : C.role === 'DEF' ? -0.1 : 0) - (D.role === 'DEF' ? 0.05 : 0);
+        const pw = this.clamp(0.48 + (T.force - O.force) / 60 + flair - ((this.cond && this.cond.loss > 1) ? 0.05 : 0), 0.22, 0.78);
+        const win = Math.random() < pw;
+        const lat = Math.random() < 0.5 ? -1 : 1;              // côté par lequel il passe (axe y)
+        const meet = Math.round(this.clamp(this.TICK * 0.38, 700, 1500));
+        this.applyTargets();
+        C.tx = this.clamp(mx - T.dir * 0.9, 4, 96); C.ty = my;
+        D.tx = this.clamp(mx + T.dir * 0.3, 4, 96); D.ty = my;
+        this.commit(meet, 1.3);
+        this.glue(true);
+        this.note('duel', key, C.i, { defSide: ok, def: D.i, win, lat, at: meet });
+        this.hold(meet + Math.round(this.TICK * 0.6));
+        this.later(meet, function () {
+            if (!this.active || this.ball.side !== key || this.ball.idx !== C.i || this.shotFly || (this.ball.fly && !(this.ball.fly.side === key && this.ball.fly.idx === C.i && this.ball.fly.toX == null))) return;
+            if (!win) { this.tackle(key, D); return; }
+            const n = this.playerNow(key, C.i), d2 = this.playerNow(ok, D.i);
+            this.applyTargets();
+            C.tx = this.clamp(n.x + T.dir * 8, 4, 96); C.ty = this.clamp(n.y + lat * 5, 4, 96);
+            D.tx = this.clamp(d2.x + T.dir * 1.2, 4, 96); D.ty = this.clamp(d2.y - lat * 1.2, 4, 96);   // emporté par son élan
+            this.commit(this.TICK, 1.15);
+            this.glue(true);
+            this.phase = 'attack';
+        });
+        return true;
+    },
+
+    // ── DÉBORDEMENT ───────────────────────────────────────────────────────
+    // Le latéral du côté du ballon part dans le dos du porteur, par l'extérieur ; le porteur
+    // rentre vers l'axe pour fixer, puis le sert dans la course. Au tour suivant, le latéral
+    // file vers la ligne de but et centre (voir overlapCross dans tick()).
+    overlap(key, C, cpos) {
+        const T = this.team(key), sideY = cpos.y < 50 ? 'D' : 'G';
+        const fb = T.p.find(p => !p.off && p !== C && p.slot === 'LAT' + sideY);
+        if (!fb) return false;
+        const fn = this.playerNow(key, fb.i);
+        if ((fn.x - cpos.x) * T.dir > 3 || this.dist(fn, cpos) > 30) return false;
+        const edge = cpos.y < 50 ? 5 : 95, run = this.clamp(cpos.x + T.dir * 15, 4, 96);
+        this.applyTargets();
+        fb.tx = run; fb.ty = edge;
+        C.tx = this.clamp(cpos.x + T.dir * 2, 4, 96); C.ty = this.clamp(cpos.y + (50 - cpos.y) * 0.18, 4, 96);
+        this.commit(this.TICK, 1.3);
+        this.glue(true);
+        this.note('overlap', key, fb.i, { carrier: C.i });
+        const lead = Math.round(this.clamp(this.TICK * 0.55, 900, 1900));
+        this.hold(lead + 80);
+        this.later(lead, function () {
+            if (!this.active || this.ball.side !== key || this.ball.idx !== C.i || this.shotFly || (this.ball.fly && !(this.ball.fly.side === key && this.ball.fly.idx === C.i && this.ball.fly.toX == null))) return;
+            this.pass(key, fb.i, 'through', true);
+            this.applyTargets();
+            fb.tx = this.clamp(run + T.dir * 6, 4, 96); fb.ty = edge;      // il prend le ballon dans la course
+            this.commit(this.TICK, 1.25);
+            if (this.ball.fly && !this._cut) this.overlapCross = { key, i: fb.i, until: this.now() + this.TICK * 3 };
+        });
+        return true;
     },
 
     // Choix du destinataire : progression, distance et démarquage, pondérés par le style
@@ -5830,7 +6788,7 @@ const MATCHSIM = {
 
             let s = 0;
             if (action === 'long') s = progress * 2.4 + Math.min(d, 45) * 0.5 + marked * 1.6 - (d > 55 ? 40 : 0);
-            else if (action === 'switch') s = width * 2.2 + marked * 2.0 + progress * 0.4 - Math.abs(d - 28) * 0.8;
+            else if (action === 'switch') s = width * 2.2 + marked * 2.0 + progress * 0.4 - Math.max(0, -progress - 4) * 2.2 - Math.abs(d - 28) * 0.8;   // (un changement d'aile part en travers, pas 20 m en arrière)
             // Le centre cherche une tête au point de penalty : on vise l'axe,
             // devant, et de préférence un attaquant.
             else if (action === 'cross') s = (26 - Math.abs(q.y - 50)) * 1.5 + progress * 1.2
@@ -5839,7 +6797,7 @@ const MATCHSIM = {
             else if (action === 'through') s = progress * 3.0 + marked * 1.8
                 - Math.abs(d - 22) * 0.7 + (q.role === 'ATT' ? 10 : 0);
             // Le recyclage repasse par derrière pour recommencer.
-            else if (action === 'recycle') s = -progress * 2.2 + marked * 1.6 - Math.abs(d - 16) * 0.9;
+            else if (action === 'recycle') s = -Math.abs(progress + ((carrier.x - T.goalX) * T.dir > 66 ? 5 : 9)) * 1.6 + marked * 1.6 - Math.abs(d - 14) * 0.9;   // (on remet au relayeur juste derrière, pas au gardien)
             else s = marked * 2.2 + progress * 1.4 - Math.abs(d - 15) * 1.1;   // passe courte
 
             // Couloir d'attaque : à qualité égale, on sert la bande demandée.
@@ -5852,13 +6810,33 @@ const MATCHSIM = {
             // consigne « faire jouer le meneur ».
             if (T.pmIdx === q.i && action !== 'cross') s += 9;
 
-            if (T.style === 'possession') s += marked * 1.2 - Math.max(0, d - 25) * 1.5;
+            // (possession : on garde le ballon, mais on le fait AVANCER — passe courte vers l'avant
+            // dès qu'on est sorti de son tiers ; retour testeur « l'équipe qui joue en possession
+            // n'arrive jamais dans la surface adverse »)
+            const ownThirdC = (carrier.x - T.goalX) * T.dir < 32;
+            if (T.style === 'possession') s += marked * 1.2 - Math.max(0, d - 25) * 1.5 + (ownThirdC ? 0.9 : 1.1) * this.buildK(T).prog * Math.max(0, progress);
             if (T.style === 'direct') s += progress * 1.1;
             // Sous pression, on assure : le démarquage prime, la passe en
             // retrait redevient une option — c'est comme ça qu'on recycle.
-            if (pressed) s += marked * 2.6 - Math.max(0, progress) * 0.9 + (progress < 0 ? 10 : 0);
+            // (moteur physique, retour testeur « trop de passes en retrait » : sous pression, le retrait
+            // n'est plus une prime automatique hors de son propre camp — 10 → 4)
+            if (pressed) s += marked * 2.6 - Math.max(0, progress) * (T.style === 'possession' ? 0.4 : 0.9) + (progress < 0 ? (T.style === 'possession' && !ownHalf ? 3 : (this.engine === 'fga' && !ownHalf ? 4 : 10)) : 0);
+            // Partout ailleurs que dans son tiers, une passe vers l'arrière coûte : le porteur cherche
+            // d'abord devant ou à côté (le relayeur juste derrière, à 2-3 m, reste gratuit).
+            if (this.engine === 'fga' && action !== 'recycle' && (carrier.x - T.goalX) * T.dir > 32 && progress < -2) {
+                const kb = (T.mentality === 'offensive' ? 1.9 : T.mentality === 'defensive' ? 0.9 : 1.4) * (T.style === 'possession' ? 0.8 : 1);
+                s -= (-progress - 2) * kb;
+            }
             // En phase de construction dans son camp, on repasse par derrière
-            if (ownHalf && T.style === 'possession' && progress < 0) s += 7;
+            if (ownHalf && T.style === 'possession' && progress < 0 && pressed) s += 7;
+            // DERNIER TIERS (moteur physique — retour testeur : « les attaquants ne font que des passes
+            // en arrière ») : arrivé aux abords de la surface, on ne ressort pas le ballon à 20 m de là.
+            // Une remise courte reste possible (le relayeur juste derrière) ; au-delà, elle coûte cher,
+            // d'autant plus que l'équipe est offensive et le porteur un attaquant.
+            if (this.engine === 'fga' && action !== 'recycle' && (carrier.x - T.goalX) * T.dir > 66 && progress < -3) {
+                const k = (T.mentality === 'offensive' ? 3.2 : T.mentality === 'defensive' ? 1.6 : 2.4) * (carrier.role === 'ATT' ? 1.3 : 1);
+                s -= (-progress - 3) * k;
+            }
             s += Math.random() * 6;
             if (s > bestScore) { bestScore = s; best = q; }
         });
@@ -5874,6 +6852,16 @@ const MATCHSIM = {
         // (lisait W.tac.style, qui n'existe pas : toutes les équipes partaient 2 tours)
         this.brk[winner] = W.style === 'counter' ? 6 : W.style === 'direct' ? 4 : 2;
         this.cpress[loser] = W.style === 'counter' ? 5 : 4;
+        // RÉCUPÉRATION HAUTE (moteur physique) : gagné dans le camp adverse, le ballon est déjà près
+        // du but — on attaque tout de suite, quel que soit le style. C'est ce que paie le pressing.
+        if (this.engine === 'fga') {
+            const depth = ((p.qx != null ? p.qx : p.x) - W.goalX) * W.dir;
+            if (depth > 60) {
+                this.brk[winner] = Math.max(this.brk[winner], depth > 72 ? 5 : 4);
+                this.fstats.highRegain = (this.fstats.highRegain || 0) + 1;
+                this.hiReg = this.hiReg || { H: 0, A: 0 }; this.hiReg[winner]++;
+            }
+        }
         this.trans[winner] = (this.trans[winner] || 0) + 1;
     },
 
@@ -5905,13 +6893,13 @@ const MATCHSIM = {
         });
         if (!best) { this.tackle(oldKey, w0); return 950; }   // aucun receveur : le plus proche vient au duel
         const { r, w, rn, dr } = best;
-        const slow = this.TICK / 1100, long = dr > 22;
+        const slow = this.slowK(), long = dr > 22;
         const dur = this.clamp(dr * (long ? 26 : 32) * slow, 450, 2200);
         this.note('pass', oldKey, holder ? holder.i : this.ball.idx, { to: r.i, action: long ? 'long' : 'short' });
         this.ball.fixed = false; this.ball.hard = false;
         this._cut = { key: k, i: w.i, x: rn.x + (b.x - rn.x) * 0.06, y: rn.y + (b.y - rn.y) * 0.06 };
         this.ball.fly = {
-            fromX: b.x, fromY: b.y, toX: rn.x, toY: rn.y, side: oldKey, idx: r.i, t0: this.now(), dur,
+            fromX: b.x, fromY: b.y, toX: rn.x, toY: rn.y, side: oldKey, idx: r.i, t0: this.now(), dur, endSide: k, endIdx: w.i,
             peak: long ? 2.6 : 0.3,
             then: function () {
                 this._cut = null;
@@ -5957,13 +6945,12 @@ const MATCHSIM = {
         // FAUTE : le tacle est sifflé, l'équipe qui avait le ballon le garde et joue le coup franc
         // (court, sans mise en scène : les coups francs dangereux restent gérés par le match).
         const ownHalf = (bx - 50) * L.dir < 0;
-        if (by >= 0 && by <= 100 && Math.random() < (ownHalf ? 0.16 : 0.10)) {
-            this.note('tackle', winner, tackler.i, { loserSide: key, loser: loserIdx, foul: true });
-            try { SFX.whistle(false); } catch (e) {}
-            this.ball.fly = null; this.placeBall(bx, by);
-            this.restart({ kind: 'foul', key, x: bx, y: by, taker: loserIdx });
-            return;
-        }
+        // Faute au contact : sifflée là où le porteur tombe (surface → penalty, abords → coup franc
+        // dangereux). foulAt refuse si le tacleur n'est pas au contact : simple tacle alors.
+        // (dans la surface, l'arbitre hésite à siffler : penalty plus rare)
+        const inBoxT = this.zoneOf(key, bx, by).inBox;
+        if (by >= 0 && by <= 100 && Math.random() < (ownHalf ? 0.16 : inBoxT ? 0.05 : 0.12)
+            && this.foulAt(key, tackler, loserIdx, bx, by, { behind: Math.random() < 0.3 })) return;
         this.note('tackle', winner, tackler.i, { loserSide: key, loser: loserIdx });
         this._cut = null;
         if (by >= 0 && by <= 100 && !this.ball.fixed && Math.min(by, 100 - by) < 32 && Math.random() < 0.18) {
@@ -5971,7 +6958,7 @@ const MATCHSIM = {
             const oy = by < 50 ? -1 : 101, ox = this.clamp(bx + (Math.random() * 6 - 3), 4, 96);
             this.ball.fixed = false;
             this.ball.fly = { fromX: bx, fromY: by, toX: ox, toY: oy, side: key, idx: loserIdx,
-                t0: this.now(), dur: this.clamp(Math.abs(oy - by) * 30 * this.TICK / 1100, 400, 1400), peak: 0.6, rest: true, hard: true,
+                t0: this.now(), dur: this.clamp(Math.abs(oy - by) * 30 * this.slowK(), 400, 1400), peak: 0.6, rest: true, hard: true,
                 then: function () { this.restart({ kind: 'throw', key, x: ox, y: oy }); } };
             this.applyTargets(); tackler.tx = bx; tackler.ty = by;
             this.commit(Math.min(this.TICK, 900), 1.3);
@@ -6007,6 +6994,15 @@ const MATCHSIM = {
             const risk = action === 'through' ? 1.5 : action === 'cross' ? 1.3 : (action === 'long' || action === 'switch') ? 1.2 : 0.75;
             const vx = to.tx - from.x, vy = to.ty - from.y, L2 = vx * vx + vy * vy || 1;
             let cut = null, bestP = 0;
+            // Moteur physique : ce sont les NOTES qui décident (passe et vision du passeur contre
+            // lecture du jeu du défenseur), et le PRESSING — un passeur serré de près ajuste mal.
+            const FGp = this.engine === 'fga', passer = T.p[this.ball.idx];
+            let pressK = 1;
+            if (FGp && passer) {
+                let nd = 99; O.p.forEach(o => { if (!o.off && o.role !== 'GK') nd = Math.min(nd, this.mDist(o, passer)); });
+                pressK = nd < 1.8 ? 1.45 : nd < 3.5 ? 1.2 : 1;
+                if (pressK > 1) this.fstats.pressedPass = (this.fstats.pressedPass || 0) + 1;
+            }
             O.p.forEach(o => {
                 if (o.off || o.role === 'GK') return;
                 const q = this.playerNow(this.other(key), o.i);
@@ -6014,17 +7010,18 @@ const MATCHSIM = {
                 if (u < 0.15 || u > 0.9) return;
                 const ix = from.x + vx * u, iy = from.y + vy * u, dl = Math.hypot(q.x - ix, q.y - iy);
                 if (dl > 3.2) return;
-                const pr = base * 1.4 * forceRatio * risk * (1 - dl / 3.2);
+                const skill = FGp && passer ? this.clamp(1 + (this.rate(this.other(key), o, 'def') - this.rate(key, passer, 'pas')) / 50, 0.5, 1.8) * pressK : forceRatio;
+                const pr = base * 1.4 * skill * risk * (1 - dl / 3.2);
                 if (pr > bestP) { bestP = pr; cut = { o, u, ix, iy }; }
             });
             if (cut && Math.random() < bestP) {
-                const slow = this.TICK / 1100;
+                const slow = this.slowK();
                 const rate = action === 'long' ? 26 : action === 'through' ? 24 : action === 'cross' ? 30 : 34;
                 const dur = this.clamp(d * cut.u * rate * slow, 260, 1800);
                 const winner = this.other(key), o = cut.o;
                 this._cut = { key: winner, i: o.i, x: cut.ix, y: cut.iy };
                 this.ball.fly = {
-                    fromX: from.x, fromY: from.y, toX: cut.ix, toY: cut.iy, side: key, idx: toIdx,
+                    fromX: from.x, fromY: from.y, toX: cut.ix, toY: cut.iy, side: key, idx: toIdx, endSide: winner, endIdx: o.i,
                     t0: this.now(), dur, peak: action === 'long' ? 2.0 : action === 'cross' ? 1.8 : 0.25,
                     then: function () {
                         this._cut = null;
@@ -6039,11 +7036,46 @@ const MATCHSIM = {
                 return;
             }
         }
+        // DUEL AÉRIEN À LA RETOMBÉE (moteur physique) : un ballon long n'arrive pas tout seul au pied
+        // de l'attaquant — le défenseur le plus proche de la retombée va au duel de la tête. Sans ça,
+        // le jeu direct gagnait 30 m à chaque coup de pied, et la possession perdait le match.
+        if (canCut && this.engine === 'fga' && (action === 'long' || action === 'switch')) {
+            const ok = this.other(key), O = this.team(ok);
+            let D = null, dd = 1e9;
+            O.p.forEach(o => { if (o.off || o.role === 'GK') return; const q = this.playerNow(ok, o.i); const m = Math.hypot((q.x - to.tx) * 1.05, (q.y - to.ty) * 0.68); if (m < dd) { dd = m; D = o; } });
+            if (D && dd < (action === 'long' ? 9 : 6)) {
+                // le défenseur fait face au jeu, l'attaquant reçoit dos au but : avantage défense
+                const pD = this.clamp(0.56 + (this.rate(ok, D, 'phy') - this.rate(key, to, 'phy')) / 70
+                    + (this.rate(ok, D, 'def') - 65) / 120 - dd / 40, 0.3, 0.75);
+                if (Math.random() < pD) {
+                    const dur = this.clamp(d * 26 * this.slowK(), 500, 2600);
+                    this._cut = { key: ok, i: D.i, x: to.tx, y: to.ty };
+                    this.ball.fly = {
+                        fromX: from.x, fromY: from.y, toX: to.tx, toY: to.ty, side: key, idx: toIdx, endSide: ok, endIdx: D.i,
+                        t0: this.now(), dur, peak: action === 'long' ? 3.2 : 2.2,
+                        then: function () {
+                            this._cut = null;
+                            this.note('tackle', ok, D.i, { loserSide: key, loser: toIdx, intercept: true });
+                            this.winBall(ok, D);
+                            this.rebind(ok, D.i, 0.1);
+                        }
+                    };
+                    D.tx = to.tx; D.ty = to.ty;
+                    this.note('aerial', ok, D.i, { vsSide: key, vs: toIdx, at: Math.round(dur) });
+                    this.fstats.aerialWon = (this.fstats.aerialWon || 0) + 1;
+                    this.ball.idx = toIdx; this.ball.side = key;
+                    this.lastAction = action; this.phase = 'attack';
+                    return;
+                }
+                this.note('aerial', ok, D.i, { vsSide: key, vs: toIdx, at: Math.round(this.clamp(d * 26 * this.slowK(), 500, 2600)) });
+                this.fstats.aerialLost = (this.fstats.aerialLost || 0) + 1;
+            }
+        }
         // Ballon trop appuyé (long ballon, changement d'aile, centre, profondeur) : il file en touche.
         if (canCut && from.y >= 0 && from.y <= 100 && (action === 'long' || action === 'switch' || action === 'cross' || action === 'through') && Math.random() < 0.09) {
             const side = to.ty < 50 ? -1 : 1, oy = side < 0 ? -1 : 101;
             const ox = this.clamp(to.tx + T.dir * (3 + Math.random() * 8), 4, 96);
-            const slow0 = this.TICK / 1100, d0 = Math.hypot(ox - from.x, oy - from.y);
+            const slow0 = this.slowK(), d0 = Math.hypot(ox - from.x, oy - from.y);
             this.ball.fly = { fromX: from.x, fromY: from.y, toX: ox, toY: oy, side: key, idx: toIdx,
                 t0: this.now(), dur: this.clamp(d0 * 28 * slow0, 500, 2200), peak: action === 'through' ? 0.4 : 2.4, rest: true, hard: true,
                 then: function () { this.restart({ kind: 'throw', key: this.other(key), x: ox, y: oy }); } };
@@ -6054,7 +7086,7 @@ const MATCHSIM = {
         // ~30 m/s sur une passe appuyée, un peu plus vite sur un long ballon.
         // Un ballon de 50 m a le droit de voler plus longtemps qu'un tour de
         // simulation : la passe reste lisible au lieu d'être expédiée.
-        const slow = this.TICK / 1100;   // le tempo choisi étire aussi les trajectoires
+        const slow = this.slowK();   // le tempo choisi étire aussi les trajectoires
         // Vitesse du ballon selon le geste : la profondeur fuse au ras du
         // gazon, le centre est enroulé, le recyclage est posé.
         const rate = action === 'long' ? 26 : action === 'through' ? 24
@@ -6084,8 +7116,9 @@ const MATCHSIM = {
         this.ball.fly = null; this.shotFly = null;
         this.ballNow();
         const pos = { x: this.ball.x, y: this.ball.y };     // le ballon ne bouge pas : le tireur vient à lui
+        // (la victime d'une faute est encore au sol : un partenaire vient jouer le coup franc)
         const taker = (r.taker != null && T.p[r.taker] && !T.p[r.taker].off) ? T.p[r.taker]
-            : this.nearestTo(T, pos, q => q.role !== 'GK');
+            : this.nearestTo(T, pos, q => q.role !== 'GK' && q.i !== r.exclude);
         this.ball.side = r.key; this.ball.idx = taker.i;
         this.phase = 'buildup';
         this.applyTargets();
@@ -6094,8 +7127,20 @@ const MATCHSIM = {
         this.commit(1100, 1.3);
         const wait = r.kind === 'throw' ? 1800 : 1500;
         this.holdUntil = this.now() + wait;
-        this.later(wait, () => {
+        let waited = 0;
+        const go = () => {
             if (!this.active) return;
+            // Moteur physique : le ballon ne part pas tant que le tireur n'est pas dessus (retour
+            // testeur : « le coup franc part alors que personne n'a tiré »). On l'attend, 4 s au plus.
+            if (this.engine === 'fga' && waited < 4000) {
+                const q = this.playerNow(r.key, taker.i);
+                if (Math.hypot((q.x - pos.x) * 1.05, (q.y - pos.y) * 0.68) > 1.6) {
+                    waited += 200; this.holdUntil = this.now() + 400;
+                    taker.tx = pos.x - (r.kind === 'foul' ? T.dir * 0.8 : 0); taker.ty = pos.y;
+                    taker.x = taker.tx; taker.y = taker.ty; taker.dl = this.now() + 600; taker.mul = 1.4;
+                    this.later(200, go); return;
+                }
+            }
             let best = null, bd = 1e9;
             T.p.forEach(q => {
                 if (q === taker || q.off || q.role === 'GK') return;
@@ -6106,7 +7151,365 @@ const MATCHSIM = {
             this.ball.idx = taker.i; this.ball.side = r.key;
             this.pass(r.key, best.i, r.kind === 'throw' ? 'throw' : 'short', r.kind !== 'throw');
             this.applyTargets(); this.commit();
+        };
+        this.later(wait, go);
+    },
+
+    // ═══ FAITS DE JEU (modèle FGA) ═══════════════════════════════════════
+    // Un coup de pied arrêté n'existe que s'il a une cause VISIBLE sur la pelouse :
+    //   • faute  = un défenseur au contact fauche le porteur (il tombe, se relève) ;
+    //   • penalty = cette faute dans la surface ;
+    //   • corner = ballon contré par un défenseur ou détourné par le gardien derrière sa ligne.
+    // Avant, le moteur du match tirait « corner / coup franc / penalty » au sort chaque minute et
+    // téléportait le jeu devant le but de l'équipe choisie, sans action ni contact.
+    //
+    // Le match écoute (onCall) : il tient la feuille de match, les cartons, les blessures et
+    // décide du tir. Il renvoie true s'il prend la suite ; sinon (tests, ou faute anodine) la
+    // simulation la joue elle-même.
+    onCall: null,
+    call(kind, key, data) {
+        if (!this.onCall) return false;
+        try { return !!this.onCall(kind, key, data || {}); } catch (e) { return false; }
+    },
+
+    // Où se trouve (x, y) par rapport au but qu'attaque `key` : distance et écart latéral en
+    // mètres, dans la surface de réparation ou non (16,5 m × 40,3 m).
+    zoneOf(key, x, y) {
+        const T = this.team(key);
+        const dx = Math.abs(T.atkX - x) * 1.05, dy = Math.abs(y - 50) * 0.68;
+        return { dist: Math.hypot(dx, dy), dx, dy, inBox: dx <= 16.5 && dy <= 20.16 };
+    },
+
+    // Le jeu se prête-t-il à une action provoquée ? (ni ballon en l'air, ni arrêt de jeu)
+    busy() {
+        return !this.active || !!(this.ball.fly || this.shotFly || this.spot || this.pendingRestart || this.pendingGoalKick
+            || this.ball.fixed || this.locked > 0 || this.sceneBusy())
+            || this.phase === 'kickoff' || this.phase === 'setpiece' || this.phase === 'celebration' || this.phase === 'shot';
+    },
+
+    // Défenseur de `ok` le plus proche de pos (hors gardien). wts : poids par joueur (caractère
+    // sanguin = plus souvent le fautif), départage ceux qui sont presque aussi proches.
+    closestDefender(ok, pos, wts) {
+        const O = this.team(ok);
+        const list = [];
+        O.p.forEach(q => { if (q.off || q.role === 'GK') return; list.push({ q, d: this.dist(this.playerNow(ok, q.i), pos) }); });
+        if (!list.length) return null;
+        list.sort((a, b) => a.d - b.d);
+        if (!wts) return list[0];
+        const near = list.filter(o => o.d <= list[0].d * 1.6 + 2).slice(0, 3);
+        let r = Math.random() * near.reduce((s, o) => s + (wts[o.q.i] || 1), 0);
+        for (const o of near) { r -= (wts[o.q.i] || 1); if (r <= 0) return o; }
+        return near[0];
+    },
+
+    // FAUTE sifflée au contact, là où la victime tombe. Renvoie false (rien n'est sifflé) si le
+    // fautif n'est pas au contact de sa victime : pas de faute « à distance » (règle FGA).
+    foulAt(key, fouler, vicIdx, x, y, o) {
+        o = o || {};
+        const ok = this.other(key);
+        const fp = this.playerNow(ok, fouler.i), vp = this.playerNow(key, vicIdx);
+        if (Math.hypot((fp.x - vp.x) * 1.05, (fp.y - vp.y) * 0.68) > 2.0) return false;
+        const z = this.zoneOf(key, x, y);
+        this.note('tackle', ok, fouler.i, { loserSide: key, loser: vicIdx, foul: true, behind: !!o.behind, down: !!o.injury, seen: !!o.seen, slide: !!o.slide });
+        try { SFX.whistle(false); } catch (e) {}
+        this._cut = null; this.ball.fly = null; this.shotFly = null; this.outcome = null;
+        this.placeBall(x, y); this.ball.hard = true;          // le ballon reste là où la faute a eu lieu
+        this.ball.side = key; this.ball.idx = vicIdx;
+        this.deadBall = this.now();
+        this.phase = 'buildup';
+        // tout le monde s'arrête au coup de sifflet ; le fautif reste au contact de sa victime
+        this.applyTargets();
+        ['H', 'A'].forEach(k => this.team(k).p.forEach(p => { const n = this.playerNow(k, p.i); p.tx = n.x; p.ty = n.y; }));
+        this.commit(900, 1);
+        const kind = z.inBox ? 'penalty' : (z.dist <= 32 && z.dy <= 26) ? 'freekick' : null;
+        this.foulSpot = kind === 'freekick' ? { key, x, y } : null;
+        this.holdUntil = this.now() + 2600;
+        this.holdScene(1800);
+        const data = { off: fouler.i, vic: vicIdx, x, y, kind, dist: z.dist, dy: z.dy, sev: o.sev || null, injury: !!o.injury, behind: !!o.behind };
+        if (this.call('foul', key, data)) return true;
+        // Sans match (tests) : coup franc dangereux installé puis joué, sinon coup franc rapide.
+        if (kind === 'freekick') {
+            this.later(1800, () => { const ms = this.setPiece('freekick', key, -1, -1); this.later(ms + 250, () => this.release(key, 'freekick')); });
+            return true;
+        }
+        this.ball.hard = false;
+        this.later(1100, () => this.restart({ kind: 'foul', key, x, y, exclude: vicIdx }));
+        return true;
+    },
+
+    // Une passe est en route : l'action demandée se jouera à sa réception (le receveur est
+    // fauché, ou c'est lui qui centre). Renvoie true si elle est programmée.
+    // Receveur de la passe en route (là où il la recevra), ou null si l'action ne peut pas attendre.
+    receiverInFlight() {
+        const f = this.ball.fly;
+        if (!f || f.toX != null || f.then || f.endSide || this.shotFly || this.spot || this.now() < (this._deferUntil || 0)) return null;
+        if (f.t0 + f.dur - this.now() > 2600) return null;
+        const R = this.team(f.side).p[f.idx];
+        if (!R || R.off || R.role === 'GK') return null;
+        return { key: f.side, R, pos: { x: R.tx, y: R.ty } };
+    },
+    deferToReception(fn) {
+        const f = this.ball.fly;
+        if (!this.receiverInFlight()) return false;
+        const rem = Math.max(0, f.t0 + f.dur - this.now());
+        this._deferUntil = this.now() + rem + 500;
+        this.hold(rem + 300);
+        this.holdScene(rem + 500);
+        this.later(rem + 60, fn);
+        return true;
+    },
+
+    // Le moteur du match a décidé qu'une faute sera commise cette minute : on la JOUE là où est
+    // le ballon. Le défenseur le plus proche vient au contact du porteur et le fauche — rien
+    // n'est sifflé à distance, rien ne téléporte le jeu. sev : null | 'yellow' | 'red' | 'injury'
+    // | 'penalty'. Renvoie false si le jeu ne s'y prête pas : le match réessaie plus tard.
+    // La faute est-elle jouable sur ce porteur, à cet endroit ? (sinon le match réessaie plus tard)
+    foulViable(key, pos, sev) {
+        const T = this.team(key), depth = (pos.x - T.goalX) * T.dir;   // 0 = son but, 100 = but adverse
+        if (sev === 'penalty') return depth >= 60;                      // il faut pouvoir entrer dans la surface
+        // Une faute « ordinaire » ne se provoque pas dans (ou au ras de) la surface : ce serait un penalty
+        const z = this.zoneOf(key, pos.x, pos.y);
+        if (z.dx < 20 && z.dy < 24) return false;
+        // coup franc dangereux : entre 20 et 31 m du but, pas trop excentré (sinon on attend)
+        if (sev === 'fk' && !(z.dist <= 31 && z.dy <= 22)) return false;
+        // Une faute « ordinaire » loin du but adverse peut attendre un meilleur moment : les
+        // fautes se commettent surtout quand l'adversaire avance.
+        if (!sev && depth < 45 && Math.random() < 0.55) return false;
+        const pick = this.closestDefender(this.other(key), pos);
+        return !!pick && pick.d <= 18;
+    },
+    forceFoul(sev, wts, checked) {
+        const rf = !checked && this.receiverInFlight();
+        if (rf) {
+            if (!this.foulViable(rf.key, rf.pos, sev)) return false;
+            this.fstats['ff_' + (sev || 'n') + '_defer'] = (this.fstats['ff_' + (sev || 'n') + '_defer'] || 0) + 1;
+            return this.deferToReception(() => { if (!this.forceFoul(sev, wts, true)) { this.holdUntil = this.now(); this.sceneUntil = this.now(); } });
+        }
+        if (this.busy()) return false;
+        const key = this.ball.side, ok = this.other(key), T = this.team(key);
+        const C = T.p[this.ball.idx];
+        if (!C || C.off || C.role === 'GK') return false;
+        const cpos = this.playerNow(key, C.i);
+        if (!checked && !this.foulViable(key, cpos, sev)) return false;
+        let dest;
+        if (sev === 'penalty') {
+            // penalty : le porteur est aux abords de la surface (foulViable) ; il y entre et se fait faucher
+            if ((cpos.x - T.goalX) * T.dir < 55) return false;
+            dest ={ x: T.atkX - T.dir * (7 + Math.random() * 7), y: this.clamp(50 + (cpos.y - 50) * 0.35 + (Math.random() * 14 - 7), 33, 67) };
+        } else {
+            dest = { x: this.clamp(cpos.x + T.dir * (2.5 + Math.random() * 3), 5, 95), y: this.clamp(cpos.y + (Math.random() * 4 - 2), 4, 96) };
+            // une faute « ordinaire » ne doit pas devenir un penalty : près de la surface, il ne
+            // conduit plus vers l'avant, c'est le défenseur qui vient à lui
+            if (this.zoneOf(key, dest.x, dest.y).dx < 18) dest = { x: cpos.x, y: cpos.y };
+        }
+        const pick = this.closestDefender(ok, cpos, wts);
+        if (!pick || pick.d > 20) return false;
+        const D = pick.q, dn = this.playerNow(ok, D.i);
+        const behind = sev === 'red' || ((dn.x - cpos.x) * T.dir < 0 && Math.random() < 0.7) || Math.random() < 0.2;
+        const lat = dn.y < cpos.y ? -1 : 1;
+        // Le porteur conduit, le défenseur arrive sur lui (par derrière ou de côté) au même instant
+        const runC = this.dist(cpos, dest), runD = this.dist(dn, dest);
+        const meet = Math.round(this.clamp(Math.max(runC / (this.TOP_SPEED * 1.15), runD / (this.TOP_SPEED * 1.45)) * 1000, 700, 4200));
+        this.applyTargets();
+        C.tx = dest.x; C.ty = dest.y;
+        D.tx = this.clamp(dest.x - T.dir * (behind ? 0.9 : 0.15), 2, 98); D.ty = this.clamp(dest.y + lat * (behind ? 0.35 : 0.85), 2, 98);
+        this.commit(meet, this.clamp(runD / (this.TOP_SPEED * meet / 1000), 1.1, 1.7));
+        this.glue(true);
+        this.note('duel', key, C.i, { defSide: ok, def: D.i, win: false, lat, at: meet });
+        this.phase = 'attack';
+        this.hold(meet + 2800);
+        this.holdScene(meet + 700);
+        // Au contact : la faute, à l'endroit où est le BALLON (pas de saut). Si la limite de vitesse
+        // a laissé le défenseur un pas en retard, il recolle au porteur, puis le fauche.
+        const strike = (again) => {
+            if (!this.active) return;
+            const fs = this.fstats, tag = 'ff_' + (sev || 'n') + '_';
+            if (this.ball.side !== key || this.ball.idx !== C.i || this.shotFly || D.off || C.off) { fs[tag + 'lost'] = (fs[tag + 'lost'] || 0) + 1; this.holdUntil = this.now(); this.sceneUntil = this.now(); return; }
+            const b = this.ballNow();
+            if (this.foulAt(key, D, C.i, b.x, b.y, { sev, behind, injury: sev === 'injury' })) { fs[tag + 'ok'] = (fs[tag + 'ok'] || 0) + 1; return; }
+            if (!again) { fs[tag + 'miss'] = (fs[tag + 'miss'] || 0) + 1; this.holdUntil = this.now(); this.sceneUntil = this.now(); return; }   // raté : le jeu reprend
+            const c = this.playerNow(key, C.i), dd = this.playerNow(ok, D.i);
+            const gap = this.dist(c, dd);
+            if (gap > 9) { this.holdUntil = this.now(); this.sceneUntil = this.now(); return; }      // décroché : pas de faute
+            const ms2 = Math.round(this.clamp(gap / (this.TOP_SPEED * 1.7) * 1000 + 150, 400, 1300));
+            this.applyTargets();
+            const fwd = (sev === 'penalty' || this.zoneOf(key, c.x, c.y).dx > 19) ? 0.5 : 0;
+            C.tx = this.clamp(c.x + T.dir * fwd, 4, 96); C.ty = c.y;     // le porteur, gêné, ralentit
+            D.tx = this.clamp(c.x + T.dir * 0.1, 4, 96); D.ty = this.clamp(c.y + lat * 0.5, 2, 98);
+            this.commit(ms2, 1.8);
+            this.glue();
+            this.hold(ms2 + 2800); this.holdScene(ms2 + 700);
+            this.later(ms2, () => strike(false));
+        };
+        this.fstats['ff_' + (sev || 'n') + '_run'] = (this.fstats['ff_' + (sev || 'n') + '_run'] || 0) + 1;
+        // l'occasion que construisait l'attaque s'arrête sur cette faute : c'est le coup franc qui la remplace
+        if (sev === 'fk' && this.chance && this.chance.key === key) this.chance = null;
+        this.later(meet, () => strike(true));
+        return true;
+    },
+
+    // Corner décidé par le moteur du match : il faut un ballon dévié derrière la ligne. Le
+    // porteur, s'il attaque dans le camp adverse, centre ou frappe ; un défenseur contre.
+    forceCorner(checked) {
+        const rf = !checked && this.receiverInFlight();
+        if (rf) {
+            const Tr = this.team(rf.key);
+            if ((rf.pos.x - Tr.goalX) * Tr.dir < 50) return false;          // il la reçoit dans son camp
+            return this.deferToReception(() => { if (!this.forceCorner(true)) { this.holdUntil = this.now(); this.sceneUntil = this.now(); } });
+        }
+        if (this.busy()) return false;
+        const key = this.ball.side, ok = this.other(key), T = this.team(key);
+        const C = T.p[this.ball.idx];
+        if (!C || C.off || C.role === 'GK') return false;
+        const cpos = this.playerNow(key, C.i);
+        const depth = (cpos.x - T.goalX) * T.dir;
+        if (depth < 50) return false;                             // dans son camp : pas de centre possible
+        if (depth >= 70) return this.blockedOut(key, C, cpos, 26);
+        // Entre le milieu et la surface : il PROVOQUE d'abord — conduite vers la ligne de but,
+        // un défenseur l'accompagne épaule contre épaule — puis centre, contré en corner.
+        const pick = this.closestDefender(ok, cpos);
+        if (!pick || pick.d > 22) return false;
+        const D = pick.q, wide = cpos.y < 50 ? -1 : 1;
+        const dest = { x: T.atkX - T.dir * (10 + Math.random() * 6), y: this.clamp(cpos.y + wide * (2 + Math.random() * 6), 8, 92) };
+        const run = this.dist(cpos, dest);
+        const ms = Math.round(this.clamp(run / (this.TOP_SPEED * 1.35) * 1000, 900, 4200));
+        this.applyTargets();
+        C.tx = dest.x; C.ty = dest.y;
+        D.tx = this.clamp(dest.x - T.dir * 0.4, 2, 98); D.ty = this.clamp(dest.y - wide * 1.6, 2, 98);   // côté intérieur, au contact
+        this.commit(ms, this.clamp(run / (this.TOP_SPEED * ms / 1000), 1.1, 1.6));
+        this.glue(true);
+        this.phase = 'attack';
+        this.note('shoulder', ok, D.i, { vsSide: key, vs: C.i, at: Math.round(ms * 0.6) });
+        this.hold(ms + 400); this.holdScene(ms + 600);
+        this.later(ms, () => {
+            if (!this.active || this.ball.side !== key || this.ball.idx !== C.i || this.shotFly) { this.holdUntil = this.now(); this.sceneUntil = this.now(); return; }
+            if (!this.blockedOut(key, C, this.playerNow(key, C.i), 12)) { this.holdUntil = this.now(); this.sceneUntil = this.now(); }
         });
+        return true;
+    },
+
+    // Centre ou frappe contrés : le défenseur le plus proche se jette devant le ballon, qui
+    // heurte sa jambe et file derrière la ligne de but, à l'extérieur du poteau.
+    blockedOut(key, C, cpos, maxD, asShot) {
+        const ok = this.other(key), T = this.team(key);
+        const pick = this.closestDefender(ok, cpos);
+        if (!pick || pick.d > maxD) return false;
+        const D = pick.q;
+        // point de contre : entre le ballon et le but, au contact du porteur
+        const bp = { x: this.clamp(cpos.x + T.dir * 1.7, 2, 98), y: this.clamp(cpos.y + (50 - cpos.y) * 0.08, 2, 98) };
+        const runMs = Math.round(this.clamp(this.dist(this.playerNow(ok, D.i), bp) / (this.TOP_SPEED * 1.45) * 1000, 300, 1700));
+        this.applyTargets();
+        C.tx = cpos.x + T.dir * 0.6; C.ty = cpos.y;                // il arme son geste
+        D.tx = bp.x; D.ty = bp.y;
+        this.commit(runMs, 1.45);
+        this.glue(true);
+        // sortie : derrière la ligne, du côté du ballon, jamais entre les poteaux (± 5,4 unités)
+        const s = cpos.y < 50 ? -1 : 1;
+        const ox = T.atkX + T.dir * 2.5, oy = this.clamp(50 + s * (9 + Math.random() * 16), 3, 97);
+        this.hold(runMs + 3000);
+        this.holdScene(runMs + 1200);
+        this.later(runMs, function () {
+            if (!this.active || this.ball.side !== key || this.ball.idx !== C.i || this.shotFly) return;
+            this.ballNow();
+            const from = { x: this.ball.x, y: this.ball.y }, hit = { x: bp.x - T.dir * 0.5, y: bp.y };
+            if (asShot) this.note('shot', key, C.i, { style: 'power' });
+            else this.note('pass', key, C.i, { to: -1, action: 'cross' });
+            this.note('block', ok, D.i, { vsSide: key, vs: C.i, at: 180 });
+            this.ball.fixed = false; this.ball.hard = false;
+            // 1. le centre part… 2. heurte le défenseur… 3. file en corner
+            // (durée selon la distance réelle : le ballon peut encore être en route vers le porteur)
+            const d1 = Math.hypot(hit.x - from.x, hit.y - from.y);
+            this.ball.fly = { fromX: from.x, fromY: from.y, toX: hit.x, toY: hit.y, side: key, idx: C.i, t0: this.now(), dur: this.clamp(d1 * 30, 200, 1600), peak: d1 > 8 ? 1.2 : 0.3,
+                then: function () {
+                    const d = Math.hypot(ox - hit.x, oy - hit.y);
+                    this.ball.fly = { fromX: hit.x, fromY: hit.y, toX: ox, toY: oy, side: key, idx: C.i, t0: this.now(),
+                        dur: this.clamp(d * 40, 500, 1300), peak: 1.6, rest: true, hard: true,
+                        then: function () { this.cornerFor(key); } };
+                } };
+        });
+        return true;
+    },
+
+    // Arrêt du gardien qui ne capte pas : il détourne derrière sa ligne, à côté du poteau.
+    parry(s) {
+        const key = s.side, T = this.team(key);
+        const sgn = (s.toY != null ? s.toY : this.ball.y) < 50 ? -1 : 1;
+        const ox = T.atkX + T.dir * 2.5, oy = this.clamp(50 + sgn * (8 + Math.random() * 12), 3, 97);
+        const from = { x: this.ball.x, y: this.ball.y };
+        this.ball.fixed = false; this.ball.hard = false;
+        this.ball.fly = { fromX: from.x, fromY: from.y, toX: ox, toY: oy, side: key, idx: this.lastShooter != null ? this.lastShooter : 9, t0: this.now(),
+            dur: 650, peak: 1.5, rest: true, hard: true, then: function () { this.cornerFor(key); } };
+        this.outcome = null;
+        this.hold(4000);
+    },
+
+    // Sauvetage sur la ligne (frappe non cadrée au sens du match : elle n'entre pas) : la frappe file
+    // au ras du poteau, derrière le gardien ; le défenseur le plus proche du but court sur sa ligne et
+    // la dégage en corner. Seulement s'il peut y être à temps.
+    lineClear(s, D, sgn) {
+        const k = this.other(s.side), O = this.team(k);
+        if (Math.hypot((s.toX - s.fromX) * 1.05, (s.toY - s.fromY) * 0.68) < 8) return false;
+        const lx = D > 0 ? 99.1 : 0.9, ly = 50 + sgn * (1.8 + Math.random() * 1.6);
+        const left = Math.max(300, s.t0 + s.dur - this.now());
+        let best = null, bd = 1e9;
+        O.p.forEach(p => {
+            if (p.off || p.role === 'GK') return;
+            const q = this.playerNow(k, p.i), d = Math.hypot((q.x - lx) * 1.05, (q.y - ly) * 0.68);
+            if (d < bd) { bd = d; best = p; }
+        });
+        if (!best || bd > this.TOP_SPEED * 1.3 * left / 1000 + 1.5) return false;
+        s.toX = lx; s.toY = ly; s.peak = Math.min(s.peak, 0.6);
+        s.clear = { key: k, i: best.i };
+        this._pin = { key: k, i: best.i, x: lx - D * 0.4, y: ly, until: s.t0 + s.dur + 600, clear: true };
+        if (this.fstats) this.fstats.lineClear = (this.fstats.lineClear || 0) + 1;
+        return true;
+    },
+
+    // Double arrêt : le gardien repousse devant lui (premier plongeon), l'attaquant le plus prompt
+    // reprend, et le gardien, relevé, arrête la seconde frappe. Le résultat du match ne change pas
+    // (c'est toujours un arrêt) : seule l'action est plus riche.
+    secondSave(s) {
+        const k = s.side, T = this.team(k), ok = this.other(k), O = this.team(ok), D = T.dir;
+        const lx = this.clamp(s.toX - D * (5 + Math.random() * 4) / 1.05, 3, 97), ly = this.clamp(50 + (Math.random() - 0.5) * 24, 30, 70);
+        let best = null, bd = 1e9;
+        T.p.forEach(p => {
+            if (p.off || p.role === 'GK') return;
+            const q = this.playerNow(k, p.i), d = Math.hypot((q.x - lx) * 1.05, (q.y - ly) * 0.68);
+            if (d < bd) { bd = d; best = p; }
+        });
+        if (!best || bd > 9) return false;
+        const dur = 650 + bd * 40, now = this.now();
+        // il frappe quand il est SUR le ballon (sinon le ballon sautait jusqu'à son pied)
+        const reachMs = bd / (this.TOP_SPEED * 1.35) * 1000 + 250;
+        this.ball.fixed = false; this.ball.hard = false;
+        this.ball.fly = { fromX: this.ball.x, fromY: this.ball.y, fromZ: 0.5, toX: lx, toY: ly, side: k, idx: best.i, t0: now, dur, peak: 0.7,
+            then: function () { this.ball.side = k; this.ball.idx = best.i; } };
+        this.ball.side = k; this.ball.idx = best.i;
+        this._pin = { key: k, i: best.i, x: lx - D * 0.8, y: ly, until: now + Math.max(dur, reachMs) + 400 };
+        const G = O.p[0]; G.tx = O.goalX + O.dir * 1.2; G.ty = this.clamp(50 + (ly - 50) * 0.2, 46, 54);
+        this.note('rebound', k, best.i, { x: lx, y: ly });
+        this.outcome = 'save';
+        this.noDbl = true;
+        this.shoot(k, best, { lead: Math.max(dur + 140, reachMs), from: { x: lx, y: ly }, stay: true, style: Math.random() < 0.5 ? 'placed' : 'power', peak: 0.7 });
+        this.noDbl = false;
+        const s2 = this.shotFly;
+        // le second plongeon est annoncé comme le premier, 300 ms avant l'arrivée
+        this.later(Math.max(0, this.eta - this.now() - 300), () => { if (this.active && this.shotFly === s2) this.note('save', ok, 0); });
+        this.holdUntil = Math.max(this.holdUntil || 0, this.eta + 200);
+        if (this.fstats) this.fstats.dblSave = (this.fstats.dblSave || 0) + 1;
+        // la reprise est une vraie frappe cadrée : la feuille de match la compte
+        this.call('rebound', k, { idx: best.i });
+        return true;
+    },
+
+    // Le ballon est sorti derrière la ligne, touché en dernier par la défense : corner pour `key`.
+    cornerFor(key) {
+        this.ball.fixed = true; this.ball.hard = true; this.ball.fly = null; this.shotFly = null;
+        this.pendingGoalKick = null; this.pendingRestart = null;
+        this.deadBall = this.now();
+        this.hold(3200); this.holdScene(1600);
+        if (this.call('corner', key, { y: this.ball.y })) return;
+        this.later(700, () => { const ms = this.setPiece('corner', key, -1, -1); this.later(ms + 250, () => this.release(key, 'corner')); });
     },
 
     // Relance : le gardien de l'équipe `key` récupère le ballon, les deux
@@ -6165,7 +7568,7 @@ const MATCHSIM = {
         const ex = p.x + T.dir * 0.9, ey = p.y + 0.4;
         const d = Math.hypot(ex - fx, ey - fy);
         if (d < 0.35) { this.ball.fly = null; return; }
-        const slow = this.TICK / 1100;
+        const slow = this.slowK();
         this.ball.fly = {
             fromX: fx, fromY: fy, side, idx, t0: this.now(),
             dur: this.clamp(d * 22 * slow, 260, 2000),
@@ -6201,25 +7604,59 @@ const MATCHSIM = {
 
     // Position du ballon à l'instant présent (appelée à chaque frame)
     ballNow() {
+        // moteur physique : les corps avancent AVANT qu'on place le ballon (pas de calcul à moitié fait)
+        if (this.engine === 'fga') this.sync();
         this.runLater();
         const f = this.ball.fly;
         if (f) {
             const a = this.clamp((this.now() - f.t0) / f.dur, 0, 1);
+            // Un ballon en l'air ne change JAMAIS de direction d'un coup (retour testeur : « il part
+            // à gauche puis repart à droite sans que personne n'y touche »). Avant, la cible était le
+            // pied du receveur recalculé à chaque image : le ballon « suivait » le joueur comme un
+            // missile, et une interception le faisait repartir du point de coupe vers le défenseur.
+            // Maintenant : visée figée au départ (là où le joueur sera), puis correction douce et
+            // progressive vers son pied réel, invisible à l'œil (comme une passe un peu brossée).
+            const w = a * a * (3 - 2 * a);
             let ex, ey;
-            if (f.toX != null) { ex = f.toX; ey = f.toY; }
-            else {
-                const tgt = this.playerNow(f.side, f.idx);
-                const T = this.team(f.side);
-                ex = tgt.x + T.dir * 0.9; ey = tgt.y + 0.4;
+            if (f.toX != null) {
+                ex = f.toX; ey = f.toY;
+                if (f.endSide) {                         // interception : le défenseur coupe la trajectoire
+                    const q = this.playerNow(f.endSide, f.endIdx), Te = this.team(f.endSide);
+                    ex += (q.x + Te.dir * 0.9 - ex) * w; ey += (q.y + 0.4 - ey) * w;
+                }
+            } else {
+                const T = this.team(f.side), tgt = this.playerNow(f.side, f.idx);
+                if (f.aimX == null) {
+                    // là où il sera À L'ARRIVÉE du ballon (sa course en cours, prolongée jusqu'à cet instant)
+                    const pe = T.p[f.idx], ka = pe ? this.clamp((f.t0 + f.dur - (this.tickAt || 0)) / (this.curDur || this.TICK), 0, 1) : 0;
+                    const ax = pe ? pe.px + (pe.x - pe.px) * ka : tgt.x, ay = pe ? pe.py + (pe.y - pe.py) * ka : tgt.y;
+                    f.aimX = ax + T.dir * 0.9; f.aimY = ay + 0.4;
+                }
+                ex = f.aimX + (tgt.x + T.dir * 0.9 - f.aimX) * w;
+                ey = f.aimY + (tgt.y + 0.4 - f.aimY) * w;
             }
-            this.ball.x = f.fromX + (ex - f.fromX) * a;
-            this.ball.y = f.fromY + (ey - f.fromY) * a;
+            // Trajectoire « physique » (même durée, mêmes points de départ et d'arrivée) :
+            // au sol le ballon part vite et ralentit en roulant ; en l'air il est freiné
+            // (sommet un peu après la mi-parcours, retombée plus raide) et monte plus haut
+            // sur les longues distances. Avant : vitesse constante, ligne droite, vol plat.
+            const lofted = f.peak > 1.2;
+            const s = lofted ? a * (1.3 - 0.3 * a) : a * (1.45 - 0.45 * a);
+            this.ball.x = f.fromX + (ex - f.fromX) * s;
+            this.ball.y = f.fromY + (ey - f.fromY) * s;
             // Hauteur d'arrivée : un ballon haut adressé à un joueur finit à hauteur de tête
             // (il la reprend de la tête), un ballon mi-haut à hauteur de cuisse. Avant, tout
             // retombait au sol et la tête se jouait dans le vide.
             const endZ = this.flyEndZ(f);
-            this.ball.z = f.peak * 4 * a * (1 - a) + endZ * a;
-            if (a >= 1) {
+            if (f.zMul == null) f.zMul = lofted ? this.clamp(Math.hypot((ex - f.fromX) * 1.05, (ey - f.fromY) * 0.68) / 20, 1, 1.7) : 1;
+            this.ball.z = f.peak * f.zMul * 4 * a * (1 - a) + endZ * a + (f.fromZ || 0) * (1 - a);
+            // Passe au sol : le receveur qui vient au-devant reçoit le ballon dès qu'il le touche
+            // (avant, le ballon le dépassait puis revenait vers son pied, sans contact).
+            let met = false;
+            if (f.toX == null && !lofted && a > 0.5 && a < 1) {
+                const T = this.team(f.side), q = this.playerNow(f.side, f.idx);
+                met = Math.hypot((q.x + T.dir * 0.9 - this.ball.x) * 1.05, (q.y + 0.4 - this.ball.y) * 0.68) < 0.7;
+            }
+            if (a >= 1 || met) {
                 this.ball.fly = null; this.ball.z = 0;
                 if (f.rest) { this.ball.fixed = true; this.ball.hard = !!f.hard; }
                 if (f.then) f.then.call(this);
@@ -6231,22 +7668,80 @@ const MATCHSIM = {
             if (t < s.t0) {
                 // course d'élan : le ballon reste sur son point ou collé au pied
                 if (s.stay) { this.ball.x = s.fromX; this.ball.y = s.fromY; this.ball.z = 0; }
-                else { this.glue(); if (s.fromZ) this.ball.z = s.fromZ; }   // tête : le ballon reste à hauteur de tête jusqu'au contact
+                // tête : le ballon reste à hauteur de tête jusqu'au contact — seulement une fois le
+                // centre ARRIVÉ chez le tireur. Avant, pendant toute la course du centreur, le ballon
+                // restait suspendu à 1,75 m devant ses pieds (« le ballon bloqué en l'air »).
+                else {
+                    this.glue();
+                    this.ball.z = (s.fromZ && this.ball.side === s.side && this.ball.idx === this.lastShooter) ? s.fromZ : 0;
+                }
                 return this.ball;
             }
-            if (!s.started) { s.started = true; if (!s.stay) { s.fromX = this.ball.x; s.fromY = this.ball.y; } }
+            if (!s.started) {
+                s.started = true;
+                if (!s.stay) { s.fromX = this.ball.x; s.fromY = this.ball.y; }
+                // La passe est arrivée APRÈS l'instant prévu pour la frappe : la frappe part maintenant.
+                // (Avant, le vol était déjà « écoulé » : le ballon sautait d'un coup dans les gants.)
+                if (t > s.t0 + 20) { s.t0 = t; this.eta = t + s.dur; }
+            }
             const a = this.clamp((t - s.t0) / s.dur, 0, 1);
-            this.ball.x = s.fromX + (s.toX - s.fromX) * a;
-            this.ball.y = s.fromY + (s.toY - s.fromY) * a;
-            this.ball.z = (s.fromZ || 0) * (1 - a) + s.peak * 4 * a * (1 - a);
+            // frappe : légère perte de vitesse et effet (courbe latérale), arrivée inchangée
+            const k = a * (1.12 - 0.12 * a), bow = (s.curve || 0) * 4 * a * (1 - a);
+            const dx = s.toX - s.fromX, dy = s.toY - s.fromY, dl = Math.hypot(dx * 1.05, dy * 0.68) || 1;
+            this.ball.x = s.fromX + dx * k + (-dy * 0.68 / dl) * bow / 1.05;
+            this.ball.y = s.fromY + dy * k + (dx * 1.05 / dl) * bow / 0.68;
+            this.ball.z = (s.fromZ || 0) * (1 - a) + (s.endZ || 0) * a + s.peak * 4 * a * (1 - a);
+            // sauvetage sur la ligne : le défenseur se jette (tacle glissé) juste avant l'arrivée du ballon
+            if (s.clear && !s.clearNoted && this.outcome === 'miss' && t >= s.t0 + s.dur - 480) {
+                s.clearNoted = true;
+                this.note('clear', s.clear.key, s.clear.i, { x: s.toX, y: s.toY });
+            }
             if (a >= 1) {
                 this.shotFly = null; this.ball.z = 0;
+                // la frappe du coup de pied arrêté est jouée : son point n'existe plus (sinon le jeu
+                // restait figé — un tiers du temps des occasions suivantes, IA en pause)
+                this.spot = null;
+                // le gardien détourne derrière sa ligne : corner (le match l'a décidé avec l'arrêt)
+                if (this.outcome === 'parry' && !this.psoGoal) { this.parry(s); return this.ball; }
+                // DOUBLE ARRÊT : il repousse devant lui, un attaquant reprend, il s'interpose encore
+                if (this.outcome === 'save' && s.dbl && !this.psoGoal && this.secondSave(s)) return this.ball;
+                // SAUVETAGE SUR LA LIGNE : le défenseur revenu sur sa ligne dégage en corner
+                if (this.outcome === 'miss' && s.clear && !this.psoGoal) {
+                    this._pin = null;
+                    this.parry(s);
+                    return this.ball;
+                }
+                // POTEAU (moteur physique) : la frappe manquée heurte le montant et revient en jeu ;
+                // le plus prompt (attaquant ou défenseur) récupère le ballon qui rebondit.
+                if (this.outcome === 'miss' && s.post && !this.psoGoal) {
+                    const Dd = this.team(s.side).dir;
+                    const lx = this.clamp(s.toX - Dd * (6 + Math.random() * 8) / 1.05, 3, 97), ly = this.clamp(50 + (Math.random() - 0.5) * 26, 18, 82);
+                    let best = null, bk = null, bd = 1e9;
+                    ['H', 'A'].forEach(kk => this.team(kk).p.forEach(p => {
+                        if (p.off || p.role === 'GK') return;
+                        const q = this.playerNow(kk, p.i), dd = Math.hypot((q.x - lx) * 1.05, (q.y - ly) * 0.68);
+                        if (dd < bd) { bd = dd; best = p; bk = kk; }
+                    }));
+                    this.note('post', s.side, this.lastShooter != null ? this.lastShooter : 0, { x: s.toX, y: s.toY, bar: !!s.bar });
+                    if (best) {
+                        const sideS = s.side;
+                        this.ball.fly = { fromX: this.ball.x, fromY: this.ball.y, fromZ: s.bar ? 2.4 : 0, toX: lx, toY: ly, side: bk, idx: best.i,
+                            t0: this.now(), dur: s.bar ? 950 : 750, peak: s.bar ? 1.6 : 0.9,
+                            then: function () { if (bk !== sideS) this.winBall(bk, best); else { this.ball.side = bk; this.ball.idx = best.i; this.phase = 'attack'; } } };
+                        this.ball.side = bk; this.ball.idx = best.i; this.phase = 'buildup';
+                        best.tx = lx; best.ty = ly;
+                        return this.ball;
+                    }
+                }
                 // le ballon reste là où il s'arrête (filet, gardien, hors cadre)
                 this.ball.fixed = true; this.ball.hard = true;
                 this.pendingGoalKick = this.other(this.ball.side);
             }
             return this.ball;
         }
+        // ni passe ni frappe en vol : le ballon est au sol (un vol coupé en route — corner, sortie,
+        // remise en jeu — laissait sa dernière hauteur : ballon figé en l'air)
+        this.ball.z = 0;
         if (this.ball.fixed) {
             if (this.ball.hard) return this.ball;
             const p = this.playerNow(this.ball.side, this.ball.idx);
@@ -6378,7 +7873,10 @@ const MATCHSIM = {
             const shooter = (opts.shooterIdx != null && this.live(T.p[opts.shooterIdx]) && T.p[opts.shooterIdx].role !== 'GK')
                 ? T.p[opts.shooterIdx] : atts[0];
             this.lastShooter = shooter.i;
-            const sp = this.spot;   // point où le coup de pied arrêté a été installé
+            // point où le coup de pied arrêté a été installé — à condition que le ballon y soit
+            // encore : s'il a été joué entre-temps, on ne le ramène pas d'un coup sur le point
+            // (téléportation de 20-30 m) ; l'action devient une frappe dans le jeu.
+            const sp = this.spot && Math.hypot(cur.x - this.spot.x, cur.y - this.spot.y) < 3 ? this.spot : null;
 
             // ── Penalty / coup franc direct : le ballon est DÉJÀ posé sur son point.
             // Le tireur prend son élan, frappe depuis ce point précis.
@@ -6425,6 +7923,19 @@ const MATCHSIM = {
                 return;
             }
 
+            // ── Frappe d'initiative : le porteur frappe d'où il est, tout de suite (pas de course
+            // mise en scène, pas de passe) — de loin, en force ou enroulée.
+            if (opts.pot && prevSide === k && prevIdx === shooter.i && !keep.fly) {
+                const fx = shooter.qx != null ? shooter.qx : shooter.x, fy = shooter.qy != null ? shooter.qy : shooter.y;
+                this.lastShot = this.shotQuality(T, fx, fy);
+                const st = this.lastShot.dist > 22 ? (Math.random() < 0.5 ? 'power' : 'curl') : (Math.random() < 0.55 ? 'placed' : 'power');
+                this.lastShot.style = st; this.lastShot.pot = true;
+                this.ball.idx = shooter.i;
+                this.shoot(k, shooter, { from: { x: fx, y: fy }, lead: 260, style: st });
+                this.holdUntil = Math.max(this.holdUntil || 0, this.eta + 200);
+                return;
+            }
+
             // ── Tir dans le jeu. FIX #SHOT-1 : le tireur frappait de là où sa course s'arrêtait,
             // c'est-à-dire là où la limite de vitesse le bloquait (médiane 30 m, jusqu'à 66 m ;
             // 44 m de médiane au tempo Rapide, où un tour ne dure que 1,7 s). On choisit
@@ -6434,8 +7945,33 @@ const MATCHSIM = {
             const m2u = 1 / 1.05, atkX = T.atkX, dir = T.dir;
             const sNow = this.playerNow(k, shooter.i);
             const roll = Math.random();
-            const dm = roll < 0.5 ? 7 + Math.random() * 9 : roll < 0.8 ? 16 + Math.random() * 6 : 22 + Math.random() * 8;   // mètres
-            const latMax = Math.min(dm * 0.6, 15);
+            // (moteur physique — retour testeur « la plupart des tirs sont hors de la surface » : comme
+            // dans le football réel, environ deux frappes sur trois partent de la surface)
+            let dm = this.engine === 'fga'
+                ? (roll < 0.66 ? 6 + Math.random() * 9 : roll < 0.9 ? 15 + Math.random() * 5 : 20 + Math.random() * 7)
+                : (roll < 0.5 ? 7 + Math.random() * 9 : roll < 0.8 ? 16 + Math.random() * 6 : 22 + Math.random() * 8);   // mètres
+            // FAÇONS DE MARQUER (moteur physique — retour testeur « le match est trop classique ») :
+            //   oneOnOne : contre-attaque, seul face au gardien → piqué ou plat du pied
+            //   cross    : centre du couloir → tête ou volée
+            //   solo     : il élimine son défenseur (crochet, petit pont…) puis frappe
+            //   curl     : frappe enroulée de loin, vers la lucarne opposée
+            //   power    : frappe lourde de loin
+            //   through  : passe en profondeur, frappe du premier coup (le cas courant)
+            let fin = 'through';
+            if (this.engine === 'fga') {
+                const fast = this.phase === 'transition' || (this.brk && this.brk[k] > 0) || (T.style === 'counter' && Math.random() < 0.35);
+                const wide = T.chan === 'flanks' || T.chan === 'left' || T.chan === 'right';
+                const tech = this.rate(k, shooter, 'dri');
+                const r2 = Math.random();
+                if (fast && r2 < 0.55) fin = 'oneOnOne';
+                else if (roll >= 0.9) fin = Math.random() < 0.55 ? 'curl' : 'power';
+                else if (r2 < (wide ? 0.34 : 0.18)) fin = 'cross';
+                else if (r2 < (wide ? 0.34 : 0.18) + this.clamp((tech - 60) / 80, 0.05, 0.35)) fin = 'solo';
+                if (fin === 'oneOnOne') dm = 8 + Math.random() * 6;
+                else if (fin === 'cross') dm = 6 + Math.random() * 5;
+                else if (fin === 'curl' || fin === 'power') dm = 18 + Math.random() * 8;
+            }
+            const latMax = Math.min(dm * 0.6, fin === 'oneOnOne' || fin === 'cross' ? 5 : 15);
             const lat = this.clamp((sNow.y - 50) * 0.68 * 0.55 + (Math.random() * 2 - 1) * latMax * 0.5, -latMax, latMax);
             let spot = { x: atkX - dir * Math.sqrt(Math.max(1, dm * dm - lat * lat)) * m2u, y: 50 + lat / 0.68 };
             const SPR = this.TOP_SPEED * 1.35;                     // sprint, unités/s
@@ -6464,18 +8000,37 @@ const MATCHSIM = {
             const toGoal = (f) => ({ x: spot.x + (O.goalX - spot.x) * f, y: spot.y + (50 - spot.y) * f });
             const defs = O.p.filter(p => p.role !== 'GK' && !p.off)
                 .sort((a, b) => this.dist(this.playerNow(this.other(k), a.i), spot) - this.dist(this.playerNow(this.other(k), b.i), spot));
+            // (le contre-attaquant est seul : les défenseurs courent derrière lui, personne entre lui et le but)
+            const behind = (n) => ({ x: this.clamp(spot.x - dir * (3 + n * 3) * m2u, 4, 96), y: this.clamp(spot.y + (n - 1.5) * 7, 10, 90) });
+            let dribDef = null;
             defs.forEach((p, n) => {
-                if (n === 0) { const c = toGoal(0.10); p.tx = c.x; p.ty = c.y + (Math.random() * 2 - 1); }
+                if (fin === 'oneOnOne' && n <= 3) { const c = behind(n); p.tx = c.x; p.ty = c.y; return; }
+                if (n === 0) { const c = toGoal(0.10); p.tx = c.x; p.ty = c.y + (Math.random() * 2 - 1); dribDef = p; }
                 else if (n <= 3) { const c = toGoal(0.38 + n * 0.12); p.tx = c.x; p.ty = this.clamp(c.y + (n - 2) * 5.5, 30, 70); }
             });
             const gk = O.p[0];
-            gk.tx = O.goalX + O.dir * 1.6; gk.ty = this.clamp(50 + (spot.y - 50) * 0.18, 45, 55);
+            gk.tx = O.goalX + O.dir * (fin === 'oneOnOne' ? 4.5 : 1.6); gk.ty = this.clamp(50 + (spot.y - 50) * 0.18, 45, 55);   // il sort à sa rencontre
 
             // Le passeur : le porteur actuel s'il est de cette équipe, sinon le plus proche du ballon.
             let passer = (keepBall.idx != null && this.live(T.p[keepBall.idx])) ? T.p[keepBall.idx] : null;
             if (!passer || passer === shooter) passer = this.nearestTo(T, cur, p => p !== shooter && p.role !== 'GK');
-            const solo = this.dist(this.playerNow(k, passer.i), spot) < 4 || this.dist(sNow, cur) < 6;
-            if (!solo) {
+            let solo = this.dist(this.playerNow(k, passer.i), spot) < 4 || this.dist(sNow, cur) < 6;
+            if (fin === 'oneOnOne' && !solo && this.dist(sNow, cur) > 25) fin = 'through';
+            // CENTRE : le joueur du couloir le plus proche file vers la ligne de but et centre
+            let crossFrom = null;
+            if (fin === 'cross') {
+                const wy = cur.y < 50 ? 7 : 93, wx = this.clamp(atkX - dir * (5 + Math.random() * 9) * m2u, 6, 94);
+                const wing = this.nearestTo(T, { x: wx, y: wy }, p => p !== shooter && p.role !== 'GK');
+                if (wing && this.dist(this.playerNow(k, wing.i), { x: wx, y: wy }) < 48) { passer = wing; solo = false; crossFrom = { x: wx, y: wy }; }
+                else fin = 'through';
+            }
+            if (fin === 'solo' && dribDef && solo) {
+                // le défenseur sort sur sa route ; il l'élimine (crochet, petit pont, sombrero) aux 3/5 de sa course
+                const mid = { x: sNow.x + (spot.x - sNow.x) * 0.62, y: sNow.y + (spot.y - sNow.y) * 0.62 };
+                dribDef.tx = this.clamp(mid.x + dir * 1.2, 4, 96); dribDef.ty = mid.y;
+            }
+            if (crossFrom) { passer.tx = crossFrom.x; passer.ty = crossFrom.y; }
+            else if (!solo) {
                 // le passeur avance balle au pied pendant que le tireur prend la profondeur
                 const pn = this.playerNow(k, passer.i);
                 passer.tx = this.clamp(pn.x + dir * 5, 6, 94); passer.ty = pn.y + (spot.y - pn.y) * 0.15;
@@ -6485,13 +8040,40 @@ const MATCHSIM = {
             this.curDur = runMs;
             // ⚠ Le xG se calcule sur la position ATTEINTE, jamais sur la position visée.
             this.lastShot = this.shotQuality(T, shooter.x, shooter.y);
+            // la façon de frapper change la qualité de l'occasion (seul face au gardien : franche ;
+            // de la tête : plus dure à cadrer ; après avoir éliminé son vis-à-vis : plus d'espace)
+            const qK = { oneOnOne: 1.35, cross: 0.78, solo: 1.12, curl: 1.0, power: 0.95, through: 1 }[fin] || 1;
+            this.lastShot.quality = this.clamp(this.lastShot.quality * qK, 0.02, 1);
+            this.lastShot.style = fin;
 
-            const slow = this.TICK / 1100;
+            const slow = this.slowK();
             let lead;
             if (solo) {
                 this.ball.idx = shooter.i;
                 this.rebind(k, shooter.i);
                 lead = Math.max(runMs, this.ball.fly ? this.ball.fly.dur : 0) + 150;
+            } else if (crossFrom) {
+                // centre : le latéral/ailier arrive au point de centre, le ballon file vers le 2e poteau
+                this.ball.idx = passer.i;
+                this.rebind(k, passer.i);
+                const crossDur = this.clamp(this.dist(crossFrom, spot) * 30 * slow, 700, 1600);
+                const tCross = Math.max(500, runMs - crossDur);
+                const head = Math.random() < 0.62;
+                // RETOURNÉ : centre haut, attaquant technique dos au but (rare ; plus dur à cadrer)
+                const bike = !head && this.rate(k, shooter, 'dri') >= 66 && Math.random() < 0.45;
+                if (bike) { this.lastShot.quality = this.clamp(this.lastShot.quality * 0.8, 0.02, 1); this.lastShot.style = 'bicycle'; this.fstats.bicycle = (this.fstats.bicycle || 0) + 1; }
+                this.later(tCross, () => {
+                    this.ballNow();
+                    this.note('pass', k, passer.i, { to: shooter.i, action: 'cross' });
+                    this.ball.fly = { fromX: this.ball.x, fromY: this.ball.y, toX: spot.x, toY: spot.y,
+                        side: k, idx: shooter.i, t0: this.now(), dur: crossDur, peak: head || bike ? 2.8 : 1.6,
+                        then: function () { this.ball.idx = shooter.i; this.ball.side = k; } };
+                    this.ball.idx = shooter.i;
+                });
+                this.shoot(k, shooter, { lead: tCross + crossDur + 60, head, style: head ? 'head' : bike ? 'bicycle' : 'volley', peak: head ? null : bike ? 0.6 : 0.9, fromZ: bike ? 2.0 : null });
+                this.holdUntil = Math.max(this.holdUntil || 0, this.eta + 200);
+                this.locked = 0;
+                return;
             } else {
                 this.ball.idx = passer.i;
                 this.rebind(k, passer.i);
@@ -6507,8 +8089,48 @@ const MATCHSIM = {
                     this.ball.idx = shooter.i;
                 });
                 lead = tPass + passDur + 140;
+                if (fin === 'solo') lead += 750;          // il contrôle, élimine son défenseur, puis frappe
             }
-            this.shoot(k, shooter, { lead });
+            if (fin === 'solo' && dribDef) {
+                // le geste : crochet le plus souvent ; petit pont ou sombrero pour les plus techniques
+                const at = solo ? Math.round(runMs * 0.58) : Math.max(300, lead - 650);
+                const lat = Math.random() < 0.5 ? -1 : 1, ok = this.other(k);
+                const tech = this.rate(k, shooter, 'dri'), r3 = Math.random();
+                const trick = tech > 74 && r3 < 0.22 ? 'nutmeg' : tech > 78 && r3 < 0.34 ? 'sombrero' : r3 < 0.7 ? 'cut' : 'feint';
+                if (!solo) { dribDef.tx = this.clamp(spot.x + dir * 1.4, 4, 96); dribDef.ty = spot.y; }
+                this.later(at, () => {
+                    if (!this.active || this.ball.side !== k) return;
+                    this.note('drib', k, shooter.i, { defSide: ok, def: dribDef.i, lat, trick });
+                    this.note('beaten', ok, dribDef.i, { vsSide: k, vs: shooter.i });
+                    if (trick === 'sombrero') this.lift = { t0: this.now(), dur: 650, h: 1.9 };   // ballon levé par-dessus
+                    dribDef.beaten = this.now() + 1200;
+                });
+                // SLALOM : un dribbleur d'exception parti de loin élimine aussi un, voire deux défenseurs
+                // AVANT celui-là (selon sa note de dribble — un joueur moyen ne le fait jamais)
+                if (solo && runMs > 1800 && tech > 76 && Math.random() < this.clamp((tech - 72) / 30, 0, 0.55)) {
+                    const extra = defs.filter(p => p !== dribDef).slice(0, tech > 84 && Math.random() < 0.5 ? 2 : 1);
+                    extra.forEach((E, n) => {
+                        const f = n === 0 ? 0.36 : 0.16;
+                        const mp = { x: sNow.x + (spot.x - sNow.x) * f, y: sNow.y + (spot.y - sNow.y) * f };
+                        E.tx = this.clamp(mp.x + dir * 1.2, 4, 96); E.ty = this.clamp(mp.y + (Math.random() - 0.5) * 2, 6, 94);
+                        const r4 = Math.random(), tr = r4 < 0.5 ? 'cut' : r4 < 0.8 ? 'feint' : tech > 80 ? 'nutmeg' : 'cut';
+                        this.later(Math.round(runMs * (f - 0.05)), () => {
+                            if (!this.active || this.ball.side !== k || this.ball.idx !== shooter.i) return;
+                            this.note('drib', k, shooter.i, { defSide: ok, def: E.i, lat: n % 2 ? lat : -lat, trick: tr });
+                            this.note('beaten', ok, E.i, { vsSide: k, vs: shooter.i });
+                            E.beaten = this.now() + 1400;
+                        });
+                    });
+                    if (extra.length) { this.lastShot.quality = this.clamp(this.lastShot.quality * 1.08, 0.02, 1); this.fstats.slalom = (this.fstats.slalom || 0) + 1; }
+                }
+            }
+            // le geste de frappe : piqué ou plat du pied seul face au gardien, enroulée ou lourde de loin
+            const chip = fin === 'oneOnOne' && Math.random() < 0.38;
+            const style = fin === 'oneOnOne' ? (chip ? 'chip' : 'placed') : fin === 'curl' ? 'curl' : fin === 'power' ? 'power'
+                : fin === 'solo' ? (Math.random() < 0.5 ? 'placed' : 'curl') : (Math.random() < 0.3 ? 'placed' : null);
+            this.shoot(k, shooter, { lead, style, peak: chip ? 3.3 : style === 'placed' ? 0.4 : style === 'power' ? 1.9 : null,
+                curve: style === 'curl' ? (Math.random() < 0.5 ? -1 : 1) * (2.6 + Math.random() * 1.2) : null,
+                durK: chip ? 1.6 : style === 'power' ? 0.8 : 1 });
             this.holdUntil = Math.max(this.holdUntil || 0, this.eta + 200);
             this.locked = 0;
             return;
@@ -6535,10 +8157,16 @@ const MATCHSIM = {
         let bx, by;
         if (kind === 'penalty') { bx = gx - dir * 10.5; by = 50; }
         else if (kind === 'freekick') {
-            // Le commentaire annonce un coup franc « bien placé » : il reste aux abords de la
-            // surface, mais du côté du terrain où se trouvait le ballon.
-            bx = gx - dir * (19 + Math.random() * 11);
-            by = 50 + (cur.y < 50 ? -1 : 1) * (6 + Math.random() * 20);
+            const fs = this.foulSpot;
+            if (fs && fs.key === key) {
+                // le coup franc se tire là où la faute a eu lieu (vue à l'écran)
+                bx = fs.x; by = this.clamp(fs.y, 2, 98);
+            } else {
+                // (scènes sans faute préalable : aux abords de la surface, du côté du ballon)
+                bx = gx - dir * (19 + Math.random() * 11);
+                by = 50 + (cur.y < 50 ? -1 : 1) * (6 + Math.random() * 20);
+            }
+            this.foulSpot = null;
         } else {
             // Corner du côté où le ballon est sorti
             bx = gx - dir * 0.8; by = cur.y < 50 ? 2 : 98;
@@ -6684,6 +8312,7 @@ const MATCHSIM = {
                     p.x = p.px = p.tx = p.cx = g.x; p.y = p.py = p.ty = p.cy = g.y; p.run = 0;
                 });
                 this.tickAt = this.now(); this.curDur = 1;
+                this.snapPhys();
                 ['H', 'A'].forEach(k => { const Tk = this.team(k); Tk.refX = bx; Tk.refY = by; });
                 this.ball.fly = null; this.placeBall(bx, by); this.ball.hard = true;
                 this.ball.side = key; this.ball.idx = taker.i;
@@ -6730,13 +8359,27 @@ const MATCHSIM = {
         if (taker) { taker.tx = sp.x - T.dir * 0.6; taker.ty = sp.y; this.commit(runUp, 1.2); }
         this.ball.fixed = true; this.ball.hard = true;
         this.holdUntil = this.now() + runUp + 60;
-        this.later(runUp, () => {
+        let waited = 0;
+        const go = () => {
+            // une autre action (tir) a repris la main entre-temps : on ne ramène pas le ballon au point
+            if (this.spot !== sp || this.shotFly || (this.ball.fly && !this.ball.fly.rest)) return;
+            // moteur physique : le ballon ne part que quand le tireur est DESSUS (4 s au plus)
+            if (taker && this.engine === 'fga' && waited < 4000) {
+                const q = this.playerNow(key, taker.i);
+                if (Math.hypot((q.x - sp.x) * 1.05, (q.y - sp.y) * 0.68) > 1.6) {
+                    waited += 200; this.holdUntil = this.now() + 400;
+                    taker.tx = sp.x - T.dir * 0.6; taker.ty = sp.y; taker.x = taker.tx; taker.y = taker.ty;
+                    taker.dl = this.now() + 600; taker.mul = 1.4;
+                    this.later(200, go); return;
+                }
+            }
             this.ball.hard = false; this.ball.fixed = false;
             this.ball.x = sp.x; this.ball.y = sp.y; this.ball.side = key; this.ball.idx = sp.takerIdx;
             this.pass(key, to.i, kind === 'corner' ? 'cross' : 'short');
             this.spot = null;
             this.phase = 'attack';
-        });
+        };
+        this.later(runUp, go);
     },
 
     // Célébration de but : le buteur reste sur place, ses coéquipiers viennent à lui.
@@ -6744,7 +8387,22 @@ const MATCHSIM = {
         if (!this.active) return;
         const T = this.team(key), s = T.p[idx];
         if (!s) return;
-        const sx = s.x, sy = s.y;
+        // Où il va célébrer : au poteau de corner, devant ses supporters derrière le but, vers la caméra
+        // (côté y = 100), vers son banc (côté y = 0), ou sur place (glissade). Course limitée à ~14 m.
+        const gx = T.dir > 0 ? 100 : 0;
+        const spots = [
+            [3, gx - T.dir * 2.5, s.y < 50 ? 4 : 96],                                // poteau de corner le plus proche
+            [3, gx - T.dir * 3.5, this.clamp(s.y + (Math.random() - 0.5) * 24, 22, 78)],   // devant les supporters, derrière le but
+            [2, s.x - T.dir * 4, 95],                                                 // vers la caméra
+            [2, key === 'H' ? 39 : 61, 5],                                            // vers son banc
+            [1, s.x, s.y]                                                             // sur place
+        ];
+        let r = Math.random() * spots.reduce((a, o) => a + o[0], 0), dest = spots[spots.length - 1];
+        for (const o of spots) { r -= o[0]; if (r <= 0) { dest = o; break; } }
+        let dx = dest[1] - s.x, dy = dest[2] - s.y;
+        const L = Math.hypot(dx * 1.05, dy * 0.68);
+        if (L > 14) { dx *= 14 / L; dy *= 14 / L; }
+        const sx = this.clamp(s.x + dx, 2, 98), sy = this.clamp(s.y + dy, 2, 98);
         const mates = T.p.filter(p => p !== s && p.role !== 'GK' && !p.off)
             .sort((a, b) => this.dist(a, s) - this.dist(b, s)).slice(0, 5);
         mates.forEach((p, n) => {
@@ -6752,11 +8410,11 @@ const MATCHSIM = {
             p.tx = this.clamp(sx - T.dir * (1.2 + (n % 2) * 0.9) + Math.cos(ang) * 1.8, 3, 97);
             p.ty = this.clamp(sy + Math.sin(ang) * 2.4, 3, 97);
         });
-        s.tx = s.x; s.ty = s.y;
+        s.tx = sx; s.ty = sy;
         // seuls ceux qui courent vers le buteur bougent ; les autres restent en place
         T.p.forEach(p => { if (p !== s && mates.indexOf(p) < 0) { p.tx = p.x; p.ty = p.y; } });
         this.team(this.other(key)).p.forEach(p => { p.tx = p.x; p.ty = p.y; });
-        this.commit(Math.min(ms * 0.45, this.TICK * 0.9), 2.0);
+        this.commit(Math.min(ms * 0.55, this.TICK * 0.95), 2.0);
         this.holdUntil = this.now() + ms;
         this.holdScene(ms);
         this.phase = 'celebration';
@@ -6811,10 +8469,13 @@ const MATCHSIM = {
         const t0 = this.now() + lead;
         // Plafond indexé sur le tempo : une frappe ne doit jamais durer plus
         // longtemps que le délai avant le retour au rond central.
-        const dur = o.dur || this.clamp(d * 28 * (this.TICK / 1100), 400, 500 + this.TICK * 0.35);   // ≈ 32 m/s
+        const dur = o.dur || this.clamp(d * 28 * (this.slowK()) * (o.durK || 1), 400, (500 + this.TICK * 0.35) * (o.durK > 1 ? o.durK : 1));   // ≈ 32 m/s (piqué : plus lent)
         this.shotFly = {
             fromX: from.x, fromY: from.y, toX, toY, t0, dur, side: key,
-            fromZ: o.head ? this.HEAD_Z : 0,
+            fromZ: o.head ? this.HEAD_Z : o.fromZ || 0,
+            style: o.style || null,
+            // effet de la frappe (m) : brossée ou extérieur du pied ; nulle sur penalty et de la tête
+            curve: o.curve != null ? o.curve : (o.head || o.sp === 'penalty' || this.psoGoal) ? 0 : (Math.random() < 0.5 ? -1 : 1) * (o.sp ? 1.6 + Math.random() * 1.4 : 0.4 + Math.random() * Math.min(2.2, d * 0.07)),   // coup franc : bien enroulé
             peak: o.head ? 0.5 + Math.random() * 0.6 : o.peak != null ? o.peak : 1.1 + Math.random() * 1.4,
             stay: !!o.stay, started: false
         };
@@ -6822,7 +8483,7 @@ const MATCHSIM = {
         this.phase = 'shot';
         this.lastShooter = shooter.i;
         // le geste de frappe est joué juste avant que le ballon ne parte
-        this.later(Math.max(0, lead - 220), () => this.note('shot', key, shooter.i, (o.head || o.sp) ? { head: !!o.head, sp: o.sp || null } : null));
+        this.later(Math.max(0, lead - 220), () => this.note('shot', key, shooter.i, (o.head || o.sp || o.style) ? { head: !!o.head, sp: o.sp || null, style: o.style || null } : null));
         this.applyOutcome();
     },
 
@@ -6834,10 +8495,41 @@ const MATCHSIM = {
         if (!s || !o) return;
         const T = this.team(s.side), sgn = Math.random() < 0.5 ? -1 : 1;
         const D = this.psoGoal ? this.psoGoal.dir : T.dir;
+        const st = s.style;
+        // (appelé deux fois par frappe : on repart d'une ardoise propre à chaque tirage)
+        s.dbl = false; s.clear = null; s.post = false; s.bar = false; s.endZ = 0;
+        if (this._pin && this._pin.clear) this._pin = null;
         if (o === 'goal') { s.toX = D > 0 ? 100.9 : -0.9;   // FIX #DECOR : 0,9 m AU FOND du filet (était 0,5 m AVANT la ligne)
-            s.toY = 50 + sgn * (1.6 + Math.random() * 3.2); }
-        else if (o === 'save') { s.toX = D > 0 ? 97.6 : 2.4; s.toY = 50 + sgn * (0.5 + Math.random() * 3); s.peak = Math.min(s.peak, 1.0); }
-        else { s.toX = D > 0 ? 101 : -1; s.toY = 50 + sgn * (7 + Math.random() * 7); s.peak += 1.4; }
+            s.toY = 50 + sgn * (1.6 + Math.random() * 3.2);
+            // le but a la forme du geste : enroulée dans la lucarne, plat du pied au ras du poteau,
+            // piqué par-dessus le gardien, frappe lourde sous la barre
+            if (st === 'curl') { s.toY = 50 + sgn * (3.6 + Math.random() * 1.0); s.peak = 2.0 + Math.random() * 0.6; if (s.curve) s.curve = -sgn * Math.abs(s.curve); }
+            else if (st === 'placed') { s.toY = 50 + sgn * (3.4 + Math.random() * 1.2); s.peak = 0.25; }
+            else if (st === 'power') { s.toY = 50 + sgn * (0.5 + Math.random() * 3); s.peak = 2.2 + Math.random() * 0.4; }
+        }
+        else if (o === 'save' || o === 'parry') {
+            s.toX = D > 0 ? 97.6 : 2.4; s.toY = 50 + sgn * (0.5 + Math.random() * 3); s.peak = Math.min(s.peak, st === 'chip' ? 2.4 : 1.0);
+            // moteur physique : l'arrêt se fait LÀ OÙ EST LE GARDIEN (retour testeur « les gardiens ne captent
+            // jamais ») — dans ses bras (capté) ou à portée de plongeon ; détourné : plus loin de lui
+            if (this.engine === 'fga' && !this.psoGoal) {
+                const G = this.team(this.other(s.side)).p[0];
+                const gx = G.tx != null ? G.tx : G.x, gy = G.ty != null ? G.ty : G.y;
+                // double arrêt (une fois sur six, jamais sur coup de pied arrêté) : il repousse d'abord en plongeant
+                s.dbl = o === 'save' && !s.stay && !this.noDbl && Math.random() < 0.25;
+                const off = o === 'parry' || s.dbl ? 2.2 + Math.random() * 2.2 : (Math.random() < 0.6 ? Math.random() * 1.1 : 1.6 + Math.random() * 2.0);
+                s.toX = this.clamp(gx - D * 0.5, 1.2, 98.8); s.toY = this.clamp(gy + sgn * off, 45, 55);
+            }
+        }
+        else if (this.engine === 'fga' && !s.stay && !this.psoGoal && (this.missRoll = Math.random()) < 0.13) {
+            // sur le poteau ou sur la barre ! (le ballon revient en jeu)
+            s.post = true; s.toX = D > 0 ? 99.6 : 0.4;
+            if (this.missRoll < 0.065) { s.toY = 50 + sgn * 3.55; s.peak = Math.min(s.peak, 1.2); }
+            else { s.bar = true; s.toY = 50 + sgn * Math.random() * 3; s.endZ = 2.42; s.peak = 0.5 + Math.random() * 0.5; }
+        }
+        else if (this.engine === 'fga' && !s.stay && !this.psoGoal && this.missRoll < 0.21 && this.lineClear(s, D, sgn)) {
+            // sauvetage sur la ligne : la frappe filait au fond, un défenseur la sort (voir lineClear)
+        }
+        else { s.toX = D > 0 ? 101 : -1; s.toY = 50 + sgn * ((st === 'curl' || st === 'placed' ? 4.4 : 7) + Math.random() * (st === 'curl' || st === 'placed' ? 2.5 : 7)); s.peak += st === 'chip' ? 0.6 : 1.4; }
     },
 
     // Journal d'événements pour le rendu 3D (passe, tir, récupération, but,
@@ -6851,19 +8543,24 @@ const MATCHSIM = {
 
     // Instantané pour les moteurs de rendu
     frame() {
+        if (this.engine === 'fga') { this.sync(); this.flushDecision(); }
         const b = this.ballNow();
         const pack = key => this.team(key).p.map((p, i) => {
-            const n = this.playerNow(key, i);
+            const n = this.playerNow(key, i), fg = this.engine === 'fga';
             return {
-                x: n.x, y: n.y, tx: p.x, ty: p.y, role: p.role, slot: p.slot, face: p.face, run: p.run, off: !!p.off,
+                x: n.x, y: n.y, tx: fg ? n.x : p.x, ty: fg ? n.y : p.y, role: p.role, slot: p.slot, face: p.face, run: p.run, off: !!p.off,
                 carrier: this.ball.side === key && this.ball.idx === i,
                 name: (this.team(key).names[i] || '')
             };
         });
-        return { H: pack('H'), A: pack('A'), ball: { x: b.x, y: b.y, z: b.z }, side: this.ball.side, phase: this.phase, ev: this.evq || [], ballIdx: this.ball.idx };
+        // sombrero : le ballon passe par-dessus la tête du défenseur (rendu seulement)
+        let bz = b.z;
+        const lf = this.lift;
+        if (lf) { const a = (this.now() - lf.t0) / lf.dur; if (a >= 1 || a < 0) this.lift = null; else bz = Math.max(bz || 0, lf.h * 4 * a * (1 - a)); }
+        return { H: pack('H'), A: pack('A'), ball: { x: b.x, y: b.y, z: bz }, side: this.ball.side, phase: this.phase, ev: this.evq || [], ballIdx: this.ball.idx };
     },
 
-    stop() { this.active = false; this.psoGoal = null; this.ball && (this.ball.fly = null); this.shotFly = null; this.sceneUntil = 0; this._later = []; }
+    stop() { this.active = false; this.psoGoal = null; this.chance = null; this._fire = null; this.ball && (this.ball.fly = null); this.shotFly = null; this.sceneUntil = 0; this._later = []; }
 };
 
 // =====================================================================
@@ -7013,12 +8710,6 @@ const JERSEY_SVG = `<svg class="w-full h-full drop-shadow-md" viewBox="0 0 24 24
 // la forme du visage et des yeux ; l'âge grisonne les tempes et dégarnit le
 // front, et le maillot reprend la couleur du poste.
 
-const FACE_SKINS = [
-    ['#4a2b1a', '#3a2013'], ['#5c3520', '#472718'], ['#6d4026', '#56301c'],
-    ['#7d4b2c', '#633a21'], ['#8e5a35', '#714428'], ['#a26c42', '#835434'],
-    ['#b8834f', '#96683d'], ['#c99a68', '#a87c50']
-];
-const FACE_HAIRS = ['#0c0c11', '#12100e', '#1d1610', '#2c2018'];
 const FACE_JERSEYS = {
     GB: ['#f59e0b', '#b45309'], DEF: ['#3b82f6', '#1d4ed8'],
     MIL: ['#10b981', '#047857'], ATT: ['#f43f5e', '#be123c']
@@ -7043,124 +8734,207 @@ function faceRng(seed) {
 
 const _FACE_CACHE = new Map();
 
+// ── VISAGES V2 : volume, vrais traits, teint et coiffure selon la nationalité ──
+// Retour joueur : « le graphisme des personnages n'est pas trop ça ». Même principe
+// qu'avant (entièrement déterministe à partir de l'id, rien en sauvegarde), mais :
+// ombrages (dégradés), yeux en amande avec iris et paupières, nez et lèvres
+// dessinés, 14 coiffures, barbe de trois jours, rides et cheveux gris avec l'âge,
+// et un teint / des cheveux cohérents avec le pays (Afrique du Nord vs subsaharienne).
+const FACE_NORTH = new Set(['MAR', 'ALG', 'TUN', 'EGY', 'LBY']);
+const FACE_SKINS_SOUTH = [
+    ['#5e3722', '#45281a'], ['#6a3f27', '#4f2e1c'], ['#78492c', '#5a3521'], ['#865434', '#663f27'],
+    ['#945f3b', '#72482d'], ['#a26b44', '#7e5235'], ['#b0794e', '#8b5e3c']
+]
+// Retour joueurs (déc. 2026) : les joueurs d'Afrique du Nord et d'Égypte ne se reconnaissaient pas,
+// même le teint « clair » restait très mat. Palette élargie vers les teints clairs et olive, avec
+// quelques teints plus foncés (Sud marocain, Haute-Égypte) pour rester crédible.
+const FACE_SKINS_NORTH = [
+    ['#f0cfae', '#d2aa85'], ['#e6bf98', '#c79d74'], ['#dcb088', '#bc8f66'], ['#d2a47b', '#b0835b'],
+    ['#e8c4a0', '#c8a07a'], ['#c9976b', '#a6774f'], ['#ddb48c', '#bb9068'], ['#b07a4f', '#8b5e3c']
+];
+// Soudan, Mauritanie : teints intermédiaires
+const FACE_MID = new Set(['SUD', 'MTN']);
+const FACE_SKINS_MID = [['#945f3b', '#72482d'], ['#a26b44', '#7e5235'], ['#b0794e', '#8b5e3c'], ['#865434', '#663f27']];
+// Nuance de peau partagée avec la 3D (0 foncé, 1 intermédiaire, 2 clair) : même joueur, même teint.
+function skinBand(natCode, id) {
+    if (FACE_NORTH.has(natCode)) return faceRng(faceSeed(String(id || 'x') + '|sk'))() < 0.12 ? 1 : 2;
+    if (FACE_MID.has(natCode)) return 1;
+    return 0;
+}
+if (typeof window !== 'undefined') window.skinBand = skinBand;
+const FACE_HAIRS_SOUTH = ['#0b0a0c', '#100d0c', '#17110d', '#1e1610'];
+const FACE_HAIRS_NORTH = ['#0e0b0a', '#1a130f', '#2a1d14', '#3b2a1c'];
+const FACE_IRIS = ['#2a170c', '#3a2212', '#4a2e18', '#5a3a1e'];
+
+function faceMix(a, b, t) {
+    const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const A = p(a), B = p(b);
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+let _FACE_UID = 0;
 function playerFaceSVG(player, opts = {}) {
     if (!player) return '';
     const age = player.age || 24;
     const ageBucket = age >= 33 ? 2 : age >= 29 ? 1 : 0;
-    const key = (player.id || player.name || 'x') + '|' + ageBucket + '|' + (player.position || 'MIL') + '|' + (opts.plain ? 'p' : 'j');
-    if (_FACE_CACHE.has(key)) return _FACE_CACHE.get(key);
+    const natCode = player.nationality && typeof player.nationality === 'object' ? player.nationality.nat : '';
+    const north = FACE_NORTH.has(natCode);
+    const band = player.skinBand != null ? player.skinBand : skinBand(natCode, player.id || player.name);
+    const jerseyKey = opts.club ? 'c:' + opts.club : (player.position || 'MIL');
+    const key = (player.id || player.name || 'x') + '|' + ageBucket + '|' + jerseyKey + '|' + (opts.plain ? 'p' : 'j') + '|' + (north ? 'n' : 's') + band + (opts.full ? '|F' : '') + '|v3';
+    // Chaque portrait affiché reçoit ses propres identifiants de dégradés : si deux
+    // copies partageaient le même id et que la première était dans un écran masqué,
+    // le navigateur ne peignait plus la peau (visage « tout noir »).
+    const stamp = (tpl) => tpl.replace(/__FU__/g, 'f' + (++_FACE_UID).toString(36));
+    if (_FACE_CACHE.has(key)) return stamp(_FACE_CACHE.get(key));
 
-    const rnd = faceRng(faceSeed(String(player.id || player.name || 'x')));
+    const seed = faceSeed(String(player.id || player.name || 'x'));
+    const rnd = faceRng(seed);
     const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
     const range = (min, max) => min + rnd() * (max - min);
+    const u = '__FU__';
 
-    const [skin, shade] = pick(FACE_SKINS);
-    const jersey = FACE_JERSEYS[player.position] || FACE_JERSEYS.MIL;
+    const [skin, shade] = pick(band === 2 ? FACE_SKINS_NORTH : band === 1 ? FACE_SKINS_MID : FACE_SKINS_SOUTH);
+    const light = faceMix(skin, '#ffffff', 0.24);
+    const deep = faceMix(shade, '#000000', 0.25);
+    let jersey = FACE_JERSEYS[player.position] || FACE_JERSEYS.MIL;
+    if (opts.club && typeof clubKit === 'function') { try { const k = clubKit(opts.club); jersey = [k.base, k.accent]; } catch (e) {} }
 
-    // --- Traits tirés au sort ---
-    const hw = range(21, 25);                       // demi-largeur du crâne
-    const jaw = range(0.86, 1.04);                  // mâchoire fine ou carrée
-    const hairStyle = Math.floor(rnd() * 8);
-    const beardStyle = Math.floor(rnd() * 5);
-    const eyeW = range(4.8, 6.2);
-    const browThick = range(2.2, 3.6);
-    const browAngle = range(-4, 3);
-    const mouthCurve = range(-1.5, 3.5);
-    const noseW = range(4, 7);
+    // --- Traits ---
+    const hw = range(20.5, 24.5);                 // demi-largeur du crâne
+    const jaw = range(0.84, 1.02);                // mâchoire fine ou carrée
+    const chin = range(68.5, 71.5);
+    const eyeW = range(5.0, 6.2), eyeH = range(2.5, 3.2);
+    const eyeTilt = range(-0.8, 0.9);
+    const browThick = range(1.6, 2.8), browLift = range(-1.2, 1.4);
+    const noseW = range(north ? 3.6 : 4.6, north ? 5.2 : 6.6);
+    const noseLen = range(north ? 11 : 9, north ? 13 : 11);
+    const lipW = range(north ? 6.0 : 6.8, north ? 7.2 : 8.4), lipFull = range(north ? 1.4 : 2.0, north ? 2.2 : 3.2);
+    const mood = rnd();                           // < .25 sourire, > .8 sérieux
+    const iris = pick(FACE_IRIS);
 
-    // L'âge marque : tempes grises puis chevelure poivre et sel, front dégarni
-    let hair = pick(FACE_HAIRS);
-    if (ageBucket === 2 && rnd() < 0.65) hair = '#7d7d86';
-    else if (ageBucket === 1 && rnd() < 0.3) hair = '#4a4a52';
+    let hair = pick(north ? FACE_HAIRS_NORTH : FACE_HAIRS_SOUTH);
+    if (ageBucket === 2 && rnd() < 0.6) hair = '#7a7a82';
+    else if (ageBucket === 1 && rnd() < 0.25) hair = '#45454c';
     const balding = ageBucket === 2 && rnd() < 0.35;
+    const hairHi = faceMix(hair, '#ffffff', 0.14);
 
-    const ex = 50 - hw * 0.42, ey = 43;             // ancrage des yeux
-    const hairTop = 15;
+    const ex = 50 - hw * 0.42, ey = 43.5;
+    const top = 15;
+    const lipCol = faceMix(shade, '#4a1f1f', 0.35), lipLo = faceMix(lipCol, skin, 0.35);
 
-    // --- Crâne (path : permet une vraie mâchoire, contrairement à une ellipse) ---
-    const head = `M50,${hairTop} C${50 + hw * 0.78},${hairTop} ${50 + hw},27 ${50 + hw},41
-        C${50 + hw},53 ${50 + hw * jaw * 0.72},70 50,70
-        C${50 - hw * jaw * 0.72},70 ${50 - hw},53 ${50 - hw},41
-        C${50 - hw},27 ${50 - hw * 0.78},${hairTop} 50,${hairTop} Z`;
+    // --- Crâne et ombrages ---
+    const head = `M50,${top} C${50 + hw * 0.8},${top} ${50 + hw},27 ${50 + hw},41 C${50 + hw},54 ${50 + hw * jaw * 0.72},${chin} 50,${chin} C${50 - hw * jaw * 0.72},${chin} ${50 - hw},54 ${50 - hw},41 C${50 - hw},27 ${50 - hw * 0.8},${top} 50,${top} Z`;
+    const cheeksOp = 0.24;
+    const cheeks = `<path d="M${50 - hw * 0.98},44 C${50 - hw * 0.9},56 ${50 - hw * 0.62},${chin - 3} 50,${chin} C${50 - hw * 0.4},${chin - 6} ${50 - hw * 0.78},55 ${50 - hw * 0.78},44 Z" fill="${shade}" opacity="${cheeksOp}"/>
+        <path d="M${50 + hw * 0.98},44 C${50 + hw * 0.9},56 ${50 + hw * 0.62},${chin - 3} 50,${chin} C${50 + hw * 0.4},${chin - 6} ${50 + hw * 0.78},55 ${50 + hw * 0.78},44 Z" fill="${shade}" opacity="${cheeksOp}"/>`;
 
-    // --- Coupes de cheveux ---
-    let hairBack = '', hairFront = '';
-    const capTop = balding ? hairTop + 4 : hairTop - 1;
-    const cap = (h) => `M${50 - hw - 0.5},${42 - h * 0.25} C${50 - hw - 1},${capTop - h} ${50 + hw + 1},${capTop - h} ${50 + hw + 0.5},${42 - h * 0.25}
-        C${50 + hw * 0.7},${balding ? 30 : 24} ${50 - hw * 0.7},${balding ? 30 : 24} ${50 - hw - 0.5},${42 - h * 0.25} Z`;
-
-    if (hairStyle === 0) {                                   // rasé très court
-        hairFront = `<path d="${cap(2)}" fill="${hair}" opacity="0.92"/>`;
-    } else if (hairStyle === 1) {                            // afro court
-        hairFront = `<path d="${cap(7)}" fill="${hair}"/>`;
-    } else if (hairStyle === 2) {                            // high-top fade
-        hairFront = `<path d="M${50 - hw * 0.82},34 L${50 - hw * 0.82},${hairTop - 9}
-            q${hw * 0.82},-5 ${hw * 1.64},0 L${50 + hw * 0.82},34 Z" fill="${hair}"/>
-            <path d="${cap(1)}" fill="${hair}" opacity="0.5"/>`;
-    } else if (hairStyle === 3) {                            // tresses / cornrows
-        hairFront = `<path d="${cap(4)}" fill="${hair}"/>` +
-            [-0.66, -0.22, 0.22, 0.66].map(f =>
-                `<path d="M${50 + hw * f},${hairTop + 1} L${50 + hw * f * 1.25},34" stroke="${shade}" stroke-width="1.3" opacity="0.55" fill="none"/>`
-            ).join('');
-    } else if (hairStyle === 4) {                            // dreadlocks
-        hairBack = [-1.05, -0.75, 0.75, 1.05].map((f, i) =>
-            `<rect x="${50 + hw * f - 3}" y="${30 + i * 2}" width="6" height="${26 + i * 3}" rx="3" fill="${hair}"/>`
-        ).join('');
-        hairFront = `<path d="${cap(5)}" fill="${hair}"/>`;
-    } else if (hairStyle === 5) {                            // crâne rasé
-        hairFront = `<path d="M${50 - hw * 0.45},${hairTop + 4} q${hw * 0.45},-4 ${hw * 0.9},0" stroke="#ffffff" stroke-width="2" opacity="0.10" fill="none" stroke-linecap="round"/>`;
-    } else if (hairStyle === 6) {                            // coupe nette + line-up
-        hairFront = `<path d="${cap(3)}" fill="${hair}"/>
-            <path d="M${50 - hw * 0.8},${26 + (balding ? 4 : 0)} q${hw * 0.8},-3.5 ${hw * 1.6},0" stroke="#ffffff" stroke-width="1" opacity="0.16" fill="none"/>`;
-    } else {                                                 // frisé volumineux
-        hairFront = `<path d="${cap(6)}" fill="${hair}"/>` +
-            [[-0.72, 26], [-0.3, 20], [0.15, 19], [0.6, 24], [0.9, 31]].map(([f, y]) =>
-                `<circle cx="${50 + hw * f}" cy="${y}" r="${5.2}" fill="${hair}"/>`
-            ).join('');
+    // --- Coupes ---
+    const sub = ['buzz', 'fade', 'hightop', 'afro', 'twists', 'dreads', 'cornrows', 'waves', 'frohawk', 'bald', 'curly', 'topknot'];
+    const nor = ['buzz', 'sidepart', 'wavy', 'slick', 'curly', 'fade', 'bald'];
+    const style = balding ? 'balding' : pick(north ? nor : sub);
+    const capTop = top - 1;
+    const cap = (h, y0 = 42) => `M${50 - hw - 0.6},${y0 - h * 0.25} C${50 - hw - 1.2},${capTop - h} ${50 + hw + 1.2},${capTop - h} ${50 + hw + 0.6},${y0 - h * 0.25} C${50 + hw * 0.72},24 ${50 - hw * 0.72},24 ${50 - hw - 0.6},${y0 - h * 0.25} Z`;
+    const H = `url(#${u}h)`;
+    let back = '', front = '';
+    switch (style) {
+        case 'buzz': front = `<path d="${cap(1.6)}" fill="${H}" opacity="0.88"/>`; break;
+        case 'fade': front = `<path d="${cap(4.5)}" fill="${H}"/><path d="M${50 - hw - 0.6},41 C${50 - hw},33 ${50 - hw * 0.9},30 ${50 - hw * 0.75},29 L${50 - hw * 0.75},38 Z M${50 + hw + 0.6},41 C${50 + hw},33 ${50 + hw * 0.9},30 ${50 + hw * 0.75},29 L${50 + hw * 0.75},38 Z" fill="${skin}" opacity="0.55"/>`; break;
+        case 'hightop': front = `<path d="${cap(1.5)}" fill="${hair}" opacity="0.6"/><path d="M${50 - hw * 0.86},36 C${50 - hw * 0.95},${top - 2} ${50 - hw * 0.92},${top - 9} ${50 - hw * 0.62},${top - 9.5} Q50,${top - 11.5} ${50 + hw * 0.62},${top - 9.5} C${50 + hw * 0.92},${top - 9} ${50 + hw * 0.95},${top - 2} ${50 + hw * 0.86},36 C${50 + hw * 0.5},26 ${50 - hw * 0.5},26 ${50 - hw * 0.86},36 Z" fill="${H}"/>` + [[-0.5, -6], [0, -7.5], [0.5, -6], [-0.25, -2], [0.3, -1.5]].map(([f, y]) => `<circle cx="${50 + hw * f}" cy="${top + y}" r="2.6" fill="${hairHi}" opacity="0.16"/>`).join(''); break;
+        case 'afro': front = `<path d="M${50 - hw - 5},44 C${50 - hw - 9},${top - 8} ${50 + hw + 9},${top - 8} ${50 + hw + 5},44 C${50 + hw * 0.7},26 ${50 - hw * 0.7},26 ${50 - hw - 5},44 Z" fill="${H}"/>` + [[-0.8, 18], [-0.35, 11], [0.15, 10], [0.6, 14], [0.95, 24]].map(([f, y]) => `<circle cx="${50 + hw * f}" cy="${y}" r="4.6" fill="${hairHi}" opacity="0.22"/>`).join(''); break;
+        case 'twists': front = `<path d="${cap(6)}" fill="${H}"/>` + Array.from({ length: 9 }, (_, i) => { const f = -0.9 + i * 0.225; return `<rect x="${50 + hw * f - 1.9}" y="${top - 4 + Math.abs(f) * 6}" width="3.8" height="${11 - Math.abs(f) * 3}" rx="1.9" fill="${hair}"/>`; }).join(''); break;
+        case 'dreads':
+            back = [-1.08, -0.8, 0.8, 1.08].map((f, i) => `<rect x="${50 + hw * f - 2.6}" y="${30 + (i % 2) * 2}" width="5.2" height="${27 + (i % 2) * 4}" rx="2.6" fill="${hair}"/>`).join('');
+            front = `<path d="${cap(5)}" fill="${H}"/>` + [-0.6, -0.2, 0.2, 0.6].map(f => `<rect x="${50 + hw * f - 2.3}" y="${top + 1}" width="4.6" height="12" rx="2.3" fill="${hair}"/>`).join(''); break;
+        case 'cornrows': front = `<path d="${cap(3)}" fill="${H}"/>` + [-0.7, -0.35, 0, 0.35, 0.7].map(f => `<path d="M${50 + hw * f * 0.6},${top - 1.5} C${50 + hw * f * 0.8},${top + 3} ${50 + hw * f},${top + 7} ${50 + hw * f * 1.1},${top + 10}" stroke="${hairHi}" stroke-width="1.1" opacity="0.45" fill="none"/>`).join(''); break;
+        case 'waves': front = `<path d="${cap(2.5)}" fill="${H}"/>` + [0, 1, 2].map(i => `<path d="M${50 - hw * (0.7 - i * 0.12)},${top + 4 + i * 4} q${hw * 0.35},-2 ${hw * 0.7},0 t${hw * 0.7},0" stroke="${hairHi}" stroke-width="0.9" opacity="0.35" fill="none"/>`).join(''); break;
+        case 'frohawk': front = `<path d="${cap(1.4)}" fill="${hair}" opacity="0.7"/><path d="M${50 - hw * 0.36},33 C${50 - hw * 0.62},${top - 3} ${50 - hw * 0.3},${top - 9.5} 50,${top - 9.5} C${50 + hw * 0.3},${top - 9.5} ${50 + hw * 0.62},${top - 3} ${50 + hw * 0.36},33 Z" fill="${H}"/>` + [-0.15, 0.15].map(f => `<circle cx="${50 + hw * f}" cy="${top - 4}" r="2.4" fill="${hairHi}" opacity="0.18"/>`).join(''); break;
+        case 'bald': front = `<ellipse cx="${50 - hw * 0.2}" cy="${top + 6}" rx="${hw * 0.42}" ry="3" fill="#ffffff" opacity="0.10"/>`; break;
+        case 'curly': front = `<path d="${cap(5.5)}" fill="${H}"/>` + [[-0.82, 24], [-0.45, 17], [-0.05, 15], [0.38, 16], [0.78, 22]].map(([f, y]) => `<circle cx="${50 + hw * f}" cy="${y}" r="4.4" fill="${hair}"/>`).join(''); break;
+        case 'topknot': front = `<path d="${cap(3)}" fill="${H}"/><ellipse cx="50" cy="${top - 7}" rx="6.5" ry="5.5" fill="${H}"/>`; break;
+        case 'sidepart': front = `<path d="${cap(5)}" fill="${H}"/><path d="M${50 - hw * 0.35},${top} Q${50 + hw * 0.5},${top + 2} ${50 + hw * 0.95},33 L${50 + hw},28 Q${50 + hw * 0.6},${top - 3} ${50 - hw * 0.35},${top} Z" fill="${hairHi}" opacity="0.35"/>`; break;
+        case 'wavy': front = `<path d="M${50 - hw - 1.5},44 C${50 - hw - 4},${top - 6} ${50 + hw + 4},${top - 6} ${50 + hw + 1.5},44 C${50 + hw * 0.8},28 ${50 + hw * 0.2},${top + 8} ${50 - hw * 0.5},${top + 9} C${50 - hw * 0.8},30 ${50 - hw - 0.5},34 ${50 - hw - 1.5},44 Z" fill="${H}"/>`; break;
+        case 'slick': front = `<path d="${cap(4)}" fill="${H}"/>` + [0, 1, 2].map(i => `<path d="M${50 - hw * 0.6 + i * 6},${top + 1} Q${50 + i * 4},${top - 3} ${50 + hw * 0.7},${top + 5 + i}" stroke="${hairHi}" stroke-width="0.8" opacity="0.35" fill="none"/>`).join(''); break;
+        case 'balding': front = `<path d="M${50 - hw - 0.6},41 C${50 - hw - 0.4},32 ${50 - hw * 0.75},28 ${50 - hw * 0.5},29 L${50 - hw * 0.62},40 Z M${50 + hw + 0.6},41 C${50 + hw + 0.4},32 ${50 + hw * 0.75},28 ${50 + hw * 0.5},29 L${50 + hw * 0.62},40 Z" fill="${hair}" opacity="0.85"/><ellipse cx="${50 - hw * 0.15}" cy="${top + 7}" rx="${hw * 0.45}" ry="3" fill="#ffffff" opacity="0.09"/>`; break;
     }
+    const headband = rnd() < 0.045 && !opts.plain && !balding && style !== 'bald' ? `<path d="M${50 - hw - 0.4},31 C${50 - hw * 0.4},26.5 ${50 + hw * 0.4},26.5 ${50 + hw + 0.4},31 L${50 + hw + 0.2},34.5 C${50 + hw * 0.4},30 ${50 - hw * 0.4},30 ${50 - hw - 0.2},34.5 Z" fill="${jersey[1]}"/>` : '';
+    const earring = rnd() < 0.07 && !opts.plain ? `<circle cx="${50 - hw - 1.2}" cy="50.5" r="1.1" fill="#e5e7eb"/>` : '';
 
     // --- Pilosité ---
+    const beardStyle = ageBucket === 0 && rnd() < 0.35 ? 0 : Math.floor(rnd() * 6);
     let beard = '';
-    if (beardStyle === 1) {                                   // moustache
-        beard = `<path d="M${50 - noseW},56.5 q${noseW},-3 ${noseW * 2},0 q-${noseW},2.5 -${noseW * 2},0 Z" fill="${hair}" opacity="0.9"/>`;
-    } else if (beardStyle === 2) {                            // bouc
-        beard = `<ellipse cx="50" cy="64" rx="5.5" ry="4.5" fill="${hair}" opacity="0.9"/>
-            <path d="M${50 - noseW},56.5 q${noseW},-2.5 ${noseW * 2},0 q-${noseW},2 -${noseW * 2},0 Z" fill="${hair}" opacity="0.9"/>`;
-    } else if (beardStyle === 3) {                            // barbe pleine
-        beard = `<path d="M${50 - hw * 0.96},46 C${50 - hw},62 ${50 - hw * 0.6},71 50,71
-            C${50 + hw * 0.6},71 ${50 + hw},62 ${50 + hw * 0.96},46
-            C${50 + hw * 0.8},58 ${50 - hw * 0.8},58 ${50 - hw * 0.96},46 Z" fill="${hair}" opacity="0.92"/>`;
-    } else if (beardStyle === 4) {                            // collier / chinstrap
-        beard = `<path d="M${50 - hw * 0.98},44 C${50 - hw * 0.98},64 ${50 - hw * 0.55},70.5 50,70.5
-            C${50 + hw * 0.55},70.5 ${50 + hw * 0.98},64 ${50 + hw * 0.98},44
-            C${50 + hw * 0.8},62 ${50 - hw * 0.8},62 ${50 - hw * 0.98},44 Z" fill="${hair}" opacity="0.75"/>`;
-    }
+    const stub = (op) => `<path d="M${50 - hw * 0.97},45 C${50 - hw * 0.95},60 ${50 - hw * 0.6},${chin + 0.5} 50,${chin + 0.5} C${50 + hw * 0.6},${chin + 0.5} ${50 + hw * 0.95},60 ${50 + hw * 0.97},45 C${50 + hw * 0.7},57 ${50 + lipW + 2},57 ${50 + lipW + 1},60 Q50,58.6 ${50 - lipW - 1},60 C${50 - lipW - 2},57 ${50 - hw * 0.7},57 ${50 - hw * 0.97},45 Z" fill="${hair}" opacity="${op}"/>`;
+    const must = `<path d="M${50 - lipW - 0.5},58.4 Q50,55.6 ${50 + lipW + 0.5},58.4 Q50,57.2 ${50 - lipW - 0.5},58.4 Z" fill="${hair}" opacity="0.9"/>`;
+    if (beardStyle === 1) beard = stub(0.18);                                   // barbe de trois jours
+    else if (beardStyle === 2) beard = must;                                    // moustache
+    else if (beardStyle === 3) beard = must + `<path d="M${50 - 4.5},${chin - 5} Q50,${chin + 1.2} ${50 + 4.5},${chin - 5} Q50,${chin - 2.5} ${50 - 4.5},${chin - 5} Z" fill="${hair}" opacity="0.9"/>`; // bouc
+    else if (beardStyle === 4) beard = stub(0.66) + must;                       // barbe pleine
+    else if (beardStyle === 5) beard = `<path d="M${50 - hw * 0.97},44 C${50 - hw * 0.96},62 ${50 - hw * 0.55},${chin + 0.6} 50,${chin + 0.6} C${50 + hw * 0.55},${chin + 0.6} ${50 + hw * 0.96},62 ${50 + hw * 0.97},44 C${50 + hw * 0.82},61 ${50 - hw * 0.82},61 ${50 - hw * 0.97},44 Z" fill="${hair}" opacity="0.68"/>`; // collier
 
-    const svg = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" class="${opts.className || 'w-full h-full'}" preserveAspectRatio="xMidYMax meet">
-  ${opts.plain ? '' : `<path d="M6,100 C9,84 24,77 37,74 L50,84 L63,74 C76,77 91,84 94,100 Z" fill="${jersey[0]}"/>
-  <path d="M37,74 L50,84 L63,74 L57,72 L50,78 L43,72 Z" fill="${jersey[1]}"/>`}
-  <path d="M41,60 h18 v13 q-9,6 -18,0 Z" fill="${shade}"/>
-  ${hairBack}
-  <path d="${head}" fill="${skin}"/>
-  <ellipse cx="${50 - hw - 1}" cy="46" rx="3.6" ry="5.4" fill="${skin}"/>
-  <ellipse cx="${50 + hw + 1}" cy="46" rx="3.6" ry="5.4" fill="${skin}"/>
-  <path d="M${50 - hw * 0.55},63 C${50 - hw * 0.3},68.5 ${50 + hw * 0.3},68.5 ${50 + hw * 0.55},63" fill="${shade}" opacity="0.25"/>
-  ${hairFront}
-  <path d="M${ex - eyeW * 0.9},${ey - 6 + browAngle * 0.4} q${eyeW * 0.9},-${2.5 + browThick * 0.3} ${eyeW * 1.8},${browAngle * 0.25}" stroke="${hair}" stroke-width="${browThick}" fill="none" stroke-linecap="round"/>
-  <path d="M${100 - ex - eyeW * 0.9},${ey - 6 + browAngle * 0.25} q${eyeW * 0.9},-${2.5 + browThick * 0.3} ${eyeW * 1.8},${browAngle * 0.4}" stroke="${hair}" stroke-width="${browThick}" fill="none" stroke-linecap="round"/>
-  <ellipse cx="${ex}" cy="${ey}" rx="${eyeW}" ry="${eyeW * 0.62}" fill="#f8fafc"/>
-  <ellipse cx="${100 - ex}" cy="${ey}" rx="${eyeW}" ry="${eyeW * 0.62}" fill="#f8fafc"/>
-  <circle cx="${ex}" cy="${ey}" r="${eyeW * 0.42}" fill="#1a1310"/>
-  <circle cx="${100 - ex}" cy="${ey}" r="${eyeW * 0.42}" fill="#1a1310"/>
-  <circle cx="${ex + 1}" cy="${ey - 1}" r="0.9" fill="#ffffff" opacity="0.85"/>
-  <circle cx="${101 - ex}" cy="${ey - 1}" r="0.9" fill="#ffffff" opacity="0.85"/>
-  <path d="M50,${ey + 2} L${50 - noseW * 0.5},${ey + 10} q${noseW * 0.5},2.2 ${noseW},0" stroke="${shade}" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M${50 - 6.5},59.5 q6.5,${mouthCurve} 13,0" stroke="${shade}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    // --- Yeux, sourcils, nez, bouche ---
+    const eye = (cx, flip) => {
+        const t = flip ? -eyeTilt : eyeTilt;
+        return `<path d="M${cx - eyeW},${ey + t * 0.5} Q${cx},${ey - eyeH * 1.15} ${cx + eyeW},${ey - t * 0.5} Q${cx},${ey + eyeH * 0.95} ${cx - eyeW},${ey + t * 0.5} Z" fill="#f4eee6"/>
+        <circle cx="${cx}" cy="${ey}" r="${eyeH * 0.98}" fill="${iris}"/><circle cx="${cx}" cy="${ey}" r="${eyeH * 0.45}" fill="#0a0605"/>
+        <circle cx="${cx + 0.9}" cy="${ey - 0.9}" r="0.75" fill="#fff" opacity="0.9"/>
+        <path d="M${cx - eyeW - 0.4},${ey + t * 0.5} Q${cx},${ey - eyeH * 1.3} ${cx + eyeW + 0.4},${ey - t * 0.5}" stroke="${deep}" stroke-width="1.15" fill="none" stroke-linecap="round"/>
+        <path d="M${cx - eyeW * 0.7},${ey + eyeH * 0.95} Q${cx},${ey + eyeH * 1.5} ${cx + eyeW * 0.7},${ey + eyeH * 0.95}" stroke="${shade}" stroke-width="0.7" opacity="0.6" fill="none"/>`;
+    };
+    const brow = (cx, flip) => {
+        const s = flip ? -1 : 1, y = ey - 6.2 - browLift;
+        return `<path d="M${cx - eyeW * 1.05 * s},${y + 1.2} Q${cx - eyeW * 0.2 * s},${y - browThick} ${cx + eyeW * 1.1 * s},${y + 0.4} Q${cx},${y - browThick * 0.15} ${cx - eyeW * 1.05 * s},${y + 1.2} Z" fill="${hair}" opacity="0.95"/>`;
+    };
+    const ny = ey + noseLen;
+    const nose = `<path d="M${50 - 1.2},${ey + 2} C${50 - 1.6},${ny - 5} ${50 - noseW},${ny - 2} ${50 - noseW},${ny} C${50 - noseW},${ny + 2.2} ${50 - 1.5},${ny + 1.8} 50,${ny + 2.2} C${50 + 1.5},${ny + 1.8} ${50 + noseW},${ny + 2.2} ${50 + noseW},${ny} C${50 + noseW},${ny - 2} ${50 + 1.6},${ny - 5} ${50 + 1.2},${ey + 2}" fill="${shade}" opacity="0.38"/>
+        <path d="M50.4,${ey + 3} L50.6,${ny - 3}" stroke="${light}" stroke-width="1.1" opacity="0.55" stroke-linecap="round"/>
+        <ellipse cx="${50 - noseW * 0.5}" cy="${ny + 0.6}" rx="1.25" ry="0.8" fill="${deep}" opacity="0.8"/><ellipse cx="${50 + noseW * 0.5}" cy="${ny + 0.6}" rx="1.25" ry="0.8" fill="${deep}" opacity="0.8"/>`;
+    const my = ny + 5.2;
+    const curve = mood < 0.25 ? 1.6 : mood > 0.8 ? -0.6 : 0.5;
+    const mouth = `<path d="M${50 - lipW},${my} Q${50 - lipW * 0.45},${my - lipFull} 50,${my - lipFull * 0.55} Q${50 + lipW * 0.45},${my - lipFull} ${50 + lipW},${my} Q50,${my + curve * 0.4} ${50 - lipW},${my} Z" fill="${lipCol}"/>
+        <path d="M${50 - lipW * 0.92},${my + 0.2} Q50,${my + lipFull * 1.25 + curve} ${50 + lipW * 0.92},${my + 0.2} Q50,${my + curve * 0.5} ${50 - lipW * 0.92},${my + 0.2} Z" fill="${lipLo}"/>
+        <path d="M${50 - lipW},${my} Q50,${my + curve} ${50 + lipW},${my}" stroke="${deep}" stroke-width="0.85" fill="none" stroke-linecap="round"/>
+        <ellipse cx="50" cy="${my + lipFull * 0.75}" rx="${lipW * 0.35}" ry="0.55" fill="#fff" opacity="0.12"/>`;
+    const lines = ageBucket >= 1 ? `<path d="M${50 - hw * 0.45},${top + 11} q${hw * 0.45},-1.6 ${hw * 0.9},0" stroke="${shade}" stroke-width="0.7" opacity="0.5" fill="none"/>` +
+        (ageBucket === 2 ? `<path d="M${50 - hw * 0.4},${top + 14} q${hw * 0.4},-1.2 ${hw * 0.8},0" stroke="${shade}" stroke-width="0.6" opacity="0.45" fill="none"/>
+        <path d="M${50 - noseW - 1.5},${ny + 1.5} q-2.2,4 -0.8,7.5 M${50 + noseW + 1.5},${ny + 1.5} q2.2,4 0.8,7.5" stroke="${shade}" stroke-width="0.8" opacity="0.5" fill="none"/>` : '') : '';
+
+    // --- Maillot ---
+    const shirt = opts.plain ? '' : `<path d="M4,100 C7,84 22,76.5 36.5,73.5 L50,82 L63.5,73.5 C78,76.5 93,84 96,100 Z" fill="url(#${u}j)"/>
+        <path d="M36.5,73.5 L50,82 L63.5,73.5 L59,72 L50,77.6 L41,72 Z" fill="${jersey[1]}"/>
+        <path d="M22,86 C26,92 27,96 27,100 M78,86 C74,92 73,96 73,100" stroke="#000" stroke-width="1.2" opacity="0.14" fill="none"/>`;
+
+        // Petits portraits (listes, compo, match) : cadrage serré tête + col, le visage
+    // gagne ~30 % de taille. Les grandes cartes et le manager gardent le buste entier.
+    const svg = `<svg viewBox="${opts.full ? '0 0 100 100' : '9 0 82 82'}" xmlns="http://www.w3.org/2000/svg" class="${opts.className || 'w-full h-full'}" preserveAspectRatio="xMidYMax meet">
+  <defs>
+    <radialGradient id="${u}s" cx="0.42" cy="0.36" r="0.72"><stop offset="0" stop-color="${light}"/><stop offset="0.62" stop-color="${skin}"/><stop offset="1" stop-color="${shade}"/></radialGradient>
+    <linearGradient id="${u}n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${deep}"/><stop offset="0.45" stop-color="${shade}"/></linearGradient>
+    <linearGradient id="${u}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hairHi}"/><stop offset="0.6" stop-color="${hair}"/></linearGradient>
+    <linearGradient id="${u}j" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${faceMix(jersey[0], '#ffffff', 0.12)}"/><stop offset="1" stop-color="${faceMix(jersey[0], '#000000', 0.25)}"/></linearGradient>
+  </defs>
+  ${shirt}
+  <path d="M40.5,58 h19 v15.5 q-9.5,6.5 -19,0 Z" fill="url(#${u}n)"/>
+  ${back}
+  <ellipse cx="${50 - hw - 1.2}" cy="46.5" rx="3.6" ry="5.6" fill="${skin}"/><ellipse cx="${50 + hw + 1.2}" cy="46.5" rx="3.6" ry="5.6" fill="${skin}"/>
+  <path d="M${50 - hw - 1.6},43.5 q1.6,3 0,6" stroke="${shade}" stroke-width="1" fill="none" opacity="0.6"/><path d="M${50 + hw + 1.6},43.5 q-1.6,3 0,6" stroke="${shade}" stroke-width="1" fill="none" opacity="0.6"/>
+  ${earring}
+  <path d="${head}" fill="url(#${u}s)"/>
+  ${cheeks}
+  <ellipse cx="${50 - hw * 0.15}" cy="${top + 10}" rx="${hw * 0.5}" ry="4" fill="#ffffff" opacity="0.10"/>
+  <ellipse cx="${50 - hw * 0.55}" cy="52" rx="${hw * 0.22}" ry="2.6" fill="${light}" opacity="0.45"/><ellipse cx="${50 + hw * 0.55}" cy="52" rx="${hw * 0.22}" ry="2.6" fill="${light}" opacity="0.30"/>
+  <path d="M${50 - hw + 1.2},38 C${50 - hw + 0.6},48 ${50 - hw * 0.8},58 ${50 - hw * 0.55},62" stroke="${light}" stroke-width="1.2" opacity="0.35" fill="none" stroke-linecap="round"/>
+  ${lines}
+  ${front}
+  ${headband}
+  ${brow(ex, false)}${brow(100 - ex, true)}
+  ${eye(ex, false)}${eye(100 - ex, true)}
+  ${nose}
   ${beard}
+  ${mouth}
 </svg>`.replace(/\s+/g, ' ');
 
     _FACE_CACHE.set(key, svg);
-    return svg;
+    return stamp(svg);
 }
 
 const PLAYER_AVATAR_SVG = `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full opacity-90 drop-shadow-lg"><path d="M50 15C38.95 15 30 23.95 30 35C30 46.05 38.95 55 50 55C61.05 55 70 46.05 70 35C70 23.95 61.05 15 50 15ZM23.5 65C15.49 65 9 71.49 9 79.5V95H91V79.5C91 71.49 84.51 65 76.5 65H23.5Z" fill="currentColor"/></svg>`;
@@ -7203,11 +8977,24 @@ const MANAGER_SUITS = {
 // ne rendra jamais le jeu pay-to-win — un joueur qui paie gagne du temps et de
 // l'allure, jamais des matchs.
 // ═══════════════════════════════════════════════════════════════════════════
+// MISE À JOUR (retour joueur) : en dehors des packs, crédits et gemmes ne servaient
+// presque à rien. Ils achètent maintenant de vrais SERVICES pour le club : argent de
+// sponsor (plafonné par saison), rapports de recrutement exacts, jeune d'académie en
+// plus. Toujours rien qui touche directement la note d'un joueur ou un résultat.
+// `gems` à la place de `cost` = article payé en gemmes ; `seasonCap` = achats par saison.
 const CREDIT_SHOP = [
+    { id: 'sponsor', cost: 700,  cat: 'club',       icon: 'coin',    label: 'Contrat de sponsor',
+      desc: "Un sponsor verse deux journées de salaires au budget du club.", money: 2, seasonCap: 2 },
+    { id: 'scout3',  cost: 350,  cat: 'club',       icon: 'vision',   label: 'Rapport de recrutement',
+      desc: "Vos recruteurs dévoilent les vraies notes des 3 joueurs les plus intéressants du marché." },
+    { id: 'youth',   cost: 400,  cat: 'club',       icon: 'academy',  label: 'Journée de détection',
+      desc: "Un jeune talent de plus rejoint votre académie (même niveau que l'académie).", seasonCap: 3 },
+    { id: 'big_sponsor', gems: 120, cat: 'club',    icon: 'coin',    label: 'Grand partenaire',
+      desc: "Un partenaire majeur verse six journées de salaires au budget du club.", money: 6, seasonCap: 1 },
     { id: 'reroll',  cost: 200,  cat: 'confort',    icon: 'renew',    label: 'Relancer les objectifs',
       desc: "Tire trois nouveaux objectifs hebdomadaires." },
     { id: 'scout',   cost: 150,  cat: 'confort',    icon: 'vision',   label: 'Révéler un joueur',
-      desc: "Dévoile les statistiques d'un joueur non supervisé du marché." },
+      desc: "Dévoile la vraie note du joueur le plus intéressant du marché." },
     { id: 'suit_ivoire', cost: 900,  cat: 'style', icon: 'captain', label: 'Tenue Ivoire',    desc: "Costume ivoire, cravate dorée.",     unlock: 'ivoire' },
     { id: 'suit_sable',  cost: 900,  cat: 'style', icon: 'captain', label: 'Tenue Sable',     desc: "Costume sable, col mao.",            unlock: 'sable'  },
     { id: 'suit_nuit',   cost: 1200, cat: 'style', icon: 'captain', label: 'Tenue Bleu nuit', desc: "Bleu nuit, pochette rouge.",         unlock: 'nuit'   },
@@ -7273,8 +9060,11 @@ const CREDIT_SHOP = [
 // Emplacements publicitaires. `reward` = crédits versés, `cap` = nombre de
 // visionnages autorisés par jour (protège le joueur d'une boucle sans fin et
 // protège l'économie du jeu d'une inflation de crédits).
+// `money` = argent versé au BUDGET DU CLUB, en journées de salaires (voir sponsorAmount).
+// Une vidéo est gratuite pour le joueur : c'est le levier qui fait vraiment cliquer.
 const AD_PLACEMENTS = {
-    postMatch:  { reward: 50,  cap: 4, label: "Débrief d'après-match" },
+    sponsor:    { reward: 0,   money: 1,   cap: 3, label: 'Prime de sponsor' },
+    postMatch:  { reward: 50,  money: 0.5, cap: 4, label: "Débrief d'après-match" },
     dailyBoost: { reward: 0,   cap: 1, label: 'Doubler la récompense du jour' },
     reroll:     { reward: 0,   cap: 2, label: 'Relancer les objectifs' },
     scout:      { reward: 0,   cap: 3, label: 'Révéler un joueur' },
@@ -7364,7 +9154,10 @@ const PLAYER_PACKS = [
 // gros : c'est volontaire, c'est le ressort classique du "pack unique").
 PLAYER_PACKS.forEach(p => IAP_CATALOG.push({
     sku: p.sku, type: 'consumable', credits: 0, label: p.label, price: p.price, tag: p.tag,
-    desc: p.desc + ' ' + t("(achat direct en argent réel, sans passer par les gemmes)")
+    // Pas de mention « achat en argent réel, sans passer par les gemmes » :
+    // le prix sur le bouton le dit déjà, et la justification sonnait faux
+    // (retour testeur, déc. 2026).
+    desc: p.desc
 }));
 
 // ── ROUE DE LA FORTUNE ────────────────────────────────────────────────────
@@ -7405,11 +9198,12 @@ function wheelOddsPercent() {
 // de l'année — tous les joueurs voient la même offre le même jour, sans
 // avoir besoin d'un serveur. Toujours du confort (gemmes + crédits bonus),
 // affiché avec un prix de référence barré pour marquer la remise.
+// Chaque offre est un produit Play distinct (flash_1 à flash_4) : un produit Play n'a qu'un seul prix.
 const FLASH_OFFERS = [
-    { gems: 150, bonusCredits: 300, price: '1,49 €', refPrice: '2,49 €', label: 'Lot Flash — Gemmes + crédits' },
-    { gems: 320, bonusCredits: 0,   price: '2,99 €', refPrice: '4,79 €', label: 'Lot Flash — Gemmes doublées' },
-    { gems: 90,  bonusCredits: 500, price: '0,99 €', refPrice: '1,99 €', label: 'Lot Flash — Découverte' },
-    { gems: 500, bonusCredits: 400, price: '4,49 €', refPrice: '7,99 €', label: 'Lot Flash — Grand format' }
+    { sku: 'flash_1', gems: 150, bonusCredits: 300, price: '1,49 €', refPrice: '2,49 €', label: 'Lot Flash — Gemmes + crédits' },
+    { sku: 'flash_2', gems: 320, bonusCredits: 0,   price: '2,99 €', refPrice: '4,79 €', label: 'Lot Flash — Gemmes doublées' },
+    { sku: 'flash_3', gems: 90,  bonusCredits: 500, price: '0,99 €', refPrice: '1,99 €', label: 'Lot Flash — Découverte' },
+    { sku: 'flash_4', gems: 500, bonusCredits: 400, price: '4,49 €', refPrice: '7,99 €', label: 'Lot Flash — Grand format' }
 ];
 function getTodayFlashOffer() {
     const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
@@ -7419,6 +9213,35 @@ function getTodayFlashOffer() {
 // crédits bonus) est recalculé au moment de l'achat via getTodayFlashOffer(),
 // pas figé ici, puisqu'il change chaque jour.
 IAP_CATALOG.push({ sku: 'flash_daily', type: 'consumable', credits: 0, gems: 0, label: 'Offre Flash du jour' });
+FLASH_OFFERS.forEach(o => IAP_CATALOG.push({ sku: o.sku, type: 'consumable', credits: 0, gems: 0, label: o.label, price: o.price, flash: true }));
+
+// ── PRIX RÉELS DE GOOGLE PLAY ──────────────────────────────────────────────
+// Les prix écrits ci-dessus (en euros) ne sont qu'indicatifs. Au démarrage, le natif
+// envoie les vrais prix de la Play Console, dans la monnaie du joueur : on les inscrit
+// partout (catalogue, packs de gemmes, packs de joueurs, offres flash) pour que le
+// prix affiché soit TOUJOURS celui que Google facturera.
+function applyStorePrices(map) {
+    if (!map) return;
+    const fmt = (micros, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: cur === 'XOF' || cur === 'XAF' ? 0 : 2 }).format(micros / 1e6); } catch (e) { return null; } };
+    IAP_CATALOG.forEach(it => {
+        const p = map[it.sku]; if (!p || !p.f) return;
+        if (it.type === 'sub') {
+            const old = it.price;
+            it.price = p.f + '/' + t('mois');
+            if (it.desc && old) it.desc = it.desc.split(String(old).replace('/mois', '')).join(p.f);
+        } else it.price = p.f;
+    });
+    (typeof GEM_PACKS !== 'undefined' ? GEM_PACKS : []).forEach(g => { const p = map[g.sku]; if (p && p.f) g.price = p.f; });
+    (typeof PLAYER_PACKS !== 'undefined' ? PLAYER_PACKS : []).forEach(k => { const p = map[k.sku]; if (p && p.f) k.price = p.f; });
+    FLASH_OFFERS.forEach(o => {
+        const p = map[o.sku]; if (!p || !p.f) return;
+        const eur = parseFloat(String(o.price).replace(',', '.')), ref = parseFloat(String(o.refPrice).replace(',', '.'));
+        o.price = p.f;
+        // prix « barré » recalculé dans la même monnaie, même remise qu'en euros
+        const r = eur > 0 && ref > 0 && p.m ? fmt(p.m * ref / eur, p.c) : null;
+        o.refPrice = r || '';
+    });
+}
 
 // ── PASS DE SAISON ─────────────────────────────────────────────────────────
 // Deux pistes parallèles alimentées par les points de carrière que le joueur
@@ -7467,6 +9290,16 @@ const Monet = {
         this._pending = null;
         if (p && p.placement === placement) p.resolve(true);
     },
+    // La vidéo vient de finir de charger : les boutons absents ou grisés à l'écran s'activent.
+    onAdLoaded() {
+        try {
+            const a = window.app; if (!a || !a.userClubName) return;
+            const vu = id => { const v = document.getElementById(id); return v && !v.classList.contains('hidden-view'); };
+            if (vu('view-shop')) a.renderShop();
+            if (vu('view-awards')) a.renderAwards();
+            window.Ads26 && Ads26.ready();
+        } catch (e) {}
+    },
     onAdFailed(placement) {
         const p = this._pending;
         this._pending = null;
@@ -7497,6 +9330,11 @@ const Monet = {
             try { b.purchase(sku); }
             catch (e) { console.warn('[Monet] purchase a échoué', e); this._pendingBuy = null; resolve({ ok: false, token: null }); }
         });
+    },
+    // Vrais prix de la Play Console (monnaie du joueur), envoyés par le natif au démarrage
+    onPrices(json) {
+        try { this.prices = typeof json === 'string' ? JSON.parse(json) : json; applyStorePrices(this.prices); } catch (e) { console.warn('[Monet] prix', e); return; }
+        try { const a = window.app; if (a) { const v = document.getElementById('view-shop'); if (v && !v.classList.contains('hidden-view') && a.renderShop) a.renderShop(); a.renderShopNudges && a.renderShopNudges(); } } catch (e) {}
     },
     onPurchase(sku, ok, token) {
         const p = this._pendingBuy;
@@ -7673,13 +9511,27 @@ function managerSuitSVG(styleKey) {
 // de l'écran de création) ; `age` fait varier cheveux gris et calvitie.
 function managerPortraitSVG(name, styleKey, opts = {}) {
     const variant = opts.variant || 0;
+    // Teint : choisi au bouton « Visage » (opts.skin), sinon celui du pays du championnat
+    // (retour joueurs, déc. 2026 : un coach toujours à la peau foncée, même au Maroc ou en Égypte).
+    let band = opts.skin;
+    try {   // votre coach : le teint choisi à la création, sur tous les écrans
+        const m = typeof app !== 'undefined' && app && app.manager;
+        if (band == null && m && m.skinBand != null && (m.faceVariant || 0) === variant && (name === m.name || name === 'Coach')) band = m.skinBand;
+    } catch (e) {}
+    if (band == null) {
+        let lid = opts.nat;
+        try { if (!lid && typeof app !== 'undefined' && app) lid = app.userLeagueId || (document.getElementById('setup-league') || {}).value; } catch (e) {}
+        band = FACE_NORTH.has(lid) ? 2 : FACE_MID.has(lid) ? 1 : 0;
+    }
     const fakeHead = {
         id: 'mgr_' + (name || 'coach') + '_' + variant,
         name: name || 'coach',
         age: opts.age || 46,
-        position: 'MIL'
+        position: 'MIL',
+        nationality: { nat: band === 2 ? 'MAR' : band === 1 ? 'SUD' : 'CIV' },
+        skinBand: band
     };
-    const face = playerFaceSVG(fakeHead, { plain: true, className: 'absolute inset-0 w-full h-full' });
+    const face = playerFaceSVG(fakeHead, { plain: true, full: true, className: 'absolute inset-0 w-full h-full' });
     return `<div class="relative ${opts.className || 'w-full h-full'}">${managerSuitSVG(styleKey)}${face}</div>`;
 }
 
@@ -7879,6 +9731,62 @@ function statGrid(p, known = true) {
 // opts : known (attributs visibles), club (écusson), sub (ligne sous la carte),
 //        badges (étiquettes en haut), foot (boutons sous la carte), click.
 // ═══════════════════════════════════════════════════════════════════════════
+// Feuille de style de l'ouverture de pack (injectée une fois). Charte stricte :
+// orange #f97316, ui-900/800/700, Teko — aucune bordure, la séparation se fait
+// par la lumière et les fonds.
+function ensurePackRevealCSS() {
+    if (document.getElementById('pkx-css')) return;
+    const s = document.createElement('style');
+    s.id = 'pkx-css';
+    s.textContent = `
+.pkx{position:fixed;inset:0;z-index:150;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent}
+.pkx-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,rgba(249,115,22,calc(var(--glow)*.55)) 0,#111827 38%,#0a0e17 75%) #111827;animation:pkxBg 3s ease-in-out infinite alternate}
+@keyframes pkxBg{to{filter:brightness(1.25)}}
+.pkx-beams{position:absolute;left:50%;top:46%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;opacity:.18;background:repeating-conic-gradient(from 0deg,rgba(249,115,22,.9) 0 6deg,transparent 6deg 22deg);animation:pkxSpin 16s linear infinite;transition:opacity .5s;-webkit-mask:radial-gradient(circle,#000 0,transparent 42%);mask:radial-gradient(circle,#000 0,transparent 42%)}
+.pkx.is-elite .pkx-beams{opacity:.55;animation-duration:6s}
+@keyframes pkxSpin{to{transform:rotate(360deg)}}
+.pkx-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.pkx-flash.on{animation:pkxFlash .55s ease-out}
+@keyframes pkxFlash{0%{opacity:.9}100%{opacity:0}}
+.pkx-skip{position:absolute;top:14px;right:16px;z-index:3;padding:6px 14px;border-radius:999px;background:rgba(31,41,55,.8);color:#cbd5e1;font:700 10px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.pkx-stage{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;min-height:62vh;width:100%}
+.pkx-hint{position:relative;z-index:2;margin-top:10px;min-height:16px;color:#94a3b8;font:700 11px Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;animation:pkxPulse 1.4s ease-in-out infinite}
+@keyframes pkxPulse{50%{opacity:.45}}
+.pkx-pack{position:relative;width:min(44vw,190px);aspect-ratio:3/4.3;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(160deg,#f97316 0%,#ea580c 38%,#7c2d12 100%);box-shadow:0 0 calc(60px*var(--glow)*2) rgba(249,115,22,var(--glow)),0 24px 50px rgba(0,0,0,.6);animation:pkxFloat 2.4s ease-in-out infinite;cursor:pointer}
+@keyframes pkxFloat{50%{transform:translateY(-10px) rotate(-1.5deg)}}
+.pkx-pack-shine{position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.45) 50%,transparent 60%);animation:pkxShine 2.6s ease-in-out infinite}
+@keyframes pkxShine{0%{transform:translateX(-60%)}60%,100%{transform:translateX(60%)}}
+.pkx-pack-brand{position:relative;font:700 44px/1 Teko,sans-serif;color:#fff;letter-spacing:.02em;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+.pkx-pack-brand b{color:#0a0e17}
+.pkx-pack-name{position:relative;font:600 20px/1 Teko,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.06em}
+.pkx-pack-count{position:relative;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(10,14,23,.45);color:#fff;font:700 10px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.pkx-pack.shake{animation:pkxShake .9s cubic-bezier(.36,.07,.19,.97) both}
+@keyframes pkxShake{0%{transform:scale(1)}20%{transform:scale(1.04) rotate(-4deg)}35%{transform:scale(1.06) rotate(5deg)}50%{transform:scale(1.08) rotate(-6deg)}65%{transform:scale(1.1) rotate(7deg)}80%{transform:scale(1.13) rotate(-8deg)}100%{transform:scale(1.18) rotate(0)}}
+.pkx-pack.burst{animation:pkxBurst .5s ease-in forwards}
+@keyframes pkxBurst{to{transform:scale(1.9);opacity:0;filter:brightness(3)}}
+.pkx-sparks{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.pkx-sparks i{position:absolute;width:8px;height:8px;margin:-4px;border-radius:50%;background:#f97316;box-shadow:0 0 10px #f97316,0 0 3px #fff;transform:scale(var(--s));animation:pkxSpark 1.1s cubic-bezier(.15,.7,.3,1) var(--d) forwards}
+.pkx-sparks i:nth-child(3n){background:#fff;width:5px;height:5px}
+@keyframes pkxSpark{to{transform:translate(var(--x),var(--y)) scale(0);opacity:0}}
+.pkx-walk{display:flex;flex-direction:column;align-items:center;gap:18px}
+.pkx-chip{opacity:0;transform:translateY(24px) scale(.7);transition:all .45s cubic-bezier(.2,1.4,.4,1);color:#fff;text-align:center}
+.pkx-chip.on{opacity:1;transform:none}
+.pkx-flag{font:600 38px/1 Teko,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#e2e8f0}
+.pkx-flag:empty{display:none}
+.pkx-pos{font:700 34px/1 Teko,sans-serif;letter-spacing:.1em;padding:4px 18px;border-radius:10px;background:rgba(31,41,55,.85)}
+.pkx-ovr{font:700 92px/0.9 Teko,sans-serif;color:#f97316;text-shadow:0 0 24px rgba(249,115,22,.7);font-variant-numeric:tabular-nums}
+.pkx-card{width:min(62vw,250px);animation:pkxFlip .7s cubic-bezier(.2,1.2,.4,1) both;filter:drop-shadow(0 0 22px rgba(249,115,22,.55))}
+.pkx-card.lv3{filter:drop-shadow(0 0 40px rgba(249,115,22,.95)) drop-shadow(0 0 8px #fff)}
+.pkx-card .pcd{width:100%}
+@keyframes pkxFlip{0%{transform:perspective(900px) rotateY(100deg) scale(.55);opacity:0}60%{opacity:1}100%{transform:perspective(900px) rotateY(0) scale(1)}}
+.pkx-sum{position:relative;z-index:2;width:100%;display:flex;align-items:flex-end;justify-content:center;animation:pkxUp .35s ease-out}
+@media (min-width:640px){.pkx-sum{align-items:center}}
+@keyframes pkxUp{from{transform:translateY(30px);opacity:0}}
+@media (orientation:landscape) and (max-height:500px){.pkx-stage{min-height:70vh}.pkx-pack{width:min(24vw,150px)}.pkx-card{width:min(30vw,200px)}.pkx-ovr{font-size:72px}.pkx-flag{font-size:30px}.pkx-walk{gap:10px}}
+@media (prefers-reduced-motion:reduce){.pkx-beams,.pkx-bg,.pkx-pack,.pkx-pack-shine{animation:none}}`;
+    document.head.appendChild(s);
+}
+
 function playerCardHTML(p, opts = {}) {
     const known = opts.known !== false;
     const ovr = p.ovr || 0;
@@ -7898,12 +9806,12 @@ function playerCardHTML(p, opts = {}) {
             <i class="pcd-deco"></i>
             ${opts.badges ? `<div class="pcd-badges">${opts.badges}</div>` : ''}
             <div class="pcd-side">
-                <b class="pcd-ovr">${known ? ovr : '?'}</b>
+                <b class="pcd-ovr${!known && opts.ovrLabel ? ' is-range' : ''}">${known ? ovr : (opts.ovrLabel || '?')}</b>
                 <span class="pcd-pos">${pos}</span>
                 ${nat ? `<i class="pcd-sep"></i><span class="pcd-flag" title="${nat.name || ''}">${nat.flag || nat.nat || ''}</span>` : ''}
                 ${crest ? `<i class="pcd-sep"></i><span class="pcd-crest">${crest}</span>` : ''}
             </div>
-            <div class="pcd-face">${playerFaceSVG(p)}</div>
+            <div class="pcd-face">${playerFaceSVG(p, { full: true })}</div>
             <div class="pcd-name">${last}</div>
             <div class="pcd-stats"><div>${stats.slice(0, 3).join('')}</div><div>${stats.slice(3).join('')}</div></div>
             ${opts.sub ? `<div class="pcd-sub">${opts.sub}</div>` : ''}
@@ -9019,19 +10927,19 @@ const CAMPUS_FACILITIES = [
 // ═══════════════════════════════════════════════════════════════════════════
 const GOAL_CELEBRATIONS = [
     { id: 'classic',     label: 'Classique',      tier: 'free',    cost: 0,
-      ic: 'ball',     color: '#f97316', tpl: p => `BUT DE ${p.toUpperCase()} !` },
+      ic: 'ball',     color: '#f97316', tpl: p => tf('BUT DE {p} !', { p: p.toUpperCase() }) },
     { id: 'sprint',      label: 'Sprint au coin',  tier: 'credits', cost: 250,
-      ic: 'boot',     color: '#22c55e', tpl: p => `${p} s'élance vers le corner !` },
+      ic: 'boot',     color: '#22c55e', tpl: p => tf("{p} s'élance vers le corner !", { p }) },
     { id: 'knee_slide',  label: 'Glissade',        tier: 'credits', cost: 500,
-      ic: 'encourage',color: '#38bdf8', tpl: p => `${p} glisse sur les genoux !` },
+      ic: 'encourage',color: '#38bdf8', tpl: p => tf('{p} glisse sur les genoux !', { p }) },
     { id: 'ultras',      label: 'Virage en fusion',tier: 'credits', cost: 900,
-      ic: 'fire',     color: '#ef4444', tpl: p => `Le stade explose pour ${p} !` },
+      ic: 'fire',     color: '#ef4444', tpl: p => tf('Le stade explose pour {p} !', { p }) },
     { id: 'fireworks',   label: 'Feu d\'artifice',  tier: 'gems',    cost: 120,
-      ic: 'fire',     color: '#facc15', tpl: p => `${p} embrase le stade !` },
+      ic: 'fire',     color: '#facc15', tpl: p => tf('{p} embrase le stade !', { p }) },
     { id: 'legend',      label: 'Statut de légende',tier: 'gems',   cost: 200,
-      ic: 'medal',    color: '#7dd3fc', tpl: p => `${p} entre dans la légende !` },
+      ic: 'medal',    color: '#7dd3fc', tpl: p => tf('{p} entre dans la légende !', { p }) },
     { id: 'continental', label: 'Nuit continentale',tier: 'gems',   cost: 260,
-      ic: 'trophy',   color: '#38bdf8', tpl: p => `${p} illumine la soirée continentale !` }
+      ic: 'trophy',   color: '#38bdf8', tpl: p => tf('{p} illumine la soirée continentale !', { p }) }
 ];
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -9324,6 +11232,13 @@ const PLAYER_NATIONS = {
 };
 // Tirer une nationalité pour un joueur d'une ligue donnée
 function randomNationality(lid) {
+    // Appelé avec une RÉGION (« francophone ») au lieu d'un championnat par
+    // les packs et l'académie : le joueur n'avait alors aucun pays (🌍 « — »).
+    // On tire un championnat de cette région pour lui en donner un vrai.
+    if (!PLAYER_NATIONS[lid] && typeof LEAGUES !== 'undefined') {
+        const same = LEAGUES.filter(l => l.region === lid && PLAYER_NATIONS[l.id]);
+        if (same.length) lid = same[Math.floor(Math.random() * same.length)].id;
+    }
     const pool = PLAYER_NATIONS[lid];
     if (!pool) return { nat: lid || 'AFR', flag: '🌍', name: '—' };
     if (Math.random() < pool.homeW) return pool.home;
@@ -9649,8 +11564,35 @@ class Generator {
 // et lit ce cache de facon synchrone, exactement comme avant.
 // localStorage reste utilise en secours si IndexedDB est indisponible, et les
 // anciennes sauvegardes y sont automatiquement recuperees puis migrees.
+// Réponses du sélecteur de fichiers Android (MainActivity) pour l'export / l'import.
+window.AECMSave = {
+    onExported(ok, raison) {
+        if (typeof app === 'undefined' || !app) return;
+        if (ok) app.showNotification(t('Carrière exportée. Gardez ce fichier : il permet de la reprendre sur un autre téléphone ou après une réinstallation.'), 'info');
+        else if (raison !== 'annule') app.showNotification(t("L'export a échoué."), 'error');
+    },
+    onImported(ok) {
+        if (typeof app === 'undefined' || !app || !ok) return;
+        let texte = null;
+        try { texte = window.AndroidBridge.takeImportedSave(); } catch (e) {}
+        if (!texte) { app.showNotification(t('Lecture du fichier impossible.'), 'error'); return; }
+        app.importCareerText(texte);
+    }
+};
+
 const SaveStore = {
-    KEY: 'AECM_Save',
+    // DEUX EMPLACEMENTS (1.0.53, slots26.js) : la carrière 1 garde les clés d'origine (aucune
+    // migration), la carrière 2 a les siennes. L'emplacement actif est choisi avant le démarrage.
+    SLOT: (() => { try { return localStorage.getItem('AECM_SLOT') === '2' ? 2 : 1; } catch (e) { return 1; } })(),
+    get KEY() { return this.SLOT === 2 ? 'AECM_Save_2' : 'AECM_Save'; },
+    get SNAP_INDEX() { return this.SLOT === 2 ? 'AECM_Snapshots_2' : 'AECM_Snapshots'; },
+    // résumé de la carrière (club, saison, date) lisible sans ouvrir la sauvegarde
+    writeMeta() {
+        try {
+            const a = window.app; if (!a || !a.userClubName) return;
+            localStorage.setItem('AECM_SlotMeta_' + this.SLOT, JSON.stringify({ club: a.userClubName, season: a.currentSeason || 1, league: a.userLeagueId || '', t: Date.now() }));
+        } catch (e) {}
+    },
     DB: 'AECM', TABLE: 'saves',
     cache: null,          // contenu lu au demarrage, sert de source synchrone
     idbOk: false,
@@ -9668,40 +11610,88 @@ const SaveStore = {
         });
     },
 
-    idbGet() {
-        return this.open().then(db => new Promise((resolve, reject) => {
-            const tx = db.transaction(this.TABLE, 'readonly');
-            const rq = tx.objectStore(this.TABLE).get(this.KEY);
-            rq.onsuccess = () => resolve(rq.result || null);
-            rq.onerror = () => reject(rq.error);
-        }));
-    },
+    // ── SAUVEGARDE SÛRE (26 déc. 2026) ──────────────────────────────────────
+    // Avant : une seule copie dans IndexedDB, réécrite sur place, et une copie localStorage que le
+    // navigateur n'écrit sur le disque qu'avec retard (5 Mo). Appli tuée au mauvais moment : la
+    // copie principale illisible, le jeu repartait sans rien dire de la vieille copie (vu en test :
+    // retour de la journée 32 à la journée 12) et l'écrasait. Désormais : deux copies datées (A et B)
+    // écrites à tour de rôle, donc la précédente est toujours intacte ; à la lecture, la plus récente
+    // gagne ; écritures une par une, forcées sur le disque (durability: 'strict').
+    get KEY_B() { return this.KEY + '_b'; },
+    pending: null, chain: Promise.resolve(), nextKey: null, goodWrites: 0,
 
-    idbPut(value) {
-        return this.open().then(db => new Promise((resolve, reject) => {
-            const tx = db.transaction(this.TABLE, 'readwrite');
-            tx.objectStore(this.TABLE).put(value, this.KEY);
+    db() {
+        if (!this._db) {
+            this._db = this.open().then(db => {
+                db.onclose = db.onversionchange = () => { try { db.close(); } catch (e) {} this._db = null; };
+                return db;
+            });
+            this._db.catch(() => { this._db = null; });
+        }
+        return this._db;
+    },
+    idbWrite(fn) {
+        return this.db().then(db => new Promise((resolve, reject) => {
+            let tx;
+            try { tx = db.transaction(this.TABLE, 'readwrite', { durability: 'strict' }); }
+            catch (e) { this._db = null; return reject(e); }
+            fn(tx.objectStore(this.TABLE));
             tx.oncomplete = () => resolve(true);
-            tx.onerror = () => reject(tx.error);
+            tx.onerror = tx.onabort = () => reject(tx.error || new Error('écriture interrompue'));
         }));
     },
+    // une copie : { t, json } ; avant cette version, le texte seul (t = 0)
+    idbRecord(key) {
+        return this.idbGetKey(key).then(v => !v ? null
+            : typeof v === 'string' ? { t: 0, json: v, key }
+            : (v && 't' in v) ? { t: v.t || 0, json: v.json || null, key } : null).catch(() => null);
+    },
+    // les écritures passent l'une après l'autre ; si plusieurs attendent, seule la dernière compte
+    pump() {
+        this.chain = this.chain.then(() => {
+            const p = this.pending;
+            if (!p) return;
+            this.pending = null;
+            const key = this.nextKey || p.key;
+            return this.idbWrite(st => st.put({ t: p.t, json: p.json }, key)).then(() => {
+                this.nextKey = key === p.key ? p.keyB : p.key;
+                // les deux copies sont bonnes : l'ancienne copie localStorage, en retard, ne doit plus servir
+                if (++this.goodWrites === 2) try { localStorage.removeItem(p.key); } catch (e) {}
+            }).catch(e => {
+                console.error('[sauvegarde] IndexedDB :', e);
+                try { localStorage.setItem(p.key, p.json); } catch (x) {}
+            });
+        });
+        return this.chain;
+    },
+    // à attendre avant de recharger la page
+    flush() { return Promise.race([this.chain, new Promise(r => setTimeout(r, 8000))]); },
 
     // Appelee avant le demarrage du jeu. Elle remplit le cache memoire.
     prime() {
         let local = null;
         try { local = localStorage.getItem(this.KEY); } catch (e) {}
-        return this.idbGet().then(fromIdb => {
+        const key = this.KEY, keyB = this.KEY_B;
+        return this.db().then(() => Promise.all([this.idbRecord(key), this.idbRecord(keyB), this.loadSnapIndex()])).then(([a, b]) => {
             this.idbOk = true;
-            if (fromIdb) { this.cache = fromIdb; this.loadSnapIndex(); return 'indexedDB'; }
-            if (local) {
-                // MIGRATION : une partie commencee avant ce changement est
-                // recopiee dans IndexedDB, sans rien perdre ni demander.
-                this.cache = local;
-                this.loadSnapIndex();
-                return this.idbPut(local).then(() => 'migration depuis localStorage');
+            const best = a && b ? (b.t > a.t ? b : a) : (a || b);
+            if (best) {
+                this.cache = best.json;
+                this.nextKey = best.key === key ? keyB : key;      // on écrit d'abord sur la plus ancienne
+                return best.json ? 'indexedDB' : 'aucune sauvegarde';
             }
-            this.cache = null;
-            return 'aucune sauvegarde';
+            // Aucune des deux copies : le point de restauration le plus récent, ou la copie
+            // localStorage (partie d'avant IndexedDB), selon celle qui va le plus loin.
+            const snap = (this.snapIndex || [])[0];
+            return (snap ? this.restore(snap.id).catch(() => null) : Promise.resolve(null)).then(sj => {
+                const far = j => { try { const d = JSON.parse(j); return (d.currentSeason || 1) * 1000 + (d.matchday || 0); } catch (e) { return -1; } };
+                const pick = !local ? sj : !sj ? local : far(sj) > far(local) ? sj : local;
+                this.cache = pick || null;
+                this.nextKey = key;
+                if (!pick) return 'aucune sauvegarde';
+                this.pending = { t: Date.now(), json: pick, key, keyB };
+                return this.pump().then(() => 'récupération');
+            });
         }).catch(() => {
             // IndexedDB indisponible (navigateur ancien, mode prive) :
             // on continue avec localStorage, comme avant.
@@ -9715,11 +11705,10 @@ const SaveStore = {
 
     write(json) {
         this.cache = json;
+        this.writeMeta();
         if (this.idbOk) {
-            this.idbPut(json).catch(e => console.error('[sauvegarde] IndexedDB :', e));
-            // Copie de secours tant qu'elle tient : elle permet de recuperer la
-            // partie si IndexedDB est vide (navigation privee, effacement).
-            try { localStorage.setItem(this.KEY, json); } catch (e) {}
+            this.pending = { t: Date.now(), json, key: this.KEY, keyB: this.KEY_B };
+            this.pump();
             return true;
         }
         try { localStorage.setItem(this.KEY, json); return true; }
@@ -9736,7 +11725,6 @@ const SaveStore = {
     // joueur, aucun fichier, aucun compte — et ca fonctionne aussi en WebView
     // Android, donc la migration ne cassera rien.
     SNAP_MAX: 6,
-    SNAP_INDEX: 'AECM_Snapshots',
 
     idbGetKey(cle) {
         return this.open().then(db => new Promise((resolve, reject) => {
@@ -9791,11 +11779,15 @@ const SaveStore = {
 
     clear() {
         this.cache = null;
-        try { localStorage.removeItem(this.KEY); } catch (e) {}
-        if (this.idbOk) this.open().then(db => {
-            const tx = db.transaction(this.TABLE, 'readwrite');
-            tx.objectStore(this.TABLE).delete(this.KEY);
-        }).catch(() => {});
+        try { localStorage.removeItem(this.KEY); localStorage.removeItem('AECM_SlotMeta_' + this.SLOT); } catch (e) {}
+        this.pending = null;
+        if (this.idbOk) {
+            // une marque « effacée » (json: null) : les points de restauration restent disponibles,
+            // mais ne ramènent pas tout seuls la partie que le joueur vient d'effacer
+            const key = this.KEY, keyB = this.KEY_B, t = Date.now();
+            this.chain = this.chain.then(() => this.idbWrite(st => { st.put({ t, json: null }, key); st.delete(keyB); }))
+                .then(() => { this.nextKey = keyB; }).catch(() => {});
+        }
     }
 };
 
@@ -9964,12 +11956,10 @@ class GameManager {
             // --- CAS 2 : NOUVELLE PARTIE (Pas de sauvegarde) ---
             // Aucune sauvegarde ne porte la langue ici : on relit le dernier
             // choix fait sur l'écran de création (voir setSetupLanguage),
-            // sinon la langue du navigateur si on la gère, sinon le français.
+            // sinon la première langue du téléphone gérée, sinon l'anglais.
             try {
                 const stored = localStorage.getItem('aecm_lang');
-                const navLang = (navigator.language || '').slice(0, 2);
-                this.lang = (stored && I18N[stored]) ? stored
-                          : (I18N[navLang] ? navLang : (this.lang || 'fr'));
+                this.lang = (stored && I18N[stored]) ? stored : detectDeviceLang();
             } catch (e) {}
             applyLanguage(this.lang || 'fr'); // pose lang/dir sur <html> dès le départ
             applyTheme(this.theme || 'dark');
@@ -10003,6 +11993,9 @@ class GameManager {
                 selLeague.innerHTML = ""; // On vide avant de remplir
                 LEAGUES.forEach(l => selLeague.innerHTML += `<option value="${l.id}">${t(l.name)}</option>`);
                 
+                const homeLg = detectHomeLeague();
+                if (LEAGUES.some(l => l.id === homeLg)) selLeague.value = homeLg;
+
                 // 3. On force l'affichage des clubs de la première ligue sélectionnée
                 this.updateSetupClubs();
                 // 3b. Aperçus visuels : portrait du coach + écusson du club
@@ -10026,6 +12019,7 @@ class GameManager {
         const selClub = document.getElementById('setup-club');
         selClub.innerHTML = league.clubs.map(c => `<option value="${c}">${c}</option>`).join('');
         this.updateSetupClubPreview();
+        try { this.renderSetupPortrait(); } catch (e) {}   // le teint du coach suit le pays choisi
     }
 
     // ── CRÉATION DE PARTIE : aperçus visuels ────────────────────────────────
@@ -10040,7 +12034,7 @@ class GameManager {
         const name = (document.getElementById('setup-manager-name')?.value || '').trim() || 'Coach';
 
         const portrait = document.getElementById('setup-portrait');
-        if (portrait) portrait.innerHTML = managerPortraitSVG(name, d.style, { variant: d.variant, age: d.age });
+        if (portrait) portrait.innerHTML = managerPortraitSVG(name, d.style, { variant: d.variant, age: d.age, skin: d.skin });
 
         // Nuancier : une pastille par tenue, celle qui est active est cerclée.
         const sw = document.getElementById('setup-suit-swatches');
@@ -10066,7 +12060,13 @@ class GameManager {
     }
 
     shuffleSetupFace() {
-        this._setupCoach().variant = Math.floor(Math.random() * 100000);
+        const d = this._setupCoach();
+        d.variant = Math.floor(Math.random() * 100000);
+        // le teint tourne aussi : une fois sur deux celui du pays choisi, sinon un des deux autres
+        const lid = (document.getElementById('setup-league') || {}).value;
+        const base = FACE_NORTH.has(lid) ? 2 : FACE_MID.has(lid) ? 1 : 0;
+        const r = Math.random();
+        d.skin = r < 0.5 ? base : [0, 1, 2].filter(b => b !== base)[r < 0.75 ? 0 : 1];
         this.renderSetupPortrait();
     }
 
@@ -10131,6 +12131,7 @@ class GameManager {
         this.manager.name = (nameInput && nameInput.value.trim()) || `Coach de ${this.userClubName}`;
         this.manager.avatarStyle = draft.style || 'navy';
         this.manager.faceVariant = draft.variant || 0;
+        if (draft.skin != null) this.manager.skinBand = draft.skin;
         this.manager.age = draft.age || 45;
         this.manager.attrs = {
             tactique: 40 + Math.floor(Math.random() * 16),
@@ -10153,6 +12154,7 @@ class GameManager {
         this.loansOut = []; // LOT 8 : aucun prêt en cours au coup d'envoi
         this.loansIn = [];  // LOT 10
         this.history = [];         // LOT 12
+        this.ext26 = null;
         this.retiredPlayers = [];  // LOT 12
         this.seasonAwards = null;  // LOT 13
         this.generateAcademyClass(); // On génère la première cuvée
@@ -10187,6 +12189,8 @@ class GameManager {
     
     updateUserClubForce() {
         let myClub = this.getMyClub();
+        // le club du classement doit porter LE MÊME effectif que l'écran Tactique (voir runLiveMatch)
+        if (myClub && Array.isArray(this.userSquad)) myClub.squad = this.userSquad;
         const starters = this.userSquad.slice(0, 11);
         // FIX #2d : garde-fou anti division par zéro (effectif vide)
         if (starters.length === 0) { myClub.force = 40; return; }
@@ -10412,7 +12416,7 @@ injectCAFGroupFixtures() {
         const isLegend = next.reward === 'legend';
 
         if (iconEl)  { iconEl.innerHTML = icon(isLegend ? 'trophy' : 'medal', 'w-4 h-4'); iconEl.className = `${isLegend ? 'text-yellow-400' : 'text-brand-500'} shrink-0 flex`; }
-        if (labelEl) labelEl.textContent = `Prochain palier — ${next.label}`;
+        if (labelEl) labelEl.textContent = `${t('Prochain palier')} — ${t(next.label)}`;
         if (countEl) countEl.textContent = `${pts}/${next.points}`;
         if (fillEl)  { fillEl.style.width = pct + '%'; fillEl.className = `block h-full rounded-full transition-all duration-500 ${isLegend ? 'bg-yellow-400' : 'bg-brand-500'}`; }
     }
@@ -10672,6 +12676,89 @@ if (badge) {
         };
         document.addEventListener('pointerup', end);
         document.addEventListener('pointercancel', end);
+    }
+
+    // ═══ CHOIX AUTO DU ONZE (1.0.43) ═══════════════════════════════════════
+    // Le coach peut laisser l'adjoint composer : pour chaque place de la formation, le
+    // meilleur joueur disponible selon sa note, sa forme (énergie), son moral et son
+    // dernier match, en respectant le poste attendu à cette place.
+    autoSlotRole(pos) {
+        const [x, y] = pos;
+        const wide = y <= 25 ? 'G' : y >= 75 ? 'D' : null;
+        if (x <= 6) return 'G';
+        if (x <= 20) return wide === 'G' ? 'DG' : wide === 'D' ? 'DD' : 'DC';
+        if (x <= 38) {
+            if (wide) return wide === 'G' ? 'MOG' : 'MOD';
+            if (x <= 26) return 'MDC';
+            if (x <= 34) return 'MC';
+            return 'MOC';
+        }
+        if (y <= 30) return 'MOG';
+        if (y >= 70) return 'MOD';
+        return x >= 42 ? 'BT' : 'MOC';
+    }
+
+    autoFit(p, slot) {
+        const fall = { GB: 'G', DEF: 'DC', MIL: 'MC', ATT: 'BT' };
+        const r = (p.exactPosition && ROLE_LABELS[p.exactPosition]) ? p.exactPosition : (fall[p.position] || 'MC');
+        if (r === slot) return 1;
+        if (r === 'G' || slot === 'G') return 0.3;                        // un gardien ne joue pas dans le champ
+        const line = k => (ROLE_LABELS[k] || {}).line;
+        const near = { DC: ['MDC'], DD: ['DG', 'MOD'], DG: ['DD', 'MOG'], MDC: ['MC', 'DC'], MC: ['MDC', 'MOC'],
+                       MOC: ['MC', 'BT'], MOD: ['MOG', 'DD', 'BT'], MOG: ['MOD', 'DG', 'BT'], BT: ['MOC', 'MOD', 'MOG'] };
+        if ((near[slot] || []).includes(r)) return 0.93;
+        if (line(r) === line(slot)) return 0.9;
+        return 0.72;
+    }
+
+    autoScore(p, slot) {
+        const en = p.energy ?? 100, mo = p.morale ?? 80, last = p.lastRating || 6.5;
+        let s = (p.ovr || 60) * this.autoFit(p, slot);
+        s += (en - 85) * 0.22;                                 // forme : un joueur cuit coûte cher
+        if (en < 55) s -= 12;
+        s += (mo - 75) * 0.1;                                  // moral
+        s += (last - 6.5) * 2.5;                               // dernier match
+        return s;
+    }
+
+    autoPickXI() {
+        const squad = this.userSquad || [];
+        if (squad.length < 11) return;
+        const coords = FORMATIONS_MAP[this.userTactics.formation] || FORMATIONS_MAP['4-4-2'];
+        const slots = coords.map(c => this.autoSlotRole(c));
+        const ok = p => !this.isAvailable || this.isAvailable(p);
+        const pool = squad.filter(ok);
+        const placed = new Array(slots.length).fill(null), used = new Set();
+        // affectation gloutonne : à chaque tour, le meilleur couple (place, joueur) encore libre
+        for (let n = 0; n < slots.length; n++) {
+            let best = null;
+            slots.forEach((slot, i) => {
+                if (placed[i]) return;
+                pool.forEach(p => {
+                    if (used.has(p.id)) return;
+                    const sc = this.autoScore(p, slot);
+                    if (!best || sc > best.sc) best = { i, p, sc };
+                });
+            });
+            if (!best) break;
+            placed[best.i] = best.p; used.add(best.p.id);
+        }
+        // places restées vides (effectif décimé) : les indisponibles en dernier recours
+        squad.forEach(p => { if (used.has(p.id)) return; const i = placed.indexOf(null); if (i >= 0) { placed[i] = p; used.add(p.id); } });
+        const before = squad.slice(0, 11).map(p => p.id).join();
+        // banc : un gardien de réserve d'abord, puis les meilleurs disponibles
+        const rest = squad.filter(p => !used.has(p.id));
+        const gk = rest.filter(p => ok(p) && p.position === 'GB').sort((a, b) => (b.ovr || 0) - (a.ovr || 0))[0];
+        const others = rest.filter(p => p !== gk).sort((a, b) => (ok(b) - ok(a)) || (this.autoScore(b, 'MC') - this.autoScore(a, 'MC')));
+        this.userSquad = [...placed, ...(gk ? [gk] : []), ...others];
+        this.swapSelectedId = null;
+        this.updateUserClubForce();
+        this.renderTacticsView();
+        try { this.renderDashboard(); } catch (e) {}
+        this.saveGame();
+        const changed = this.userSquad.slice(0, 11).map(p => p.id).join() !== before;
+        this.showNotification(changed ? t('Onze choisi selon la note, la forme et le moral.') : t('Votre onze est déjà le meilleur possible.'), 'success');
+        try { SFX.confirm(); } catch (e) {}
     }
 
     // Échange direct de deux joueurs, sans passer par la sélection en deux temps.
@@ -10962,6 +13049,9 @@ if (badge) {
         if (!slots) return;
         const i = slots.indexOf(pOut);
         if (i > -1) slots[i] = pIn;
+        if (i > -1) try { const q = MATCHSIM.active && MATCHSIM.team(isHome ? 'H' : 'A').p[i]; if (q) q.booked = !!pIn.yellowThisMatch; } catch (e) {}
+        // le remplaçant arrive avec SES notes et ses jambes fraîches (il gardait celles du remplacé)
+        if (i > -1) try { this.pushSimFatigue(); } catch (e) {}
         // 3D : le remplaçant se lève du banc et entre, le remplacé va s'asseoir
         if (i > -1) try { window.Match3D && Match3D.substitute && Match3D.substitute(isHome ? 'H' : 'A', i); } catch (e) {}
     }
@@ -12017,6 +14107,33 @@ if (badge) {
         return starters.map((p, i) => this.playerRole(p, MATCHSIM.slotOf(i, form)));
     }
 
+    // RÔLES DE L'IA (refonte déc. 2026) : l'entraîneur adverse confie à chacun le rôle qui va à SES
+    // qualités et au style de son équipe — un ailier dribbleur et finisseur rentre dans l'axe, un
+    // avant-centre costaud sert de pivot, un milieu qui tacle devient récupérateur. Avant, l'IA
+    // jouait tous ses postes de façon neutre : vos rôles n'avaient pas d'équivalent en face.
+    aiRoleIds(starters, form, tac) {
+        const st = (tac && tac.style) || 'balanced', me = (tac && tac.mentality) || 'balanced';
+        return (starters || []).slice(0, 11).map((p, i) => {
+            const slot = MATCHSIM.slotOf(i, form), fam = roleFamily(slot);
+            const s = (p && p.stats) || {}, o = (p && p.ovr) || 60;
+            const g = k => (typeof s[k] === 'number' ? s[k] : o);
+            let id = null;
+            if (fam === 'GK') id = g('command') >= 72 && st === 'possession' ? 'gk_sweeper' : 'gk_classic';
+            else if (fam === 'DC') id = st === 'possession' && g('passing') >= 70 ? 'dc_builder' : 'dc_stopper';
+            else if (fam === 'LAT') id = (g('pace') >= 75 && (me === 'offensive' || st === 'counter')) ? 'lat_off'
+                : (st === 'possession' && g('passing') >= 70) ? 'lat_in' : (g('tackling') > g('pace') || me === 'defensive') ? 'lat_def' : 'lat_off';
+            else if (fam === 'MDC') id = g('passing') * 0.5 + g('vision') * 0.5 >= g('tackling') + 4 ? 'mdc_regista' : 'mdc_anchor';
+            else if (fam === 'MC') id = g('tackling') >= 72 && g('tackling') >= g('vision') ? 'mc_winner' : g('vision') >= 72 ? 'mc_play' : 'mc_b2b';
+            else if (fam === 'MOC') id = g('finishing') > g('vision') + 3 ? 'moc_shadow' : 'moc_10';
+            else if (fam === 'AIL') id = me === 'defensive' && g('tackling') >= 60 ? 'ail_def'
+                : (g('dribbling') >= 72 && g('finishing') >= 66) ? 'ail_in' : g('pace') >= 74 ? 'ail_pure' : 'ail_in';
+            else if (fam === 'BT') id = (g('strength') >= 75 && g('finishing') < 75) ? 'bt_target'
+                : (g('finishing') >= 76 && g('dribbling') < 70) ? 'bt_poacher' : 'bt_complete';
+            const r = id ? roleById(id) : null;
+            return r && r.slot === fam ? r.id : defaultRoleFor(slot);
+        });
+    }
+
     // ══ BILAN TÊTE-À-TÊTE ════════════════════════════════════════════════
     // Une confrontation a une histoire. Un club contre lequel vous n'avez
     // jamais gagné en cinq rencontres n'est pas un adversaire comme un autre,
@@ -12288,7 +14405,7 @@ if (badge) {
                 return `
                 <div class="pk-row">
                     <div class="pk-id">
-                        <b>${icon(p.icon, 'w-3 h-3')} ${t(p.name)} ${'★'.repeat(lvl)}${'☆'.repeat(3 - lvl)}</b>
+                        <b>${icon(p.icon, 'w-3 h-3')} ${t(p.name)} ${icon('starFill','w-3 h-3').repeat(lvl)}${icon('captain','w-3 h-3').repeat(3 - lvl)}</b>
                         <span>${t(p.desc)} · ${t(p.step)}</span>
                     </div>
                     ${cost === null
@@ -12752,17 +14869,37 @@ if (badge) {
     // l'agrandissement du stade, un poste de staff. Chaque demande dépense du
     // capital de confiance, et l'agrandissement n'est accordé que si le stade
     // affiche complet : le conseil ne finance pas des tribunes vides.
+    // Agrandissement du stade : c'était un « code de triche » (un grand club qui joue à guichets
+    // fermés pouvait redemander tous les 3 matchs, +4 000 places gratuites à chaque fois, sans fin).
+    // Désormais : 3 agrandissements au plus, un par saison, plafond de 60 000 places, le club
+    // paie sa part des travaux, et chaque tranche demande davantage (confiance, guichets fermés).
+    get STADIUM_STEPS() {
+        return [
+            { conf: 65, sellOuts: 3,  share: 500000 },
+            { conf: 72, sellOuts: 6,  share: 900000 },
+            { conf: 80, sellOuts: 10, share: 1400000 }
+        ];
+    }
+    stadiumExpansionsDone() { return this.stadiumExpansions != null ? this.stadiumExpansions : Math.round((this.stadiumBonus || 0) / 4000); }
     BOARD_REQUESTS() {
         const st = this.stadiumOf(this.userClubName);
+        const done = this.stadiumExpansionsDone(), step = this.STADIUM_STEPS[done];
+        const season = this.currentSeason || 1, cap = st.capacity, add = Math.max(0, Math.min(4000, 60000 - cap));
+        const stadiumWhy = !step ? 'Le stade a déjà été agrandi trois fois : le conseil ne votera plus de travaux.'
+            : add <= 0 ? 'Le stade a atteint sa capacité maximale (60 000 places).'
+            : this.stadiumAskSeason === season ? 'Un seul agrandissement par saison : les travaux en cours doivent être terminés.'
+            : (this.budget || 0) < step.share ? tf('Le club doit financer sa part des travaux : {amount}.', { amount: formatMoney(step.share) })
+            : tf('Demande {conf} de confiance et au moins {n} guichets fermés.', { conf: step.conf, n: step.sellOuts });
         return [
             { id: 'funds',   name: 'Renfort de budget transfert', cost: 12,
               desc: "Le conseil débloque une enveloppe exceptionnelle.",
               need: () => (this.boardConf || 50) >= 55,
               why: 'Demande une confiance du conseil d\'au moins 55.' },
             { id: 'stadium', name: 'Agrandir le stade', cost: 18,
-              desc: tf('{stade} passerait de {cap} à {next} places.', { stade: st.name, cap: st.capacity, next: st.capacity + 4000 }),
-              need: () => (this.boardConf || 50) >= 65 && (this.sellOuts || 0) >= 3,
-              why: 'Demande 65 de confiance et au moins 3 guichets fermés.' },
+              desc: step ? tf('{stade} passerait de {cap} à {next} places (tranche {k}/3, part du club : {amount}).', { stade: st.name, cap, next: cap + add, k: done + 1, amount: formatMoney(step.share) }) : '',
+              need: () => !!step && add > 0 && this.stadiumAskSeason !== season && (this.budget || 0) >= step.share
+                  && (this.boardConf || 50) >= step.conf && (this.sellOuts || 0) >= step.sellOuts,
+              why: stadiumWhy },
             { id: 'staffslot', name: 'Un poste de staff supplémentaire', cost: 10,
               desc: 'Le conseil prend en charge un salaire de plus.',
               need: () => (this.boardConf || 50) >= 50,
@@ -12790,11 +14927,16 @@ if (badge) {
             this.messages.unshift({ id: Math.random().toString(36).substr(2, 9), type: 'info', read: false,
                 ...newsText('Le conseil débloque {amount} pour le mercato. Il attend un retour sur cet effort.', { amount: formatMoney(amount) }) });
         } else if (id === 'stadium') {
-            this.stadiumBonus = (this.stadiumBonus || 0) + 4000;
+            const done = this.stadiumExpansionsDone(), step = this.STADIUM_STEPS[done];
+            const add = Math.max(0, Math.min(4000, 60000 - this.stadiumOf(this.userClubName).capacity));
+            this.budget -= step.share;
+            this.stadiumBonus = (this.stadiumBonus || 0) + add;
+            this.stadiumExpansions = done + 1;
+            this.stadiumAskSeason = this.currentSeason || 1;
             this.sellOuts = 0;
             this.adjustFans(6);
             this.messages.unshift({ id: Math.random().toString(36).substr(2, 9), type: 'tier', read: false,
-                ...newsText('Travaux votés : le stade gagne 4 000 places. Le public applaudit.', {}) });
+                ...newsText('Travaux votés : le stade gagne {n} places (part du club : {amount}). Le public applaudit.', { n: add, amount: formatMoney(step.share) }) });
         } else {
             this.staffSlotBonus = (this.staffSlotBonus || 0) + 1;
             this.messages.unshift({ id: Math.random().toString(36).substr(2, 9), type: 'info', read: false,
@@ -12839,10 +14981,11 @@ if (badge) {
             // Premiere ouverture : les cartes de gestion (specialites, stade,
             // demandes au conseil, sante financiere) demarrent repliees. On ne
             // les consulte pas tous les jours, et elles enterraient le reste.
-            var defauts = { perks: true, ticket: true, board: true, finance: true };
+            // 1.0.43 : les intéressements à la revente démarrent aussi repliés (Bureau allégé).
+            var defauts = { perks: true, ticket: true, board: true, finance: true, sellon: true };
             try {
                 const brut = localStorage.getItem('aecm_folds');
-                this._folds = brut ? JSON.parse(brut) : defauts;
+                this._folds = brut ? Object.assign({}, defauts, JSON.parse(brut)) : defauts;
             } catch (e) { this._folds = defauts; }
         }
         return this._folds;
@@ -13087,42 +15230,340 @@ if (badge) {
 
     openScoutReport(id) {
         const p = this.findAnyPlayer(id);
-        const r = this.scoutReport(p);
-        if (!p || !r) return;
-        const old = document.getElementById('scout-modal');
-        if (old) old.remove();
+        if (!p) return;
+        const sc = this.scoutState();
+        const rep0 = sc.reports.find(r => r.pid === id); if (rep0) rep0.isNew = false;
+        const k = this.knowledgeOf(p);
+        const gr = this.scoutGrade(p);
+        const notes = this.scoutNotes(p);
+        const info = this.playerIndex().get(id) || {};
+        const val = Generator.getPlayerValue(p.ovr, p.age, p.pot) || 0;
+        const rival = (this.userSquad || []).slice(0, 11).filter(x => x.position === p.position).sort((a, b) => (a.ovr || 0) - (b.ovr || 0))[0];
+        const keys = statKeysFor(p);
+        const attrs = keys.map(x => {
+            const v = (p.stats || {})[x[1]] || 0, r = this.seenRange(p, v, x[1]);
+            return `<div class="scr-at"><span>${x[0]}</span><i class="scr-bar"><em style="left:${r.lo}%;width:${Math.max(2, r.hi - r.lo)}%"></em></i><b>${r.exact ? v : r.lo + '–' + r.hi}</b></div>`;
+        }).join('');
+        const following = !!sc.follow[id];
+        const old = document.getElementById('scout-modal'); if (old) old.remove();
         const wrap = document.createElement('div');
-        wrap.className = 'sp-sheet-wrap';
         wrap.id = 'scout-modal';
-        wrap.setAttribute('role', 'dialog');
-        wrap.setAttribute('aria-modal', 'true');
+        wrap.className = 'fixed inset-0 z-[9996] flex items-center justify-center bg-black/80 backdrop-blur-sm';
         wrap.innerHTML = `
-            <div class="sp-scrim" data-close="1"></div>
-            <div class="sp-sheet">
-                <div class="sp-grip"></div>
-                <div class="pm-head" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                    <span class="pm-badge">${icon('vision', 'w-3 h-3')} ${t('Rapport de recrutement')}</span>
-                    <button type="button" class="sp-close" data-close="1" style="margin-inline-start:auto" aria-label="${t('Fermer')}">&#10005;</button>
-                    <h3 class="pm-title" style="width:100%">${p.name}</h3>
+            <div class="scr">
+                <div class="scr-left">
+                    <span class="scr-face">${playerFaceSVG(p)}</span>
+                    <b class="scr-name">${p.name}</b>
+                    <small>${p.position} · ${p.age} ${t('ans')} · ${info.club || (info.free ? t('Libre') : '—')}</small>
+                    <span class="scr-grade" style="background:${this.scoutGradeColor(gr.g)}">${gr.g}</span>
+                    <em class="scr-role">${gr.role}</em>
+                    <div class="scr-kn"><small>${t('Connaissance')}</small><i><em style="width:${k}%"></em></i><b>${k}%</b></div>
+                    <button type="button" class="scr-close" onclick="document.getElementById('scout-modal').remove()">${t('Fermer')}</button>
                 </div>
-                <div class="sp-body">
-                    <div class="dh-grid">
-                        <div class="dh-cell"><b>${p.ovr}</b><span>OVR</span></div>
-                        <div class="dh-cell"><b>${this.potLabel(p)}</b><span>${t('Pot.')}</span></div>
-                        <div class="dh-cell"><b>${p.age}</b><span>${t('Âge')}</span></div>
-                        <div class="dh-cell"><b>${p.position}</b><span>${t('Position')}</span></div>
+                <div class="scr-right">
+                    <div class="scr-kpis">
+                        <span><b>${this.seenLabel(p, p.ovr || 60, 'ovr')}</b><small>${t('Note')}</small></span>
+                        <span><b>${this.potLabel(p)}</b><small>${t('Potentiel')}</small></span>
+                        <span><b>${formatMoney(val)}</b><small>${t('Valeur estimée')}</small></span>
+                        <span><b>${rival ? rival.ovr : '—'}</b><small>${rival ? tf('Votre {pos}', { pos: p.position }) : t('Poste vacant')}</small></span>
                     </div>
-                    <p class="ss-desc" style="margin-top:10px"><b style="color:#34d399">${t('Points forts')} :</b> ${r.strong.map(x => t(x.long) + ' (' + x.v + ')').join(', ')}</p>
-                    <p class="ss-desc"><b style="color:#f87171">${t('Points faibles')} :</b> ${r.weak.map(x => t(x.long) + ' (' + x.v + ')').join(', ')}</p>
-                    <p class="ss-desc" style="margin-top:8px">${r.rival ? tf('Face à {rival} ({ovr}) à ce poste : {verdict}', { rival: r.rival.name, ovr: r.rival.ovr, verdict: { k: r.verdict } }) : t(r.verdict)}</p>
-                    ${this.windowBadgeHTML()}
-                    <button type="button" class="co-go" style="margin-top:10px" onclick="app.closeSheet('scout-modal'); app.startNegotiation('${p.id}');">${t('Ouvrir une négociation')}</button>
-                    <button type="button" class="co-go" style="margin-top:8px;background:linear-gradient(180deg,#334155,#1e293b)" onclick="app.toggleShortlist('${p.id}'); app.closeSheet('scout-modal');">
-                        ${t(this.isShortlisted(p.id) ? 'Retirer de la liste de suivi' : 'Ajouter à la liste de suivi')}
-                    </button>
+                    <div class="scr-cols">
+                        <div class="scr-attrs">${attrs}</div>
+                        <div class="scr-notes">
+                            ${notes.pros.map(x => `<p class="is-pro">${icon('trendUp','w-3 h-3')} ${x}</p>`).join('')}
+                            ${notes.cons.map(x => `<p class="is-con">${icon('trendDown','w-3 h-3')} ${x}</p>`).join('')}
+                            ${notes.traitKnown ? '' : `<p class="is-unk">? ${t('Caractère inconnu : connaissance insuffisante')}</p>`}
+                            ${k < 75 ? `<p class="is-unk">? ${t('Note et attributs approximatifs : faites-le suivre pour les préciser.')}</p>` : ''}
+                        </div>
+                    </div>
+                    <div class="scr-acts">
+                        <button type="button" class="is-go" onclick="document.getElementById('scout-modal').remove(); app.startNegotiation('${p.id}');">${t('Négocier')}</button>
+                        <button type="button" ${following || k >= 100 ? 'disabled' : ''} onclick="app.scoutFollow('${p.id}')">${following ? t('Suivi en cours') : tf('Faire suivre · {amount}', { amount: formatMoney(20000 + this.scoutLevel() * 5000) })}</button>
+                        <button type="button" onclick="app.toggleShortlist('${p.id}'); document.getElementById('scout-modal').remove();">${t(this.isShortlisted(p.id) ? 'Retirer de la liste de suivi' : 'Ajouter à la liste de suivi')}</button>
+                    </div>
                 </div>
             </div>`;
-        this.attachSheet(wrap, 'scout-modal');
+        document.body.appendChild(wrap);
+    }
+
+    // ═══ CENTRE DE RECRUTEMENT (façon FM / SM) ══════════════════════════
+    // On ne voit pas un joueur tel qu'il est : on le voit tel que vos recruteurs le
+    // connaissent. Chaque joueur a un niveau de CONNAISSANCE (0-100 %) : en dessous de
+    // 75 %, sa note, ses attributs et son potentiel sont des FOURCHETTES (on peut se
+    // tromper et signer une déception). Les MISSIONS (zone, poste, âge, budget, durée)
+    // ramènent des rapports chaque journée ; le SUIVI approfondi affine un joueur précis.
+    scoutState() {
+        if (!this.scouting) this.scouting = { missions: [], know: {}, reports: [], follow: {} };
+        const sc = this.scouting;
+        sc.missions = sc.missions || []; sc.know = sc.know || {}; sc.reports = sc.reports || []; sc.follow = sc.follow || {};
+        return sc;
+    }
+
+    scoutLevel() { return this.staffLevel ? (this.staffLevel('scout') || 0) : 0; }
+    scoutSlots() { return 1 + Math.floor(this.scoutLevel() / 2); }        // 1 à 3 missions simultanées
+
+    // Index joueur → club / championnat (reconstruit au plus une fois par journée)
+    playerIndex() {
+        const key = (this.currentSeason || 1) + ':' + (this.matchday || 0) + ':' + (this.marketPool || []).length;
+        if (this._pIdx && this._pIdx.key === key) return this._pIdx.map;
+        const map = new Map();
+        Object.entries(this.globalData || {}).forEach(([lid, lg]) => (lg.standings || []).forEach(c => {
+            if (c.isUser) return;
+            (c.squad || []).forEach(p => { if (p && p.id) map.set(p.id, { p, club: c.name, lid, clubObj: c }); });
+        }));
+        (this.marketPool || []).forEach(p => { if (p && p.id && !map.has(p.id)) map.set(p.id, { p, club: p.fromClub || null, lid: null }); });
+        (this.freeAgentPool || []).forEach(p => { if (p && p.id && !map.has(p.id)) map.set(p.id, { p, club: null, lid: null, free: true }); });
+        this._pIdx = { key, map };
+        return map;
+    }
+
+    knowledgeOf(p) {
+        if (!p) return 0;
+        if ((this.userSquad || []).some(x => x.id === p.id) || (this.academy || []).some(x => x.id === p.id)) return 100;
+        const sc = this.scoutState();
+        const info = this.playerIndex().get(p.id);
+        const myLid = String(this.userLeagueId || '');
+        const base = info && info.lid && String(info.lid).split('_')[0] === myLid.split('_')[0] ? 30 : info && info.lid ? 8 : 15;
+        return Math.max(0, Math.min(100, base + (sc.know[p.id] || 0)));
+    }
+
+    // Valeur vue par vos recruteurs : fourchette stable (même joueur = même fourchette)
+    seenRange(p, value, salt) {
+        const k = this.knowledgeOf(p);
+        if (k >= 75) return { lo: value, hi: value, exact: true };
+        const w = Math.max(1, Math.round((75 - k) / 8) + 1);
+        let h = 0; const seed = String(p.id || '') + '|' + (salt || 'ovr');
+        for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+        const off = (h % (w + 1)) - Math.floor(w / 2);
+        return { lo: Math.max(30, value - w + off), hi: Math.min(99, value + w + off), exact: false };
+    }
+    seenLabel(p, value, salt) { const r = this.seenRange(p, value, salt); return r.exact ? String(value) : r.lo + '–' + r.hi; }
+
+    // Note du rapport (A à E) : ce que le joueur apporterait À VOTRE effectif, vu par le
+    // recruteur (sa perception de la note, pas la vraie).
+    scoutGrade(p) {
+        const r = this.seenRange(p, p.ovr || 60, 'ovr');
+        const seenOvr = (r.lo + r.hi) / 2;
+        const pr = this.potRange(p); const seenPot = (pr.low + pr.high) / 2;
+        const starters = (this.userSquad || []).slice(0, 11).filter(x => x.position === p.position);
+        const best = starters.length ? Math.min(...starters.map(x => x.ovr || 0)) : 0;
+        const young = (p.age || 30) <= 21;
+        const score = (seenOvr - best) + (young ? Math.max(0, seenPot - seenOvr) * 0.5 : 0);
+        const g = score >= 5 ? 'A' : score >= 1 ? 'B' : score >= -3 ? 'C' : score >= -8 ? 'D' : 'E';
+        const role = !best ? t('Titulaire (poste vacant)') : seenOvr >= best + 1 ? t('Titulaire') : seenOvr >= best - 3 ? t('Rotation') : young && seenPot >= best ? t('Espoir à faire grandir') : t('Remplaçant');
+        return { g, role, seenOvr, seenPot };
+    }
+
+    scoutZones() {
+        return [
+            ['mine', t('Mon championnat'), [String(this.userLeagueId || '').split('_')[0]]],
+            ['north', t('Afrique du Nord'), ['MAR', 'EGY', 'TUN', 'ALG', 'LBY', 'SUD', 'MRT']],
+            ['west', t("Afrique de l'Ouest"), ['CIV', 'SEN', 'NGA', 'GHA', 'MLI', 'BFA', 'GUI']],
+            ['central', t('Afrique centrale'), ['CMR', 'COD', 'GAB', 'ANG']],
+            ['south', t('Afrique australe et de l\'Est'), ['RSA', 'ZAM', 'KEN', 'TAN', 'MOZ', 'COM']],
+            ['all', t('Tout le continent'), null]
+        ];
+    }
+
+    missionCost(m) {
+        const lvl = this.scoutLevel();
+        return Math.round((m.zone === 'all' ? 60000 : m.zone === 'mine' ? 25000 : 40000) * m.weeks * (1 + lvl * 0.12));
+    }
+
+    startScoutMission(m) {
+        const sc = this.scoutState();
+        if (sc.missions.length >= this.scoutSlots()) {
+            this.showNotification(tf('Vos recruteurs sont déjà tous en mission ({n} au maximum). Recrutez un meilleur Recruteur Chef pour en lancer plus.', { n: this.scoutSlots() }), 'warning'); return false;
+        }
+        const cost = this.missionCost(m);
+        if ((this.budget || 0) < cost) { this.showNotification(t('Budget insuffisant pour cette mission.'), 'error'); return false; }
+        this.budget -= cost;
+        sc.missions.push(Object.assign({ id: Math.random().toString(36).slice(2, 8), left: m.weeks, found: 0, started: this.matchday || 0 }, m));
+        this.showNotification(tf('Mission lancée : premiers rapports après la prochaine journée ({amount}).', { amount: formatMoney(cost) }), 'success');
+        this.updateHeader && this.updateHeader();
+        this.saveGame();
+        return true;
+    }
+
+    cancelScoutMission(id) {
+        const sc = this.scoutState();
+        sc.missions = sc.missions.filter(m => m.id !== id);
+        this.saveGame(); this.renderScoutCenter();
+    }
+
+    // Suivi approfondi d'un joueur : un recruteur va le voir jouer (+ connaissance la journée suivante)
+    scoutFollow(pid) {
+        const sc = this.scoutState();
+        if (sc.follow[pid]) { this.showNotification(t('Un recruteur suit déjà ce joueur.'), 'info'); return; }
+        const cost = 20000 + this.scoutLevel() * 5000;
+        if ((this.budget || 0) < cost) { this.showNotification(t('Budget insuffisant.'), 'error'); return; }
+        this.budget -= cost;
+        sc.follow[pid] = (this.matchday || 0);
+        this.showNotification(tf('Un recruteur part observer ce joueur : rapport détaillé après la prochaine journée ({amount}).', { amount: formatMoney(cost) }), 'success');
+        this.saveGame(); this.updateHeader && this.updateHeader();
+        document.getElementById('scout-modal')?.remove();
+        this.renderScoutCenter();
+    }
+
+    processScouting() {
+        const sc = this.scoutState();
+        const lvl = this.scoutLevel();
+        const gain = 28 + lvl * 9;                         // +28 % sans recruteur, +73 % avec un recruteur d'élite
+        const idx = this.playerIndex();
+        const mine = new Set((this.userSquad || []).map(p => p.id));
+        // suivis approfondis
+        Object.keys(sc.follow).forEach(pid => {
+            if ((this.matchday || 0) <= sc.follow[pid]) return;
+            sc.know[pid] = Math.min(100, (sc.know[pid] || 0) + 35 + lvl * 6);
+            delete sc.follow[pid];
+            const o = idx.get(pid);
+            if (o) this.addScoutReport(o.p, 'follow');
+        });
+        // missions
+        const done = [];
+        sc.missions.forEach(m => {
+            const zone = this.scoutZones().find(z => z[0] === m.zone);
+            const lids = zone && zone[2];
+            const pool = [];
+            idx.forEach(o => {
+                const p = o.p;
+                if (!p || mine.has(p.id)) return;
+                if (lids && !(o.lid && lids.includes(String(o.lid).split('_')[0]))) return;
+                if (m.pos !== 'all' && p.position !== m.pos) return;
+                if (m.age && (p.age || 30) > m.age) return;
+                const val = Generator.getPlayerValue(p.ovr, p.age, p.pot) || 0;
+                if (m.value && val > m.value) return;
+                if ((sc.know[p.id] || 0) >= 70) return;     // déjà bien connu
+                if (sc.reports.some(r => r.pid === p.id && r.mission === m.id)) return;   // cette mission en a déjà parlé : on cherche du neuf
+                pool.push(p);
+            });
+            // Le recruteur rapporte d'abord les profils les plus intéressants (avec une part de hasard)
+            pool.sort((a, b) => ((b.ovr || 0) + ((b.pot || b.ovr || 0) - (b.ovr || 0)) * 0.5 + Math.random() * 8) - ((a.ovr || 0) + ((a.pot || a.ovr || 0) - (a.ovr || 0)) * 0.5 + Math.random() * 8));
+            const n = 1 + (lvl >= 3 ? 1 : 0) + (lvl >= 5 ? 1 : 0);
+            pool.slice(0, n).forEach(p => {
+                sc.know[p.id] = Math.min(100, (sc.know[p.id] || 0) + gain);
+                this.addScoutReport(p, m.id);
+                m.found++;
+            });
+            m.left--;
+            if (m.left <= 0) done.push(m);
+        });
+        if (done.length) {
+            sc.missions = sc.missions.filter(m => !done.includes(m));
+            done.forEach(m => this.messages.unshift({ id: Math.random().toString(36).substr(2, 9), type: 'info', read: false,
+                ...newsText('Mission de recrutement terminée : {n} joueur(s) repéré(s). Consultez le Centre de recrutement.', { n: m.found }) }));
+        }
+        // la connaissance s'efface lentement si on ne suit plus un joueur
+        if ((this.matchday || 0) % 4 === 0) Object.keys(sc.know).forEach(pid => { sc.know[pid] = Math.max(0, sc.know[pid] - 3); if (!sc.know[pid]) delete sc.know[pid]; });
+        if (sc.reports.length > 60) sc.reports.length = 60;
+    }
+
+    addScoutReport(p, mission) {
+        const sc = this.scoutState();
+        sc.reports = sc.reports.filter(r => r.pid !== p.id);
+        sc.reports.unshift({ pid: p.id, md: this.matchday || 0, season: this.currentSeason || 1, mission, isNew: true });
+    }
+
+    // Points forts / faibles et avis, tels que le recruteur les écrit
+    scoutNotes(p) {
+        const k = this.knowledgeOf(p);
+        const keys = statKeysFor(p);
+        const vals = keys.map(x => ({ abbr: x[0], key: x[1], long: x[2], v: (p.stats || {})[x[1]] || 0 }));
+        const sorted = vals.slice().sort((a, b) => b.v - a.v);
+        const pros = [], cons = [];
+        if (k >= 25) { pros.push(tf('Très bon en {a}', { a: { k: sorted[0].long } })); cons.push(tf('Limité en {a}', { a: { k: sorted[sorted.length - 1].long } })); }
+        if (k >= 45 && sorted[1]) pros.push(tf('Solide en {a}', { a: { k: sorted[1].long } }));
+        const pr = this.potRange(p);
+        if ((p.age || 30) <= 21 && pr.high - (p.ovr || 60) >= 8) pros.push(t('Grosse marge de progression'));
+        if ((p.age || 25) >= 31) cons.push(t('En fin de carrière : déclin proche'));
+        const tr = k >= 60 ? playerTrait(p) : null;
+        if (tr) (tr.tone === 'bad' ? cons : tr.tone === 'warn' ? cons : pros).push(tf('Caractère : {t}', { t: { k: tr.name } }));
+        if ((p.injuryDays || 0) > 0) cons.push(t('Actuellement blessé'));
+        return { pros, cons, trait: tr, traitKnown: k >= 60 };
+    }
+
+    scoutGradeColor(g) { return { A: '#34d399', B: '#a3e635', C: '#fbbf24', D: '#fb923c', E: '#f87171' }[g] || '#94a3b8'; }
+
+    renderScoutCenter() {
+        const el = document.getElementById('scout-center-panel');
+        if (!el) return;
+        const sc = this.scoutState();
+        const lvl = this.scoutLevel();
+        const idx = this.playerIndex();
+        const tierLab = lvl ? t((STAFF_TIERS[lvl - 1] || {}).label || '') : t('aucun');
+        const zones = this.scoutZones();
+        const missions = sc.missions.map(m => {
+            const z = zones.find(x => x[0] === m.zone);
+            const pct = Math.round(100 * (1 - m.left / Math.max(1, m.weeks)));
+            return `<div class="scx-mis">
+                <span class="scx-ring" style="--p:${pct}"><b>${m.left}</b><small>${t('j.')}</small></span>
+                <span class="scx-mt"><b>${z ? z[1] : ''}</b><small>${m.pos === 'all' ? t('Tous postes') : m.pos} · ${m.age ? '≤ ' + m.age + ' ' + t('ans') : t('Tous âges')} · ${m.value ? '≤ ' + formatMoney(m.value) : t('Sans limite')}</small></span>
+                <span class="scx-found"><b>${m.found}</b><small>${t('repérés')}</small></span>
+                <button type="button" class="scx-x" onclick="app.cancelScoutMission('${m.id}')" aria-label="${t('Arrêter')}">${icon('close','w-4 h-4')}</button>
+            </div>`;
+        }).join('');
+        const flt = this._scoutFilter || 'all';
+        let reps = sc.reports.map(r => { const o = idx.get(r.pid); return o ? Object.assign({ o, gr: this.scoutGrade(o.p) }, r) : null; }).filter(Boolean);
+        if (flt === 'top') reps = reps.filter(r => r.gr.g === 'A' || r.gr.g === 'B');
+        if (flt === 'young') reps = reps.filter(r => (r.o.p.age || 30) <= 21);
+        // LISTE DE SUIVI : elle existait (bouton dans la fiche du recruteur) mais n'était
+        // affichée nulle part. Elle a son filtre ici, avec ou sans rapport existant.
+        const follow = this.shortlist();
+        if (flt === 'follow') reps = follow.map(id => { const o = idx.get(id); return o ? { pid: id, o, gr: this.scoutGrade(o.p), md: 0 } : null; }).filter(Boolean);
+        reps.sort((a, b) => a.gr.g.localeCompare(b.gr.g) || (b.md - a.md));
+        const card = r => {
+            const p = r.o.p, k = this.knowledgeOf(p), val = Generator.getPlayerValue(p.ovr, p.age, p.pot) || 0;
+            return `<button type="button" class="scx-rep" onclick="app.openScoutReport('${p.id}')">
+                <span class="scx-g" style="background:${this.scoutGradeColor(r.gr.g)}">${r.gr.g}</span>
+                <span class="scx-f">${playerFaceSVG(p)}</span>
+                <span class="scx-n"><b>${this.isShortlisted(p.id) ? '<em class="scx-star">' + icon('starFill','w-3 h-3') + '</em> ' : ''}${p.name}${r.isNew ? ' <i class="scx-new"></i>' : ''}</b><small>${p.position} · ${p.age} ${t('ans')} · ${r.o.club || t('Libre')}</small></span>
+                <span class="scx-v"><b>${this.seenLabel(p, p.ovr || 60, 'ovr')}</b><small>${t('Pot.')} ${this.potLabel(p)}</small></span>
+                <span class="scx-k"><i style="width:${k}%"></i></span>
+                <small class="scx-role">${r.gr.role} · ~${formatMoney(val)}</small>
+            </button>`;
+        };
+        el.innerHTML = `
+            <div class="scx">
+                <div class="scx-top">
+                    <div class="scx-staff"><small>${t('Recruteur chef')}</small><b>${tierLab}</b><em>${tf('{n} mission(s) en parallèle', { n: this.scoutSlots() })}</em></div>
+                    <div class="scx-mlist">${missions || `<p class="scx-empty">${t('Aucune mission en cours. Lancez-en une pour recevoir des rapports à chaque journée.')}</p>`}</div>
+                    <button type="button" class="scx-new-btn" ${sc.missions.length >= this.scoutSlots() ? 'disabled' : ''} onclick="app.openScoutMissionForm()">${t('Nouvelle mission')}</button>
+                </div>
+                <div class="scx-fh"><b>${flt === 'follow' ? t('Liste de suivi') + ' · ' + follow.length : t('Rapports') + ' · ' + sc.reports.length}</b>
+                    <span class="scx-chips">${[['all', t('Tous')], ['top', t('Notés A-B')], ['young', t('Jeunes')], ['follow', icon('starFill','w-3 h-3') + ' ' + t('Suivis') + ' (' + follow.length + ')']].map(([k2, l]) => `<button type="button" class="${flt === k2 ? 'is-on' : ''}" onclick="app._scoutFilter='${k2}';app.renderScoutCenter()">${l}</button>`).join('')}</span></div>
+                <div class="scx-reps">${reps.map(card).join('') || `<p class="scx-empty">${flt === 'follow' ? t("Aucun joueur suivi. Ouvrez la fiche d'un joueur (rapport du recruteur) et touchez « Ajouter à la liste de suivi ».") : t('Pas encore de rapport.')}</p>`}</div>
+            </div>`;
+    }
+
+    // Le chiffre « Liste de suivi » de l'en-tête du Mercato ouvre directement la liste.
+    openShortlist() { this._scoutFilter = 'follow'; this.openScoutCenter(); }
+
+    openScoutCenter() {
+        this.switchView && this.switchView('market');
+        try { window.AECMShell && AECMShell.hubTab && AECMShell.hubTab('market', 'scout'); } catch (e) {}
+        this.renderScoutCenter();
+        const el = document.getElementById('scout-center-panel'); if (el) el.scrollIntoView({ block: 'start' });
+    }
+
+    openScoutMissionForm() {
+        const old = document.getElementById('scout-mission-modal'); if (old) old.remove();
+        const f = this._scoutForm || (this._scoutForm = { zone: 'mine', pos: 'all', age: 0, value: 0, weeks: 4 });
+        const chips = (key, opts) => `<div class="scx-opts">${opts.map(([v, l]) => `<button type="button" class="${f[key] === v ? 'is-on' : ''}" onclick="app._scoutForm['${key}']=${typeof v === 'string' ? `'${v}'` : v};app.openScoutMissionForm()">${l}</button>`).join('')}</div>`;
+        const cost = this.missionCost(f);
+        const wrap = document.createElement('div');
+        wrap.id = 'scout-mission-modal';
+        wrap.className = 'fixed inset-0 z-[9996] flex items-center justify-center bg-black/80 backdrop-blur-sm';
+        wrap.innerHTML = `
+            <div class="scx-form">
+                <div class="scx-fhd"><b>${t('Nouvelle mission de recrutement')}</b><button type="button" class="sp-close" onclick="document.getElementById('scout-mission-modal').remove()">${icon('close','w-4 h-4')}</button></div>
+                <div class="scx-row"><small>${t('Zone')}</small>${chips('zone', this.scoutZones().map(z => [z[0], z[1]]))}</div>
+                <div class="scx-row"><small>${t('Poste')}</small>${chips('pos', [['all', t('Tous')], ['GB', 'GB'], ['DEF', 'DEF'], ['MIL', 'MIL'], ['ATT', 'ATT']])}</div>
+                <div class="scx-row"><small>${t('Âge max')}</small>${chips('age', [[0, t('Tous')], [21, '≤ 21'], [25, '≤ 25'], [29, '≤ 29']])}</div>
+                <div class="scx-row"><small>${t('Valeur max')}</small>${chips('value', [[0, t('Sans limite')], [1000000, '1 M€'], [3000000, '3 M€'], [8000000, '8 M€']])}</div>
+                <div class="scx-row"><small>${t('Durée')}</small>${chips('weeks', [[2, tf('{n} journées', { n: 2 })], [4, tf('{n} journées', { n: 4 })], [8, tf('{n} journées', { n: 8 })]])}</div>
+                <button type="button" class="scx-go" onclick="if(app.startScoutMission(Object.assign({}, app._scoutForm))){document.getElementById('scout-mission-modal').remove();app.renderScoutCenter();}">${t('Lancer la mission')} · ${formatMoney(cost)}</button>
+            </div>`;
+        document.body.appendChild(wrap);
     }
 
     // ══ CONCURRENCE ══════════════════════════════════════════════════════
@@ -13221,7 +15662,10 @@ if (badge) {
     windowStatus() {
         const md = this.matchday || 0;
         const w = this.transferWindow();
-        if (w) return { open: true, name: w.name, left: w.to - md };
+        // Intersaison : la journée vaut encore celle de fin de saison (34), d'où un « encore -31 journée(s) ».
+        // Le mercato d'été reste ouvert pendant les semaines d'intersaison restantes, puis jusqu'à sa journée de fin.
+        if (w && this.inOffseason()) return { open: true, name: w.name, left: Math.max(0, this.OFFSEASON_WEEKS() - this.offseason.week) + w.to };
+        if (w) return { open: true, name: w.name, left: Math.max(0, w.to - md) };
         const next = TRANSFER_WINDOWS.filter(x => x.from > md).sort((a, b) => a.from - b.from)[0]
                   || TRANSFER_WINDOWS[0];
         const wait = next.from > md ? next.from - md : (34 - md) + next.from;
@@ -13443,6 +15887,18 @@ if (badge) {
             this.marketPool = (this.marketPool || []).filter(x => x.id !== n.id);
             this.freeAgentPool = (this.freeAgentPool || []).filter(x => x.id !== n.id);
             this.shortl = (this.shortl || []).filter(x => x !== n.id);
+            // il quitte son club : retiré de l'effectif vendeur, qui encaisse l'indemnité et recompose son onze
+            for (const lg of Object.values(this.globalData || {})) {
+                const club = (lg.standings || []).find(c => !c.isUser && (c.squad || []).some(x => x.id === n.id));
+                if (club) {
+                    club.squad = club.squad.filter(x => x.id !== n.id);
+                    if (this.reorderAISquad) this.reorderAISquad(club);
+                    if (this.adjustAIClubBudget) this.adjustAIClubBudget(club, offer);
+                    p.fromClub = club.name;
+                    break;
+                }
+            }
+            if (this.scouting) this.scouting.reports = (this.scouting.reports || []).filter(r => r.pid !== n.id);
             (this.userSquad = this.userSquad || []).push(p);
             this.closeSheet('nego-modal');
             this.showNotification(tf('{player} signe pour {amount}.', { player: p.name, amount: formatMoney(offer) }), 'info');
@@ -13692,7 +16148,7 @@ if (badge) {
             if (champions.length) {
                 champions.forEach(p => { p.afconTitles = (p.afconTitles || 0) + 1; });
                 this.messages.unshift({ id: Math.random().toString(36).substr(2, 9), type: 'tier', read: false,
-                    ...newsText('🏆 {nation} REMPORTE LA CAN ! {n} de vos joueurs sont champions d\'Afrique !',
+                    ...newsText('{nation} REMPORTE LA CAN ! {n} de vos joueurs sont champions d\'Afrique !',
                         { nation: winnerNation, n: champions.length }) });
                 this.addCareerPoints && this.addCareerPoints(5);
             } else {
@@ -14554,6 +17010,11 @@ if (badge) {
         document.body.appendChild(modal);
     }
 
+    // Titre remporté : cinématique 3D du trophée (jouée une fois revenu du match)
+    trophyCinematic(kind, title, club) {
+        try { window.AECMShell && AECMShell.trophy && AECMShell.trophy({ kind, title, club: club || this.userClubName, season: this.currentSeason || 1 }); } catch (e) {}
+    }
+
     onCupWon(nom) {
         if (!nom) return;
         if (nom === this.userClubName) {
@@ -14564,6 +17025,7 @@ if (badge) {
             this.reputation = Math.min(100, (this.reputation || 30) + 3);
             this.bumpLeagueRep(this.userLeagueId, 0.01);
             this.logMilestone('Vainqueur de la Coupe nationale.', {}, 'good');
+            this.trophyCinematic('cup', t('Coupe nationale'));
             this.messages.unshift({ id: Math.random().toString(36).substr(2, 9), type: 'tier', read: false,
                 ...newsText('COUPE NATIONALE REMPORTÉE ! {amount} de primes et une place en Supercoupe.',
                     { amount: formatMoney(prime) }) });
@@ -14623,6 +17085,7 @@ if (badge) {
             this.budget += prime;
             this.adjustFans(5);
             this.logMilestone('Supercoupe remportée.', {}, 'good');
+            this.trophyCinematic('supercup', t('Supercoupe'));
             this.messages.unshift({ id: Math.random().toString(36).substr(2, 9), type: 'tier', read: false,
                 ...newsText('Supercoupe remportée ! {amount} de primes.', { amount: formatMoney(prime) }) });
         } else {
@@ -14843,6 +17306,7 @@ if (badge) {
             // Un trophee continental fait monter tout le championnat.
             this.bumpLeagueRep(this.userLeagueId, 0.05);
             this.logMilestone('Vainqueur de la Coupe de la Confédération.', {}, 'good');
+            this.trophyCinematic('conf', t('Coupe de la Confédération'));
             this.messages.unshift({ id: Math.random().toString(36).substr(2, 9), type: 'tier', read: false,
                 ...newsText('COUPE DE LA CONFÉDÉRATION REMPORTÉE ! {amount} de primes, et le continent vous connaît.',
                     { amount: formatMoney(prime) }) });
@@ -14863,6 +17327,13 @@ if (badge) {
         try {
             const nom = 'AECM_' + (this.userClubName || 'carriere').replace(/[^\w-]+/g, '_')
                       + '_S' + (this.currentSeason || 1) + '_J' + (this.matchday || 0) + '.json';
+            // Dans l'appli Android, la WebView ne sait pas télécharger : le sélecteur
+            // de fichiers d'Android s'ouvre et le joueur choisit où ranger le fichier
+            // (Téléchargements, Google Drive…). La suite arrive dans AECMSave.onExported.
+            if (window.AndroidBridge && window.AndroidBridge.exportSave) {
+                window.AndroidBridge.exportSave(nom, json);
+                return;
+            }
             const blob = new Blob([json], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -14877,10 +17348,24 @@ if (badge) {
         }
     }
 
+    // Bouton « Importer » : sur Android, sélecteur de fichiers natif ; ailleurs, <input type="file">.
+    pickImportFile() {
+        if (window.AndroidBridge && window.AndroidBridge.importSave) { window.AndroidBridge.importSave(); return; }
+        const inp = document.getElementById('import-file');
+        if (inp) inp.click();
+    }
+
     importCareer(fichier) {
         if (!fichier) return;
         const lecteur = new FileReader();
-        lecteur.onload = () => {
+        lecteur.onload = () => this.importCareerText(String(lecteur.result));
+        lecteur.onerror = () => this.showNotification(t('Lecture du fichier impossible.'), 'error');
+        lecteur.readAsText(fichier);
+    }
+
+    importCareerText(texte) {
+        const lecteur = { result: texte };
+        {
             let data;
             try { data = JSON.parse(String(lecteur.result)); }
             catch (e) { this.showNotification(t('Fichier illisible : ce n\'est pas une sauvegarde.'), 'error'); return; }
@@ -14896,13 +17381,11 @@ if (badge) {
                 () => {
                     SaveStore.write(String(lecteur.result));
                     this.showNotification(t('Carrière importée. Rechargement...'), 'info');
-                    setTimeout(() => location.reload(), 900);
+                    SaveStore.flush().then(() => setTimeout(() => location.reload(), 900));
                 },
                 { okLabel: t('Remplacer') }
             );
-        };
-        lecteur.onerror = () => this.showNotification(t('Lecture du fichier impossible.'), 'error');
-        lecteur.readAsText(fichier);
+        }
     }
 
     renderBackupPanel() {
@@ -14929,7 +17412,7 @@ if (badge) {
             <div class="pt-segs" style="margin-top:10px">
                 <button type="button" class="pt-seg" onclick="app.autoSnapshot(t('Point manuel'))">${t('Créer un point maintenant')}</button>
                 <button type="button" class="pt-seg" onclick="app.exportCareer()">${t('Exporter ma carrière')}</button>
-                <button type="button" class="pt-seg" onclick="document.getElementById('import-file').click()">${t('Importer un fichier')}</button>
+                <button type="button" class="pt-seg" onclick="app.pickImportFile()">${t('Importer un fichier')}</button>
             </div>
             <input type="file" id="import-file" accept="application/json,.json" style="display:none"
                    onchange="app.importCareer(this.files && this.files[0]); this.value = '';">`;
@@ -14960,7 +17443,7 @@ if (badge) {
                     if (!json) { this.showNotification(t('Ce point de restauration est introuvable.'), 'error'); return; }
                     SaveStore.write(json);
                     this.showNotification(t('Restauration en cours...'), 'info');
-                    setTimeout(() => location.reload(), 900);
+                    SaveStore.flush().then(() => setTimeout(() => location.reload(), 900));
                 });
             },
             { okLabel: t('Restaurer') }
@@ -15154,7 +17637,13 @@ if (badge) {
             tf('{n} titulaires sous 55% d\'énergie. Faites tourner.', { n: cuits }),
             "app.switchView('squad')");
 
-        const finContrat = squad.filter(p => this.contractEndingSoon(p) && (p.ovr || 0) >= 70);
+        // Début de carrière : l'alerte « fin de contrat » tombait dès le jour 1 sur un joueur qui
+        // n'a pas encore joué un match. Elle n'arrive qu'à partir de la mi-saison de la 1re saison.
+        const firstSeason = (this.currentSeason || 1) === 1;
+        const lg = this.globalData && this.globalData[this.userLeagueId];
+        const halfSeason = lg && lg.standings ? (lg.standings.length - 1) : 15;
+        const contractsLate = !firstSeason || (this.matchday || 0) >= halfSeason;
+        const finContrat = contractsLate ? squad.filter(p => this.contractEndingSoon(p) && (p.ovr || 0) >= 70) : [];
         if (finContrat.length) add(3,
             tf('{n} joueur(s) en fin de contrat : {liste}.',
                 { n: finContrat.length, liste: finContrat.slice(0, 3).map(p => p.name).join(', ') }),
@@ -15215,7 +17704,11 @@ if (badge) {
                 { w: this.offseason.week }),
             "app.switchView('market')");
 
-        return out.sort((a, b) => b.urg - a.urg).slice(0, 5);
+        // Accueil allégé : 3 lignes au plus. Pendant les 3 premiers matchs de la carrière, seules
+        // les vraies urgences et le mercato s'affichent (mentors, rôles, diaspora attendront).
+        const early = firstSeason && (this.matchday || 0) < 4;
+        const kept = early ? out.filter(i => i.urg >= 2 || /market/.test(i.action)) : out;
+        return kept.sort((a, b) => b.urg - a.urg).slice(0, 3);
     }
 
     renderAttention() {
@@ -15706,7 +18199,7 @@ if (badge) {
                         <i class="cal-comp comp-${id}">${t(bloc.court)}</i>
                         <span>${t(bloc.nom)}</span>
                         <b>${bloc.items.length}</b>
-                        <span class="cal-arrow" style="margin-inline-start:auto;transition:transform .2s;font-style:normal;opacity:.5">▾</span>
+                        <span class="cal-arrow" style="margin-inline-start:auto;transition:transform .2s;font-style:normal;opacity:.5">${icon('chevronDown','w-3.5 h-3.5')}</span>
                     </div>
                     <div id="${collapseId}">
                         ${bloc.items.map(ligne).join('')}
@@ -16022,19 +18515,19 @@ if (badge) {
                     <span class="sp-bar"><i style="width:${rating}%"></i></span>
                 </span>
                 <span class="sp-row-score"><b>${rating}</b><span>${t('Aptitude')}</span></span>
-                ${explicit === p.id ? '<span class="sp-check">✓</span>' : ''}
+                ${explicit === p.id ? '<span class="sp-check">' + icon('check','w-4 h-4') + '</span>' : ''}
             </button>`;
         }).join('');
 
         const autoRow = `
             <button type="button" class="sp-row sp-row--auto ${explicit ? '' : 'is-on'}"
                     onclick="app.pickSetPiece('${kind}','')">
-                <span class="sp-row-face">✨</span>
+                <span class="sp-row-face">${icon('bolt','w-5 h-5')}</span>
                 <span class="sp-row-main">
                     <span class="sp-row-name">${t('Choix automatique')}</span>
                     <span class="sp-row-meta">${auto ? `${t("Aujourd'hui :")} ${auto.name}` : t('Aucun joueur disponible')}</span>
                 </span>
-                ${explicit ? '' : '<span class="sp-check">✓</span>'}
+                ${explicit ? '' : '<span class="sp-check">' + icon('check','w-4 h-4') + '</span>'}
             </button>`;
 
         const wrap = document.createElement('div');
@@ -16053,7 +18546,7 @@ if (badge) {
                         <h3 class="sp-sheet-title">${role.label}</h3>
                         <p class="sp-sheet-hint">${role.hint}</p>
                     </div>
-                    <button type="button" class="sp-close" data-close="1" aria-label="Fermer">✕</button>
+                    <button type="button" class="sp-close" data-close="1" aria-label="Fermer">${icon('close','w-4 h-4')}</button>
                 </div>
                 <div class="sp-list">${autoRow}${rows || ''}</div>
             </div>`;
@@ -16514,7 +19007,7 @@ if (badge) {
         const msg = this.messages.find(m => m.id === msgId);
         if (!msg) return;
         this.messages = this.messages.filter(m => m.id !== msgId);
-        this.showNotification(`Demande de prêt refusée pour ${msg.playerName}.`);
+        this.showNotification(tf('Demande de prêt refusée pour {name}.', { name: msg.playerName }));
         this.renderInbox();
         this.renderMarket();
         this.saveGame();
@@ -16664,7 +19157,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             // Un petit pop-up ou une notification pour te faire stresser un peu
             setTimeout(() => {
                 if(this.showNotification) {
-                    this.showNotification(`Mercato IA : ${notableTransfer.club} vient de recruter ${notableTransfer.player.name} (OVR ${notableTransfer.player.ovr}) !`);
+                    this.showNotification(tf('Mercato IA : {club} vient de recruter {name} (OVR {ovr}) !', { club: notableTransfer.club, name: notableTransfer.player.name, ovr: notableTransfer.player.ovr }));
                 }
             }, 2000);
         }
@@ -16772,7 +19265,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
         if (done > 0 && notable && notable.player.ovr >= 78) {
             setTimeout(() => this.showNotification(
-                `📰 Mercato : ${notable.buyer.name} s'offre ${notable.player.name} (OVR ${notable.player.ovr}) à ${notable.seller.name} pour ${formatMoney(notable.asking)}` +
+                `Mercato : ${notable.buyer.name} s'offre ${notable.player.name} (OVR ${notable.player.ovr}) à ${notable.seller.name} pour ${formatMoney(notable.asking)}` +
                 (notable.distressed ? ' — ' + t('vente forcée, le vendeur avait besoin de liquidités.') : '.'),
                 'info'), 2500);
         }
@@ -16896,6 +19389,9 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
     }
 
     scoutPlayers() {
+        // Le recrutement passe désormais par le Centre de recrutement (missions, rapports,
+        // connaissance des joueurs). L'ancien tirage au hasard à 500 K€ est retiré.
+        if (this.openScoutCenter) { this.openScoutCenter(); return; }
         if(this.budget < 500000) {
             this.showNotification(t("Fonds insuffisants pour envoyer un recruteur."), "error"); // FIX #97
             return;
@@ -16937,11 +19433,11 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const standing = (this.reputation || 0) + clubPull;
 
         if (player.ovr >= 85 && standing < 42) {
-            this.showNotification(`${player.name} refuse : votre projet ne pèse pas encore assez (${standing}/42). Gagnez en réputation ou renforcez le club.`, 'error');
+            this.showNotification(tf('{name} refuse : votre projet ne pèse pas encore assez ({n}/42). Gagnez en réputation ou renforcez le club.', { name: player.name, n: standing }), 'error');
             return;
         }
         if (player.ovr >= 78 && standing < 20) {
-            this.showNotification(`${player.name} refuse : votre projet ne pèse pas encore assez (${standing}/20).`, 'error');
+            this.showNotification(tf('{name} refuse : votre projet ne pèse pas encore assez ({n}/20).', { name: player.name, n: standing }), 'error');
             return;
         }
 
@@ -16953,7 +19449,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             const used = this.freeAgentSignings || 0;
             if (used >= FREE_AGENT_QUOTA) {
                 this.showNotification(
-                    `Quota atteint : ${FREE_AGENT_QUOTA} agents libres maximum par saison. Prochaines signatures la saison prochaine.`,
+                    tf('Quota atteint : {n} agents libres maximum par saison. Prochaines signatures la saison prochaine.', { n: FREE_AGENT_QUOTA }),
                     "error");
                 return;
             }
@@ -17440,7 +19936,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const slots = this.weekSlots().map((theme, i) => {
             const th = TRAIN_THEMES[theme];
             return `<button onclick="app.cycleWeekSlot(${i})" class="wk-slot"
-                        style="--wk:${th.color}">
+                        style="--wk:${th.color}" title="${t(th.label)} : ${t(th.hint)}">
                     <span class="wk-num">${t('Séance')} ${i + 1}</span>
                     <span class="wk-ic">${icon(th.icon, 'w-4 h-4')}</span>
                     <span class="wk-label">${t(th.label)}</span>
@@ -17470,15 +19966,19 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const mbTxt = mbPct > 0 ? `+${mbPct.toFixed(1)} %` : `${mbPct.toFixed(1)} %`;
         const mbCol = mbPct >= 2 ? '#10b981' : mbPct >= 0.5 ? '#84cc16' : '#94a3b8';
 
+        // Valeurs internes (balanced, possession…) traduites : elles s'affichaient en anglais brut.
+        const AUTO_VAL = { defensive: 'Défensive', balanced: 'Équilibrée', offensive: 'Offensive', possession: 'Possession', counter: 'Contre-attaque', direct: 'Jeu direct' };
         const autos = this.masteryEntries().map(e => {
             const col = e.pct >= 85 ? '#10b981' : e.pct >= 65 ? '#84cc16' : e.pct >= 45 ? '#f59e0b' : '#ef4444';
-            return `<div class="trx-ring" style="--p:${Math.round(e.pct)};--c:${col}" title="${t(e.label)} ${e.value || ''} — ${t(this.masteryLabel(e.pct))}"><span><b>${Math.round(e.pct)}</b></span><small>${t(e.label).split(' ')[0]}</small></div>`;
+            const val = e.value ? ' ' + t(AUTO_VAL[e.value] || e.value) : '';
+            const short = e.key === 'sp' ? t('Coups francs') : t(e.label);
+            return `<div class="trx-ring" style="--p:${Math.round(e.pct)};--c:${col}" title="${t(e.label)}${val} — ${t(this.masteryLabel(e.pct))}. ${t('Monte avec les séances Tactique.')}"><span><b>${Math.round(e.pct)}</b></span><small>${short}</small></div>`;
         }).join('');
 
         // ── INTENSITÉ ───────────────────────────────────────────────────
         const intensity = Object.entries(TRAIN_INTENSITIES).map(([key, ti]) => `
             <button onclick="app.setTrainingIntensity('${key}')" class="trx-int${key === cur ? ' is-on' : ''}" title="${t(ti.hint)}">
-                <b>${t(ti.label)}</b><span>×${ti.rate.toFixed(2)}</span></button>`).join('');
+                <b>${t(ti.label)}</b><span>${t(ti.hint)}</span></button>`).join('');
 
         // ── EFFECTIF ────────────────────────────────────────────────────
         const rows = this.userSquad.map(p => {
@@ -17506,9 +20006,9 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             return `
             <div class="trx-p">
                 <span class="trx-face">${playerFaceSVG(p)}</span>
-                <span class="trx-n"><b>${p.name}</b><small>${p.position} · ${p.age}${p.injuryDays > 0 ? ' · ✚' : ''}</small></span>
+                <span class="trx-n"><b>${p.name}</b><small>${p.position} · ${p.age}${p.injuryDays > 0 ? ' · ' + icon('injury','w-3 h-3') : ''}</small></span>
                 <span class="trx-chips">${chips}</span>
-                <span class="trx-prog" style="--p:${maxed ? 100 : Math.round(pct)};--c:${maxed ? '#64748b' : sc}" title="${t(speed.t)} · ${maxed ? t('Plafond atteint') : t('+1 dans') + ' ' + days + ' j'}"><span>${maxed ? '■' : days + 'j'}</span></span>
+                <span class="trx-prog" style="--p:${maxed ? 100 : Math.round(pct)};--c:${maxed ? '#64748b' : sc}" title="${t(speed.t)} · ${maxed ? t('Plafond atteint') : t('+1 dans') + ' ' + days + ' j'}"><span>${maxed ? icon('check','w-3 h-3') : days + 'j'}</span></span>
                 <b class="trx-ovr">${p.ovr}</b>
             </div>`;
         }).join('');
@@ -17518,7 +20018,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         el.innerHTML = `
             <div class="flex justify-between items-center gap-2 mb-4">
                 <h3 class="font-teko text-3xl text-white uppercase tracking-wide">${t('Entraînement')}</h3>
-                <span class="badge-status badge-brand shrink-0 whitespace-nowrap">${totalGain} pts</span>
+                <span class="badge-status badge-brand shrink-0 whitespace-nowrap" title="${t("Points d'attributs gagnés à l'entraînement depuis le début de la saison.")}">+${totalGain} ${t('cette saison')}</span>
             </div>
 
             <div class="seg mb-4" id="tr-seg">
@@ -17536,11 +20036,14 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                 <div class="trx-week">
                     <div class="trx-card">
                         <div class="sec-head"><span>${t('Les quatre séances')}</span><b class="trx-verdict" style="--v:${verdict[2]}" title="${t(verdict[1])}">${t(verdict[0])}</b></div>
+                        <p class="text-[10px] text-slate-400 mb-2 leading-snug">${t('Touchez une séance pour changer son thème.')} <b style="color:${verdict[2]}">${t(verdict[1])}</b></p>
                         <div class="wk-grid">${slots}</div>
+                        <p class="text-[10px] text-slate-500 mt-2 leading-snug">${THEME_ORDER.map(k => `<b style="color:${TRAIN_THEMES[k].color}">${t(TRAIN_THEMES[k].label)}</b> : ${t(TRAIN_THEMES[k].hint)}`).join(' · ')}</p>
                         <div class="trx-rings">${effets}</div>
                     </div>
                     <div class="trx-card">
-                        <div class="sec-head"><span>${t('Automatismes')}</span><b class="au-bonus" style="color:${mbCol}">${mbTxt}</b></div>
+                        <div class="sec-head"><span>${t('Automatismes')}</span><b class="au-bonus" title="${t("Bonus de force de l'équipe en match, grâce aux automatismes.")}" style="color:${mbCol};white-space:nowrap"><small style="font:700 9px Inter,sans-serif;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin-inline-end:4px">${t('Bonus en match')}</small>${mbTxt}</b></div>
+                        <p class="text-[10px] text-slate-400 mb-2 leading-snug">${t('Plus votre équipe répète votre système, mieux elle le joue. Un nouveau système repart de 50.')}</p>
                         <div class="trx-rings">${autos}</div>
                         <div class="sec-head" style="margin-top:8px"><span>${t('Intensité')}</span></div>
                         <div class="trx-ints">${intensity}</div>
@@ -17551,6 +20054,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             <div class="tac-pane hidden" id="tr-pane-squad">
                 <div class="panel-glass rounded-2xl p-3 mb-3">
                     <div class="sec-head"><span>${t("Rendement selon l'âge")}</span></div>
+                    <p class="text-[10px] text-slate-400 mb-2 leading-snug">${t("Les jeunes progressent vite, les plus de 30 ans très peu. Touchez un attribut pour le travailler (en orange). Le rond indique les jours avant le prochain +1.")}</p>
                     <div class="flex items-end gap-1 h-12">
                         ${[[18,1.35],[21,1.15],[24,0.90],[27,0.60],[30,0.32],[33,0.14]].map(([age, f]) => `
                             <div class="flex-1 flex flex-col items-center gap-1">
@@ -17649,7 +20153,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             const coach = this.ensureCoach(team);
             const phil = COACH_PHILOSOPHIES[coach.philosophy];
             const stars = Array.from({ length: 5 }, (_, i) =>
-                `<span class="${i < coach.level ? 'text-brand-500' : 'text-slate-700'}">★</span>`).join('');
+                `<span class="${i < coach.level ? 'text-brand-500' : 'text-slate-700'}">${icon('starFill','w-3.5 h-3.5')}</span>`).join('');
             return `
                 <div class="panel-glass rounded-xl p-3 border border-white/5 flex items-center gap-3">
                     <div class="w-12 h-14 rounded-lg overflow-hidden bg-gradient-to-b from-white/10 to-transparent border border-white/10 shrink-0">
@@ -17722,14 +20226,46 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             this.setManagerSuit(item.unlock);
             return;
         }
-        if ((this.credits || 0) < item.cost) {
-            this.showNotification(`Il vous manque ${item.cost - (this.credits || 0)} crédits.`, "error");
+        const inGems = !!item.gems;
+        const price = inGems ? item.gems : item.cost;
+        const wallet = inGems ? (this.gems || 0) : (this.credits || 0);
+        if (item.seasonCap && this.shopSeasonLeft(item) <= 0) {
+            this.showNotification(tf('Limite atteinte pour cette saison ({n} maximum).', { n: item.seasonCap }), "error");
             return;
         }
-
-        this.credits -= item.cost;
+        if (wallet < price) {
+            this.showNotification(inGems
+                ? tf('Il vous manque {n} gemmes.', { n: price - wallet })
+                : tf('Il vous manque {n} crédits.', { n: price - wallet }), "error");
+            return;
+        }
+        const refund = () => { if (inGems) this.gems += price; else this.credits += price; };
+        if (inGems) this.gems -= price; else this.credits -= price;
 
         switch (item.id) {
+            case 'sponsor':
+            case 'big_sponsor': {
+                const amount = this.sponsorAmount(item.money);
+                this.budget = (this.budget || 0) + amount;
+                this.monthlyRevenue = (this.monthlyRevenue || 0) + amount;
+                this.showNotification(tf('{label} signé : +{amount} au budget du club.', { label: t(item.label), amount: formatMoney(amount) }), 'success');
+                break;
+            }
+            case 'scout3': {
+                const n = this.revealBestMarketPlayers(3);
+                if (!n) { refund(); this.showNotification(t("Aucun joueur à révéler sur le marché."), "error"); return; }
+                this.showNotification(tf('{n} joueur(s) du marché dévoilé(s) : notes exactes dans le Mercato.', { n }), 'success');
+                break;
+            }
+            case 'youth': {
+                const { fn, ln } = this._academyNamePool();
+                const y = this._createYouthProspect(fn, ln);
+                if (!Array.isArray(this.academy)) this.academy = [];
+                this.academy.push(y);
+                this.showNotification(tf("{name} ({pos}, {age} ans) rejoint l'académie.", { name: y.name, pos: y.position, age: y.age }), 'success');
+                this.renderAcademy && this.renderAcademy();
+                break;
+            }
             case 'reroll': {
                 // Nouveau tirage immédiat, sans attendre la fin du cycle.
                 const pool = [...WEEKLY_GOALS].sort(() => Math.random() - 0.5).slice(0, 3);
@@ -17742,16 +20278,14 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                 break;
             }
             case 'scout': {
-                const pool = (this.marketPool || []).filter(p => !p.isScouted);
-                if (!pool.length) {
-                    this.credits += item.cost; // rien à révéler : on ne prend pas les crédits
+                // FIX : l'ancien « isScouted » n'était plus lu par le système de recrutement
+                // (fourchettes de notes) : l'achat ne dévoilait plus rien. On passe par la
+                // connaissance des recruteurs, comme les missions.
+                if (!this.revealBestMarketPlayers(1)) {
+                    refund(); // rien à révéler : on ne prend rien
                     this.showNotification(t("Aucun joueur à révéler sur le marché."), "error");
                     return;
                 }
-                const p = pool[Math.floor(Math.random() * pool.length)];
-                p.isScouted = true;
-                this.showNotification(`${p.name} est désormais supervisé.`);
-                this.renderMarket();
                 break;
             }
             default:
@@ -17759,14 +20293,54 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     if (!this.unlockedSuits) this.unlockedSuits = [];
                     this.unlockedSuits.push(item.unlock);
                     this.setManagerSuit(item.unlock);
-                    this.showNotification(`${item.label} débloquée et portée.`);
+                    this.showNotification(tf('{item} débloquée et portée.', { item: t(item.label) }));
                 }
         }
 
+        if (item.seasonCap) this.shopSeasonUse(item);
         this.saveGame();
         this.renderAwards();
         this.renderShop && this.renderShop();
         this.updateHeader();
+    }
+
+    // Plafond d'achats par saison (sponsors, détection) : l'argent acheté reste un coup
+    // de pouce, pas une planche à billets.
+    shopSeasonState() {
+        const s = this.currentSeason || 1;
+        if (!this.shopSeason || this.shopSeason.season !== s) this.shopSeason = { season: s, n: {} };
+        return this.shopSeason;
+    }
+    shopSeasonLeft(item) { return Math.max(0, (item.seasonCap || 0) - (this.shopSeasonState().n[item.id] || 0)); }
+    shopSeasonUse(item) { const st = this.shopSeasonState(); st.n[item.id] = (st.n[item.id] || 0) + 1; }
+
+    // Une journée de salaires (même calcul que la retenue automatique après chaque journée).
+    matchdayWageBill() {
+        const wages = (this.userSquad || []).reduce((s, p) => s + (p.wage || 0), 0);
+        const staff = (this.userStaff || []).reduce((s, id) => { const x = STAFF_TYPES.find(y => y.id === id); return s + (x ? x.salary : 0); }, 0);
+        const acad = (this.academy || []).reduce((s, p) => s + (p.wage || 500), 0);
+        return Math.round((wages + staff + acad) / 4);
+    }
+    // Argent de sponsor : N journées de salaires, jamais moins de 150 000.
+    sponsorAmount(matchdays) {
+        return Math.max(150000, Math.round(this.matchdayWageBill() * (matchdays || 1) / 10000) * 10000);
+    }
+
+    // Dévoile la vraie note des N joueurs du marché les plus intéressants pour vous.
+    revealBestMarketPlayers(n) {
+        const sc = this.scoutState();
+        const pool = (this.marketPool || []).filter(p => p && this.knowledgeOf(p) < 75);
+        if (!pool.length) return 0;
+        pool.sort((a, b) => ((b.ovr || 0) + ((b.pot || b.ovr || 0) - (b.ovr || 0)) * 0.5) - ((a.ovr || 0) + ((a.pot || a.ovr || 0) - (a.ovr || 0)) * 0.5));
+        const picked = pool.slice(0, n);
+        picked.forEach(p => {
+            sc.know[p.id] = 100;
+            p.isScouted = true;
+            this.addScoutReport && this.addScoutReport(p, 'shop');
+        });
+        if (picked.length === 1) this.showNotification(tf('{name} est désormais supervisé : note exacte dans le Mercato.', { name: picked[0].name }), 'success');
+        this.renderMarket && this.renderMarket();
+        return picked.length;
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -17782,7 +20356,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const pack = PLAYER_PACKS.find(p => p.id === packId);
         if (!pack) return;
         if ((this.gems || 0) < pack.gemCost) {
-            this.showNotification(`Il vous manque ${pack.gemCost - (this.gems || 0)} gemmes.`, "error");
+            this.showNotification(tf('Il vous manque {n} gemmes.', { n: pack.gemCost - (this.gems || 0) }), "error");
             return;
         }
         // Vérifier la place AVANT de débiter : grantPlayerPack renvoie false
@@ -17812,7 +20386,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const region = this._userRegion();
         const pos = this._pickPackPosition();
         const [minOvr, maxOvr] = pack.ovrRange || [80, 88];
-        return Generator.randomPlayer(pos, region, minOvr, maxOvr);
+        return Generator.randomPlayer(pos, region, minOvr, maxOvr, this.userLeagueId);
     }
 
     grantPlayerPack(packId, opts = {}) {
@@ -17836,7 +20410,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const room = 30 - this.userSquad.length;
         if (room < pack.count) {
             this.showNotification(
-                `Effectif complet (${this.userSquad.length}/30) — libérez ${pack.count - room} ${t('place')}${pack.count - room > 1 ? 's' : ''} avant d'ouvrir ce pack.`,
+                tf("Effectif complet ({n}/30) — libérez {k} place(s) avant d'ouvrir ce pack.", { n: this.userSquad.length, k: pack.count - room }),
                 'error'
             );
             return false; // signale l'échec : buyPlayerPack/grantIAP ne doivent rien débiter
@@ -17850,13 +20424,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         }
 
         const addedCount = drawn.length;
-        const text = `${pack.label} ouvert — ${addedCount} joueur${addedCount > 1 ? 's' : ''} confirmé${addedCount > 1 ? 's' : ''} rejoint${addedCount > 1 ? 'ent' : ''} l'effectif pro.`;
+        const text = tf("{pack} ouvert — {n} joueur(s) confirmé(s) rejoignent l'effectif pro.", { pack: t(pack.label), n: addedCount });
         this.messages.unshift({
             id: Math.random().toString(36).substr(2, 9), type: 'transfer', read: false, text
         });
 
         if (!opts.silent) this.openPackRevealModal(pack, drawn);
-        this.showNotification(`${pack.label} ouvert : ${addedCount} joueur${addedCount > 1 ? 's' : ''} confirmé${addedCount > 1 ? 's' : ''}.`);
+        this.showNotification(tf('{pack} ouvert : {n} joueur(s) confirmé(s).', { pack: t(pack.label), n: addedCount }));
         this.renderAwards && this.renderAwards();
         this.renderShop && this.renderShop();
         this.renderMarket && this.renderMarket();
@@ -17868,18 +20442,141 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
     // Vitrine de révélation, dans le même esprit que l'interview : on montre
     // ce que le joueur vient de recevoir, un visage à la fois, avant de le
     // renvoyer vers son effectif.
+    // Ouverture en trois temps (retour testeur : « assez plate ») :
+    //   1. le pack flotte, sa lueur trahit déjà le meilleur tirage ; on le touche,
+    //      il tremble puis éclate ;
+    //   2. chaque joueur arrive en « walkout » : drapeau, poste, note qui
+    //      grimpe, puis la carte se retourne dans une gerbe d'étincelles
+    //      (plus il est fort, plus c'est spectaculaire) ;
+    //   3. le récapitulatif, comme avant.
+    // Un toucher accélère toujours l'étape en cours : jamais bloquant.
     openPackRevealModal(pack, players) {
         const old = document.getElementById('pack-reveal-modal');
         if (old) old.remove();
+        if (!players || !players.length) return;
+        ensurePackRevealCSS();
 
+        const best = players.reduce((m, p) => Math.max(m, p.ovr || 0), 0);
+        const lvl = p => (p.ovr || 0) >= 88 ? 3 : (p.ovr || 0) >= 85 ? 2 : 1;
+        const order = players.slice().sort((a, b) => (a.ovr || 0) - (b.ovr || 0)); // le meilleur en dernier
         const wrap = document.createElement('div');
         wrap.id = 'pack-reveal-modal';
-        wrap.className = 'fixed inset-0 z-[150] flex items-end sm:items-center justify-center';
+        wrap.className = 'pkx';
+        wrap.style.setProperty('--glow', String(0.35 + 0.22 * lvl({ ovr: best })));
         wrap.innerHTML = `
-            <div class="absolute inset-0 bg-black/75"></div>
+            <div class="pkx-bg"></div><div class="pkx-beams"></div><div class="pkx-flash"></div>
+            <button class="pkx-skip" type="button">${t('Passer')}</button>
+            <div class="pkx-stage">
+                <div class="pkx-pack">
+                    <div class="pkx-pack-shine"></div>
+                    <span class="pkx-pack-brand">AECM<b>26</b></span>
+                    <span class="pkx-pack-name">${t(pack.label)}</span>
+                    <span class="pkx-pack-count">${players.length} ${players.length > 1 ? t('joueurs') : t('joueur')}</span>
+                </div>
+            </div>
+            <p class="pkx-hint">${t('Touchez pour ouvrir')}</p>`;
+        document.body.appendChild(wrap);
+        try { SFX.init(); SFX.resume(); } catch (e) {}
+
+        const stage = wrap.querySelector('.pkx-stage');
+        const hint = wrap.querySelector('.pkx-hint');
+        let step = 'pack', idx = -1, timers = [], done = false;
+        const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+        const clear = () => { timers.forEach(clearTimeout); timers = []; };
+        const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+
+        const sparks = (n, big) => {
+            let h = '';
+            for (let i = 0; i < n; i++) {
+                const a = Math.random() * Math.PI * 2, d = (big ? 160 : 110) + Math.random() * (big ? 220 : 120);
+                h += `<i style="--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px;--s:${0.5 + Math.random()};--d:${(Math.random() * 0.15).toFixed(2)}s"></i>`;
+            }
+            const box = document.createElement('div');
+            box.className = 'pkx-sparks';
+            box.innerHTML = h;
+            stage.appendChild(box);
+            setTimeout(() => box.remove(), 1400);
+        };
+        const flash = () => {
+            const f = wrap.querySelector('.pkx-flash');
+            f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+        };
+
+        const openPack = () => {
+            step = 'shake';
+            hint.textContent = '';
+            const pk = wrap.querySelector('.pkx-pack');
+            pk.classList.add('shake');
+            [0, 0.18, 0.36, 0.54].forEach((d, i) => SFX.tone(260 + i * 90, 0.16, 'triangle', 0.10, d, 300 + i * 110));
+            buzz([20, 60, 20, 60, 40]);
+            later(() => {
+                flash();
+                SFX.noise(0.6, 900, 0.8, 0.22, 0, 2400);
+                buzz(60);
+                pk.classList.add('burst');
+                sparks(26, lvl({ ovr: best }) >= 2);
+                later(nextPlayer, 520);
+            }, 900);
+        };
+
+        const nextPlayer = () => {
+            clear();
+            idx++;
+            if (idx >= order.length) return showSummary();
+            const p = order[idx], L = lvl(p);
+            const nat = p.nationality && typeof p.nationality === 'object' ? p.nationality : null;
+            step = 'walkout';
+            wrap.classList.toggle('is-elite', L === 3);
+            hint.textContent = order.length > 1 ? `${idx + 1} / ${order.length}` : '';
+            stage.innerHTML = `
+                <div class="pkx-walk">
+                    <div class="pkx-chip pkx-flag">${nat && nat.name && nat.name !== '—' ? t(nat.name) : ''}</div>
+                    <div class="pkx-chip pkx-pos">${p.exactPosition || p.position || ''}</div>
+                    <div class="pkx-chip pkx-ovr">0</div>
+                </div>`;
+            const chips = stage.querySelectorAll('.pkx-chip');
+            const gap = L === 3 ? 750 : 520;
+            chips.forEach((c, i) => later(() => {
+                c.classList.add('on');
+                SFX.tone(392 + i * 130, 0.18, 'triangle', 0.12);
+                buzz(15);
+            }, 150 + i * gap));
+            // La note grimpe de 60 jusqu'à sa vraie valeur.
+            const t0 = 150 + 2 * gap, ovr = p.ovr || 0;
+            later(() => {
+                const el = stage.querySelector('.pkx-ovr');
+                const from = 60, n = Math.max(1, ovr - from), stepMs = Math.max(18, 520 / n);
+                for (let k = 1; k <= n; k++) later(() => {
+                    if (el) el.textContent = from + k;
+                    if (k % 3 === 0) SFX.tone(600 + k * 12, 0.04, 'sine', 0.06);
+                }, k * stepMs);
+                later(() => revealCard(p), n * stepMs + (L === 3 ? 450 : 250));
+            }, t0);
+        };
+
+        const revealCard = p => {
+            clear();
+            const L = lvl(p);
+            step = 'card';
+            stage.innerHTML = `<div class="pkx-card lv${L}">${playerCardHTML(p, { club: this.userClubName })}</div>`;
+            flash();
+            sparks(L === 3 ? 46 : L === 2 ? 30 : 18, L >= 2);
+            if (L === 3) { SFX.goal(); buzz([40, 50, 90]); } else { SFX.reward(); buzz(40); }
+            hint.textContent = idx < order.length - 1 ? t('Touchez pour continuer') : t('Touchez pour voir le récapitulatif');
+        };
+
+        const showSummary = () => {
+            clear();
+            step = 'summary';
+            done = true;
+            wrap.classList.remove('is-elite');
+            wrap.querySelector('.pkx-skip').remove();
+            hint.remove();
+            stage.className = 'pkx-sum';
+            stage.innerHTML = `
             <div class="relative z-10 w-full sm:max-w-2xl sm:rounded-2xl overflow-hidden shadow-2xl bg-ui-900">
                 <div class="p-4 pb-2 text-center">
-                    <p class="text-[10px] uppercase font-bold tracking-widest text-brand-400">${pack.label}</p>
+                    <p class="text-[10px] uppercase font-bold tracking-widest text-brand-400">${t(pack.label)}</p>
                     <p class="text-[10px] text-slate-500 mt-0.5">${t('Nouveaux joueurs confirmés')}</p>
                 </div>
                 <div class="max-h-[62vh] overflow-y-auto px-4 pcd-grid">
@@ -17890,8 +20587,16 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                         class="btn-primary w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest text-white">${t("Direction l'effectif")}</button>
                 </div>
             </div>`;
-        document.body.appendChild(wrap);
-        SFX.confirm();
+            SFX.confirm();
+        };
+
+        wrap.addEventListener('click', e => {
+            if (done) return;
+            if (e.target.closest('.pkx-skip')) { e.stopPropagation(); return showSummary(); }
+            if (step === 'pack') openPack();
+            else if (step === 'walkout') revealCard(order[idx]);
+            else if (step === 'card') nextPlayer();
+        });
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -17916,7 +20621,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const free = this.wheelFreeAvailable();
         if (!free) {
             if ((this.gems || 0) < WHEEL_SPIN_COST) {
-                this.showNotification(`Il vous manque ${WHEEL_SPIN_COST - (this.gems || 0)} gemmes pour un tour.`, "error");
+                this.showNotification(tf('Il vous manque {n} gemmes pour un tour.', { n: WHEEL_SPIN_COST - (this.gems || 0) }), "error");
                 return;
             }
             this.gems -= WHEEL_SPIN_COST;
@@ -17931,11 +20636,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         } else if (reward.type === 'gems') {
             this.gems = (this.gems || 0) + reward.amount;
         } else if (reward.type === 'scout') {
-            const pool = (this.marketPool || []).filter(p => !p.isScouted);
-            if (pool.length) {
-                const p = pool[Math.floor(Math.random() * pool.length)];
-                p.isScouted = true;
-            } else {
+            if (!this.revealBestMarketPlayers(1)) {
                 // Rien à révéler : on convertit en petite compensation de crédits
                 // plutôt que de faire tomber le lot dans le vide.
                 this.credits = (this.credits || 0) + 60;
@@ -17991,14 +20692,14 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         if (!d) return;
         if (this.ownsKit(id)) { this.setKit(id); return; }
         if ((this.credits || 0) < d.cost) {
-            this.showNotification(`Il vous manque ${d.cost - (this.credits || 0)} crédits.`, "error");
+            this.showNotification(tf('Il vous manque {n} crédits.', { n: d.cost - (this.credits || 0) }), "error");
             return;
         }
         this.credits -= d.cost;
         if (!this.unlockedKits) this.unlockedKits = [];
         this.unlockedKits.push(id);
         this.setKit(id);
-        this.showNotification(`Maillot ${t(d.label)} débloqué.`);
+        this.showNotification(tf('Maillot {name} débloqué.', { name: t(d.label) }));
     }
 
     setKit(id) {
@@ -18027,13 +20728,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
         if (d.tier === 'gems') {
             if ((this.gems || 0) < d.cost) {
-                this.showNotification(`Il vous manque ${d.cost - (this.gems || 0)} gemmes.`, "error");
+                this.showNotification(tf('Il vous manque {n} gemmes.', { n: d.cost - (this.gems || 0) }), "error");
                 return;
             }
             this.gems -= d.cost;
         } else {
             if ((this.credits || 0) < d.cost) {
-                this.showNotification(`Il vous manque ${d.cost - (this.credits || 0)} crédits.`, "error");
+                this.showNotification(tf('Il vous manque {n} crédits.', { n: d.cost - (this.credits || 0) }), "error");
                 return;
             }
             this.credits -= d.cost;
@@ -18042,7 +20743,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         if (!Array.isArray(this.unlockedStadiums)) this.unlockedStadiums = ['terre'];
         this.unlockedStadiums.push(id);
         this.setStadium(id);
-        this.showNotification(`Stade "${d.label}" débloqué.`);
+        this.showNotification(tf('Stade « {name} » débloqué.', { name: t(d.label) }));
     }
 
     setStadium(id) {
@@ -18071,7 +20772,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         }
         const cost = fac.costs[cur];
         if ((this.budget || 0) < cost) {
-            this.showNotification(`Budget insuffisant — il manque ${formatMoney(cost - (this.budget || 0))}.`, "error");
+            this.showNotification(tf('Budget insuffisant — il manque {amount}.', { amount: formatMoney(cost - (this.budget || 0)) }), "error");
             return;
         }
         this.budget -= cost;
@@ -18079,7 +20780,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         this.campusLevels[id] = cur + 1;
         if (!this.campusCondition) this.campusCondition = {};
         this.campusCondition[id] = 100; // le nouveau palier part en parfait état
-        this.showNotification(`${fac.label} amélioré — niveau ${cur + 1}.`);
+        this.showNotification(tf('{fac} amélioré — niveau {n}.', { fac: t(fac.label), n: cur + 1 }));
         this.renderCampus && this.renderCampus();
         this.updateHeader();
         this.saveGame();
@@ -18104,7 +20805,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         }
         const cost = this.campusFacilityGemCost(fac, cur);
         if ((this.gems || 0) < cost) {
-            this.showNotification(`Il vous manque ${cost - (this.gems || 0)} gemmes.`, "error");
+            this.showNotification(tf('Il vous manque {n} gemmes.', { n: cost - (this.gems || 0) }), "error");
             return;
         }
         this.gems -= cost;
@@ -18112,7 +20813,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         this.campusLevels[id] = cur + 1;
         if (!this.campusCondition) this.campusCondition = {};
         this.campusCondition[id] = 100; // le nouveau palier part en parfait état
-        this.showNotification(`${fac.label} amélioré — niveau ${cur + 1} (gemmes).`);
+        this.showNotification(tf('{fac} amélioré — niveau {n} (gemmes).', { fac: t(fac.label), n: cur + 1 }));
         this.renderCampus && this.renderCampus();
         this.updateHeader();
         this.saveGame();
@@ -18201,13 +20902,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         if (this.campusConditionOf(id) >= 100) { this.showNotification(t("Déjà en parfait état."), "info"); return; }
         const cost = this.maintenanceCost(fac, lvl);
         if ((this.budget || 0) < cost) {
-            this.showNotification(`Budget insuffisant — il manque ${formatMoney(cost - (this.budget || 0))}.`, "error");
+            this.showNotification(tf('Budget insuffisant — il manque {amount}.', { amount: formatMoney(cost - (this.budget || 0)) }), "error");
             return;
         }
         this.budget -= cost;
         if (!this.campusCondition) this.campusCondition = {};
         this.campusCondition[id] = 100;
-        this.showNotification(`${fac.label} entretenu — remis en parfait état.`);
+        this.showNotification(tf('{fac} entretenu — remis en parfait état.', { fac: t(fac.label) }));
         this.renderCampus && this.renderCampus();
         this.updateHeader();
         this.saveGame();
@@ -18221,13 +20922,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         if (this.campusConditionOf(id) >= 100) { this.showNotification(t("Déjà en parfait état."), "info"); return; }
         const cost = this.maintenanceGemCost(fac, lvl);
         if ((this.gems || 0) < cost) {
-            this.showNotification(`Il vous manque ${cost - (this.gems || 0)} gemmes.`, "error");
+            this.showNotification(tf('Il vous manque {n} gemmes.', { n: cost - (this.gems || 0) }), "error");
             return;
         }
         this.gems -= cost;
         if (!this.campusCondition) this.campusCondition = {};
         this.campusCondition[id] = 100;
-        this.showNotification(`${fac.label} entretenu (gemmes) — remis en parfait état.`);
+        this.showNotification(tf('{fac} entretenu (gemmes) — remis en parfait état.', { fac: t(fac.label) }));
         this.renderCampus && this.renderCampus();
         this.updateHeader();
         this.saveGame();
@@ -18247,13 +20948,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
         if (d.tier === 'gems') {
             if ((this.gems || 0) < d.cost) {
-                this.showNotification(`Il vous manque ${d.cost - (this.gems || 0)} gemmes.`, "error");
+                this.showNotification(tf('Il vous manque {n} gemmes.', { n: d.cost - (this.gems || 0) }), "error");
                 return;
             }
             this.gems -= d.cost;
         } else {
             if ((this.credits || 0) < d.cost) {
-                this.showNotification(`Il vous manque ${d.cost - (this.credits || 0)} crédits.`, "error");
+                this.showNotification(tf('Il vous manque {n} crédits.', { n: d.cost - (this.credits || 0) }), "error");
                 return;
             }
             this.credits -= d.cost;
@@ -18262,7 +20963,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         if (!Array.isArray(this.unlockedCelebrations)) this.unlockedCelebrations = ['classic'];
         this.unlockedCelebrations.push(id);
         this.setCelebration(id);
-        this.showNotification(`Célébration "${d.label}" débloquée.`);
+        this.showNotification(tf('Célébration « {name} » débloquée.', { name: t(d.label) }));
     }
 
     setCelebration(id) {
@@ -18307,13 +21008,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
         if (d.tier === 'gems') {
             if ((this.gems || 0) < d.cost) {
-                this.showNotification(`Il vous manque ${d.cost - (this.gems || 0)} gemmes.`, "error");
+                this.showNotification(tf('Il vous manque {n} gemmes.', { n: d.cost - (this.gems || 0) }), "error");
                 return;
             }
             this.gems -= d.cost;
         } else {
             if ((this.credits || 0) < d.cost) {
-                this.showNotification(`Il vous manque ${d.cost - (this.credits || 0)} crédits.`, "error");
+                this.showNotification(tf('Il vous manque {n} crédits.', { n: d.cost - (this.credits || 0) }), "error");
                 return;
             }
             this.credits -= d.cost;
@@ -18322,7 +21023,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         if (!Array.isArray(this.unlockedBadges)) this.unlockedBadges = ['none', 'debutant'];
         this.unlockedBadges.push(id);
         this.setBadge(id);
-        this.showNotification(`Badge "${d.label}" débloqué.`);
+        this.showNotification(tf('Badge « {name} » débloqué.', { name: t(d.label) }));
     }
 
     setBadge(id) {
@@ -18356,17 +21057,42 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         } catch (e) {}
     }
 
-    // Trois pastilles de langue en haut du modal de création.
+    // Sélecteur de langue en haut du modal de création. Une liste déroulante :
+    // 18 pastilles ne tiennent pas sur une ligne de téléphone.
     renderSetupLangPicker() {
+        const cur = this.lang || CURRENT_LANG || 'fr';
+        // Étape 1 : toutes les langues du jeu en gros boutons, celle du
+        // téléphone déjà choisie. Le titre suit la langue sélectionnée.
+        const grid = document.getElementById('setup-lang-grid');
+        if (grid) {
+            grid.innerHTML = LANG_AVAILABLE.map(([code, label]) =>
+                `<button type="button" lang="${code}" class="${cur === code ? 'is-on' : ''}"
+                    onclick="app.setSetupLanguage('${code}')">${label}</button>`).join('');
+        }
+        const title = document.getElementById('setup-lang-title');
+        if (title) title.textContent = SETUP_LANG_TITLE[cur] || SETUP_LANG_TITLE.en;
         const box = document.getElementById('setup-lang');
         if (!box) return;
-        const cur = this.lang || CURRENT_LANG || 'fr';
-        box.innerHTML = [['fr', 'FR'], ['en', 'EN'], ['ar', 'ع']].map(([code, label]) => `
-            <button type="button" onclick="app.setSetupLanguage('${code}')"
-                class="px-3 py-1 rounded-lg text-[11px] font-bold transition-colors ${cur === code
-                    ? 'bg-brand-500 text-white' : 'bg-ui-900 text-slate-400 hover:bg-white/5'}">
-                ${label}
-            </button>`).join('');
+        box.innerHTML = `
+            <select onchange="app.setSetupLanguage(this.value)"
+                class="px-3 py-1.5 rounded-lg text-[12px] font-bold bg-ui-900 text-white outline-none">
+                ${LANG_AVAILABLE.map(([code, label]) =>
+                    `<option value="${code}" ${cur === code ? 'selected' : ''}>${label}</option>`).join('')}
+            </select>`;
+    }
+
+    // Création de carrière en 3 étapes : 1 langue, 2 coach, 3 ligue et club.
+    // n = numéro d'étape, ou -1 pour revenir à l'étape précédente.
+    setupStep(n) {
+        const m = document.getElementById('setup-modal');
+        if (!m) return;
+        const cur = +m.dataset.step || 1;
+        const next = n === -1 ? Math.max(1, cur - 1) : Math.min(3, Math.max(1, n));
+        m.dataset.step = String(next);
+        const panel = m.querySelector('.panel-glass');
+        if (panel) panel.scrollTop = 0;
+        if (next === 2) { try { this.renderSetupPortrait(); } catch (e) {} }
+        if (next === 3) { try { this.updateSetupClubPreview(); } catch (e) {} }
     }
 
     setLanguage(lang) {
@@ -18686,7 +21412,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         };
 
         let credits = 0, msg = [];
-        if (aw.mine > 0) { credits += aw.mine * 25; msg.push(`${aw.mine} joueur(s) dans le onze`); }
+        if (aw.mine > 0) { credits += aw.mine * 25; msg.push(tf('{n} joueur(s) dans le onze', { n: aw.mine })); }
         if (aw.coachIsUser) { credits += 150; msg.push(`Coach de la journée`); this.addCareerPoints(3); }
         if (credits) {
             this.credits = (this.credits || 0) + credits;
@@ -18711,14 +21437,12 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
               title: 'Bienvenue', text: t('Vous voilà à la tête de {club}. Tout se joue ici : votre effectif, vos tactiques, vos résultats.').replace('{club}', this.userClubName) },
             { view: 'squad', sel: '#squad-grid > div',
               title: 'Votre effectif', text: "Chaque carte montre un joueur : sa note, sa forme, son moral. Une forme basse fait chuter son rendement — surveillez-la avant chaque match." },
-            { view: 'tactics', sel: '#tac-seg',
-              title: 'Le bureau tactique', text: "Trois volets : le Terrain pour voir votre onze, l'Effectif pour changer un joueur, les Consignes pour la formation et le style." },
             { view: 'tactics', sel: '#tactics-pitch-layer',
               title: 'Votre onze', text: "Touchez un titulaire puis un remplaçant pour les échanger. Les 11 premiers joueurs de la liste sont ceux qui commencent le match." },
-            { view: 'awards', sel: '#view-awards',
-              title: 'Vos objectifs', text: "Trois objectifs renouvelés chaque semaine. Ils rapportent des crédits et font avancer votre carrière — le premier palier tombe vite." },
-            { view: 'dashboard', sel: '#tier-bar',
-              title: 'Votre progression', text: "Cette barre se remplit à chaque victoire. Au bout du chemin : une légende africaine rejoindra votre club. À vous de jouer." }
+            // 1.0.43 : 4 étapes au lieu de 6, et la dernière mène droit au premier match
+            // (objectifs et barre de progression se découvrent en jouant).
+            { view: 'dashboard', sel: '#view-dashboard .btn-play',
+              title: 'Jouez votre premier match !', text: "Votre équipe est prête. Lancez le match et regardez votre plan prendre vie, en 3D." }
         ];
     }
 
@@ -18732,9 +21456,9 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
     shopTutorialSteps() {
         return [
             { view: 'shop', sel: '#shop-currency-badges',
-              title: 'Deux monnaies', text: "Les crédits se gagnent en jouant (objectifs, matchs, vidéos) et achètent du confort. Les gemmes sont à part : elles ne s'obtiennent qu'en payant, jamais en jouant normalement." },
+              title: 'Deux monnaies', text: "Les crédits se gagnent en jouant (objectifs, matchs, vidéos) et achètent des services pour le club : sponsor, recrutement, académie. Les gemmes ouvrent les packs de joueurs et le grand partenaire. Astuce : chaque vidéo bonus verse une prime de sponsor au budget du club." },
             { view: 'shop', sel: '#shop-ads-section',
-              title: 'Vidéos bonus', text: "Toujours volontaires, jamais imposées : elles rapportent des crédits ou un petit coup de pouce, plafonnées par jour." },
+              title: 'Vidéos bonus', text: "Elles rapportent des crédits ou un petit coup de pouce, plafonnées par jour." },
             { view: 'shop', sel: '#shop-flash-section',
               title: 'Offre Flash', text: "Un lot de gemmes à prix réduit, différent chaque jour, valable jusqu'à minuit. Un seul achat par jour." },
             { view: 'shop', sel: '#shop-vip-section',
@@ -18743,7 +21467,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
               title: 'Roue de la Fortune', text: "Un tour gratuit chaque jour, ou payant en gemmes ensuite. Crédits, gemmes, révélation de joueur ou pack offert." },
             { view: 'shop', sel: '#shop-gems-section',
               title: 'Gemmes', text: "La monnaie premium : achat direct, ou obtenue via le VIP, l'offre de bienvenue ou la roue. Elle ouvre les packs de joueurs (Mercato), les stades premium et le Campus (Boutique)." },
-            { view: 'market', sel: '#shop-packs-section',
+            { view: 'shop', sel: '#shop-packs-section',
               title: 'Packs de joueurs', text: "Au Mercato : des joueurs confirmés (80+) directement dans votre effectif pro. Un raccourci vers ce que le mercato permet déjà, en plus rapide." },
             { view: 'shop', sel: '#shop-comfort-section',
               title: 'Confort & cosmétique', text: "Relance d'objectifs, révélation de joueur, tenues, maillots : tout ici est du confort ou de l'apparence. Rien n'améliore un joueur ni ne change un résultat de match." }
@@ -19196,209 +21920,11 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                 </button>
                 <button class="seg-btn" data-pane="club" onclick="app.setShopPane('club')">
                     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12,2L4,6V11C4,16 7.4,20.4 12,22C16.6,20.4 20,16 20,11V6L12,2Z"/></svg>
-                    <span>${t('Club')}</span>
-                </button>
-                <button class="seg-btn" data-pane="manager" onclick="app.setShopPane('manager')">
-                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12C14.21 12 16 10.21 16 8C16 5.79 14.21 4 12 4C9.79 4 8 5.79 8 8C8 10.21 9.79 12 12 12M12 14C9.33 14 4 15.34 4 18V20H20V18C20 15.34 14.67 14 12 14Z"/></svg>
-                    <span>${t('Manager')}</span>
+                    <span>${t('Personnaliser')}</span>
                 </button>
             </div>
 
-            <div class="tac-pane" id="shop-pane-store">
-            <div id="shop-ads-section" class="panel-glass rounded-2xl p-4 border border-white/5 mb-4">
-                <div class="sec-head"><span>${t('Vidéos bonus')}</span></div>
-                <div class="flex flex-col gap-2">
-                    ${[['credits', 'watchAdForCredits', `+${AD_PLACEMENTS.credits.reward} crédits`],
-                       ['reroll', 'watchAdForReroll', 'Relancer les objectifs'],
-                       ['scout', 'watchAdForScout', 'Révéler un joueur du marché']].map(([pl, fn, label]) => {
-                        const left = this.adLeft(pl);
-                        const ok = this.adAvailable(pl);
-                        return `
-                        <button onclick="app.${fn}()" ${ok ? '' : 'disabled'}
-                            class="w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${ok
-                                ? 'bg-ui-800/60 border-white/5 hover:border-emerald-500/40 hover:bg-white/5'
-                                : 'bg-ui-900 border-white/5 opacity-45 cursor-not-allowed'}">
-                            <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0 text-xs">&#9654;</span>
-                            <span class="text-xs font-bold text-white flex-1 text-start">${label}</span>
-                            <span class="text-[10px] text-slate-500 shrink-0">${left}/${AD_PLACEMENTS[pl].cap}</span>
-                        </button>`;
-                    }).join('')}
-                </div>
-            </div>
-
-            <!-- ── OFFRE FLASH DU JOUR ───────────────────────────────────
-                 Tirée de façon déterministe par jour (voir getTodayFlashOffer),
-                 même contenu pour tous les joueurs ce jour-là. Prix de
-                 référence barré pour marquer la remise, un seul achat/jour. -->
-            ${(() => {
-                const offer = getTodayFlashOffer();
-                const claimedToday = this.flashClaimedDay === new Date().toDateString();
-                return `
-            <div id="shop-flash-section" class="panel-glass rounded-2xl p-4 border ${claimedToday ? 'border-white/5' : 'border-rose-500/30 bg-rose-500/5'} mb-4">
-                <div class="flex items-start gap-3">
-                    <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center" style="color:#fda4af;background:rgba(244,63,94,.14)">${icon('bolt', 'w-5 h-5')}</span>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="badge-status" style="color:#fda4af;background:rgba(244,63,94,.14);border-color:rgba(244,63,94,.3)">${t('Offre Flash')}</span>
-                            <span class="text-[10px] text-slate-500">${t("Jusqu'à minuit")}</span>
-                        </div>
-                        <p class="text-sm font-bold text-white mt-1">${offer.gems} gemmes${offer.bonusCredits ? ` + ${offer.bonusCredits} crédits` : ''}</p>
-                        <div class="flex items-center gap-2 mt-2">
-                            <span class="text-[10px] text-slate-500 line-through">${offer.refPrice}</span>
-                            <span class="text-xs font-bold" style="color:#fda4af">${offer.price}</span>
-                        </div>
-                    </div>
-                </div>
-                <button onclick="app.buyIAP('flash_daily')" ${(claimedToday || this._buyInFlight) ? 'disabled' : ''}
-                    class="w-full mt-3 py-2 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors ${claimedToday
-                        ? 'bg-ui-900 text-slate-600 cursor-not-allowed'
-                        : 'text-white'}" ${claimedToday ? '' : `style="background:#e11d48"`}>
-                    ${claimedToday ? t("Récupérée aujourd'hui") : t("Profiter de l'offre")}
-                </button>
-            </div>`;
-            })()}
-
-            <!-- ── OFFRE DE BIENVENUE ───────────────────────────────────
-                 Visible uniquement en tout début de carrière (voir
-                 welcomeOfferAvailable) : premier levier de conversion,
-                 disparaît ensuite pour ne pas polluer la boutique normale. -->
-            ${this.welcomeOfferAvailable() ? `
-            <div id="shop-welcome-offer" class="panel-glass rounded-2xl p-4 border border-amber-500/30 bg-amber-500/5 mb-4">
-                <div class="flex items-start gap-3">
-                    <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-amber-300" style="background:rgba(245,158,11,.14)">${icon('gift', 'w-5 h-5')}</span>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="badge-status badge-brand">${t('Offre limitée')}</span>
-                            <span class="text-[10px] text-slate-500">${t('Début de saison')}</span>
-                        </div>
-                        <p class="text-sm font-bold text-white mt-1">${(IAP_CATALOG.find(i => i.sku === 'welcome_bundle') || {}).label}</p>
-                        <p class="text-[10px] text-slate-400 mt-0.5 leading-snug">${(IAP_CATALOG.find(i => i.sku === 'welcome_bundle') || {}).desc}</p>
-                    </div>
-                </div>
-                <button onclick="app.buyIAP('welcome_bundle')" ${this._buyInFlight ? 'disabled' : ''} class="btn-primary w-full mt-3 py-2 rounded-xl text-xs font-bold uppercase tracking-widest text-white disabled:opacity-50">
-                    ${(IAP_CATALOG.find(i => i.sku === 'welcome_bundle') || {}).price}
-                </button>
-            </div>` : ''}
-
-            <!-- ── ABONNEMENT VIP ────────────────────────────────────────
-                 Revenu récurrent, toujours confort/cosmétique. -->
-            <div id="shop-vip-section" class="panel-glass rounded-2xl p-4 border ${this.isVIP() ? 'border-amber-500/30 bg-amber-500/5' : 'border-white/5'} mb-4">
-                <div class="flex items-center gap-3">
-                    <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-amber-300" style="background:rgba(245,158,11,.14)">${icon('crown', 'w-5 h-5')}</span>
-                    <div class="min-w-0 flex-1">
-                        <p class="text-xs font-bold text-white">${t('Abonnement VIP')}</p>
-                        <p class="text-[10px] text-slate-500 mt-0.5">80 crédits chaque jour &bull; publicités imposées retirées</p>
-                    </div>
-                    ${this.isVIP()
-                        ? `<span class="badge-status badge-success shrink-0">Actif</span>`
-                        : `<button onclick="app.buyIAP('vip_monthly')" ${this._buyInFlight ? 'disabled' : ''} class="btn-primary px-3 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest text-white shrink-0 disabled:opacity-50">${(IAP_CATALOG.find(i => i.sku === 'vip_monthly') || {}).price}</button>`}
-                </div>
-                ${this.isVIP() && this.vipLastClaim !== new Date().toDateString() ? `
-                <button onclick="app.claimVIPDaily()" class="w-full mt-3 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest text-amber-300 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500 hover:text-white transition-colors">
-                    ${t('Récupérer les 80 crédits du jour')}
-                </button>` : ''}
-            </div>
-
-            <!-- ── ROUE DE LA FORTUNE ────────────────────────────────────
-                 Un tour gratuit par jour, le reste en gemmes. Lots pondérés
-                 vers du confort mineur (voir WHEEL_REWARDS) — jamais de force
-                 de joueur, même le "jackpot". -->
-            <div id="shop-wheel-section" class="panel-glass rounded-2xl p-4 border border-purple-500/20 bg-purple-500/5 mb-4">
-                <div class="flex items-center gap-3 mb-2">
-                    <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center" style="color:#7dd3fc;background:rgba(56,189,248,.14)">${icon('wheel', 'w-5 h-5')}</span>
-                    <h4 class="text-[10px] font-bold uppercase tracking-widest text-slate-500">${t('Roue de la Fortune')}</h4>
-                </div>
-                <!-- CONFORMITÉ GOOGLE PLAY : probabilités affichées clairement
-                     AVANT le tour, gratuit ou payant — obligatoire pour tout
-                     mécanisme de lot aléatoire (voir wheelOddsPercent()). -->
-                <div class="flex flex-col gap-1 mb-3">
-                    ${wheelOddsPercent().map(o => `
-                        <div class="flex items-center justify-between text-[10px] px-0.5">
-                            <span class="text-slate-400">${t(o.label)}</span>
-                            <span class="text-slate-500 font-bold">${o.pct}%</span>
-                        </div>`).join('')}
-                </div>
-                <button onclick="app.spinWheel()" ${(this.wheelFreeAvailable() || (this.gems || 0) >= WHEEL_SPIN_COST) ? '' : 'disabled'}
-                    class="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors ${(this.wheelFreeAvailable() || (this.gems || 0) >= WHEEL_SPIN_COST)
-                        ? 'text-white' : 'bg-ui-900 text-slate-600 cursor-not-allowed'}"
-                    ${(this.wheelFreeAvailable() || (this.gems || 0) >= WHEEL_SPIN_COST) ? `style="background:linear-gradient(90deg,#38bdf8,#0284c7)"` : ''}>
-                    ${this.wheelFreeAvailable() ? t('Tour gratuit du jour') : `${t('Tourner')} &bull; ${WHEEL_SPIN_COST} ${t('gemmes')}`}
-                </button>
-            </div>
-
-            <!-- ── BOUTIQUE DE GEMMES ────────────────────────────────────
-                 Monnaie premium, jamais gagnée en jouant (voir GEM_PACKS) —
-                 uniquement achat réel, VIP, ou offre de bienvenue. C'est ce
-                 qui donne aux packs de joueurs (Mercato) un vrai intérêt à
-                 payer, distinct de la boucle de crédits gratuite. -->
-            <div id="shop-gems-section" class="panel-glass rounded-2xl p-4 border border-purple-500/20 bg-purple-500/5 mb-4">
-                <div class="sec-head"><span>${t('Gemmes')}</span></div>
-                <p class="text-[10px] text-slate-500 mb-3">Monnaie à part, jamais distribuée par les objectifs, le rendez-vous quotidien ou les distinctions de match — uniquement par achat, abonnement VIP ou offre de bienvenue. Ouvre les packs de joueurs (Mercato), les stades premium et le Campus (plus bas).</p>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    ${GEM_PACKS.map((g, i) => {
-                        // Trois tailles de gemme croissantes (i=0 petit sachet → i=2 coffre)
-                        // pour que l'œil associe directement la vignette à la quantité.
-                        const gemSize = ['w-6 h-6', 'w-8 h-8', 'w-10 h-10'][i] || 'w-8 h-8';
-                        return `
-                        <button onclick="app.buyIAP('${g.sku}')" ${this._buyInFlight ? 'disabled' : ''} class="relative text-center p-3 rounded-xl border border-white/5 bg-ui-800/60 hover:border-purple-400/40 hover:bg-white/5 transition-all disabled:opacity-50 flex flex-col items-center gap-1.5">
-                            ${g.tag ? `<span class="absolute top-2 end-2 badge-status" style="color:#38bdf8;background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.3)">${t(g.tag)}</span>` : ''}
-                            <span class="${gemSize} shrink-0" style="color:#38bdf8;filter:drop-shadow(0 2px 6px rgba(56,189,248,.4))">${icon('gem', 'w-full h-full')}</span>
-                            <p class="text-xs font-bold text-white">${g.gems} ${t('gemmes')}</p>
-                            <p class="text-[10px] font-bold uppercase tracking-widest" style="color:#38bdf8">${g.price}</p>
-                        </button>`;
-                    }).join('')}
-                </div>
-            </div>
-
-            <!-- ── ACHATS ────────────────────────────────────────────────
-                 Crédits, confort et cosmétique uniquement. Aucun article
-                 n'influence un résultat sportif. -->
-            <div id="shop-boutique-section" class="panel-glass rounded-2xl p-4 border border-white/5 mb-4">
-                <div class="sec-head">
-                    <span>Boutique</span>
-                    <button onclick="app.restorePurchases()" class="text-[10px] uppercase font-bold tracking-widest text-slate-500 hover:text-white transition-colors">${t('Restaurer')}</button>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    ${IAP_CATALOG.filter(it => !PLAYER_PACKS.some(pk => pk.sku === it.sku) && !GEM_PACKS.some(g => g.sku === it.sku) && !['welcome_bundle', 'vip_monthly', 'flash_daily'].includes(it.sku)).map(it => {
-                        const owned = (it.sku === 'premium' && this.isPremium())
-                                   || (it.sku === 'season_pass' && this.hasSeasonPass());
-                        // FIX (visuel) : vignette par article — une pièce plus
-                        // grande pour un pack de crédits plus gros, une
-                        // couronne pour l'Édition Manager, une médaille pour le
-                        // Pass de saison. Avant, tout était du texte.
-                        const ICON_BY_SKU = {
-                            credits_small:  { ic: 'coin', size: 'w-6 h-6' },
-                            credits_medium: { ic: 'coin', size: 'w-8 h-8' },
-                            credits_large:  { ic: 'coin', size: 'w-10 h-10' },
-                            premium:        { ic: 'crown', size: 'w-8 h-8' },
-                            season_pass:    { ic: 'medal', size: 'w-8 h-8' }
-                        };
-                        const ic = ICON_BY_SKU[it.sku] || { ic: 'coin', size: 'w-7 h-7' };
-                        return `
-                        <button onclick="app.buyIAP('${it.sku}')" ${(owned || this._buyInFlight) ? 'disabled' : ''}
-                            class="relative flex items-start gap-3 text-start p-3 rounded-xl border transition-all ${owned
-                                ? 'bg-ui-900 border-emerald-500/30 opacity-70 cursor-default'
-                                : 'bg-ui-800/60 border-white/5 hover:border-brand-500/40 hover:bg-white/5'}">
-                            ${it.tag && !owned ? `<span class="absolute top-2 end-2 badge-status badge-brand">${t(it.tag)}</span>` : ''}
-                            <span class="${ic.size} shrink-0 mt-0.5" style="color:${owned ? '#34d399' : '#f97316'}">${icon(ic.ic, 'w-full h-full')}</span>
-                            <span class="min-w-0 flex-1">
-                                <p class="text-xs font-bold text-white">${t(it.label)}</p>
-                                <p class="text-[10px] text-slate-500 mt-0.5 leading-snug">${it.desc ? t(it.desc) : `${it.credits} ${t('crédits')}`}</p>
-                                <p class="text-[10px] font-bold uppercase tracking-widest mt-2 ${owned ? 'text-emerald-400' : 'text-brand-400'}">${owned ? t('Actif') : it.price}</p>
-                            </span>
-                        </button>`;
-                    }).join('')}
-                </div>
-                <p class="text-[10px] text-slate-600 mt-3 leading-snug">
-                    Aucun achat ne modifie l'énergie, le staff, la force des joueurs ni le résultat d'un match.
-                </p>
-            </div>
-
-            <!-- STADES : galerie de designs, certains en crédits, d'autres en
-                 gemmes (voir STADIUM_DESIGNS) — c'est le nouvel usage des
-                 gemmes en dehors des packs de joueurs. Grand aperçu du design
-                 actif en haut, puis la galerie complète en dessous. -->
-            </div>
+            ${this.shopStoreHTML()}
 
             <div class="tac-pane hidden" id="shop-pane-club">
             <div class="panel-glass rounded-2xl p-4 border border-white/5 mb-4">
@@ -19597,64 +22123,205 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     }).join('')}
                 </div>
             </div>
-
-            <div id="shop-comfort-section" class="panel-glass rounded-2xl p-4 border border-white/5">
-                <div class="flex items-center justify-between mb-1">
-                    <h4 class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Boutique</h4>
-                    ${(this.physioTokens || 0) > 0 ? `<span class="badge-status badge-info">${this.physioTokens} bon(s) kiné</span>` : ''}
-                </div>
-                <p class="text-[10px] text-slate-500 mb-3">${t("Confort uniquement — rien ici n'améliore vos joueurs.")}</p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    ${CREDIT_SHOP.filter(it => !it.unlock).map(it => {
-                        const owned = it.unlock && this.ownsCosmetic(it.unlock);
-                        const worn  = it.unlock && this.manager?.avatarStyle === it.unlock;
-                        const afford = (this.credits || 0) >= it.cost;
-                        return `
-                        <button onclick="app.buyCredit('${it.id}')" ${(!owned && !afford) ? 'disabled' : ''}
-                            class="flex items-center gap-3 p-3 rounded-xl border text-start transition-all ${worn
-                                ? 'border-brand-500/50 bg-brand-500/10'
-                                : owned ? 'border-emerald-500/30 bg-emerald-500/5 hover:bg-emerald-500/10'
-                                : afford ? 'border-white/5 bg-ui-800/40 hover:bg-white/5'
-                                : 'border-white/5 bg-ui-900 opacity-50 cursor-not-allowed'}">
-                            <!-- Une tenue se montre, elle ne se décrit pas : on
-                                 dessine le costume plutôt que d'afficher une icône
-                                 générique identique pour les trois. -->
-                            <span class="w-11 h-12 shrink-0 flex items-center justify-center rounded-lg overflow-hidden ${it.unlock
-                                ? 'bg-gradient-to-b from-white/10 to-transparent border border-white/10'
-                                : owned ? 'text-emerald-400 bg-emerald-500/10' : 'text-brand-400 bg-brand-500/10'}">
-                                ${it.unlock
-                                    ? managerPortraitSVG(this.manager?.name || 'Coach', it.unlock, {
-                                        variant: this.manager?.faceVariant || 0,
-                                        age: this.manager?.age || 46,
-                                        className: 'w-full h-full' })
-                                    : icon(it.icon, 'w-5 h-5')}
-                            </span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block text-xs font-bold text-white truncate">${t(it.label)}</span>
-                                <span class="block text-[10px] text-slate-500 truncate">${t(it.desc)}</span>
-                            </span>
-                            <span class="shrink-0 text-end">
-                                ${worn ? `<span class="badge-status badge-brand">${t('Portée')}</span>`
-                                : owned ? `<span class="badge-status badge-success">${t('Porter')}</span>`
-                                : `<span class="font-teko text-lg ${afford ? 'text-white' : 'text-slate-600'}">${it.cost}</span>`}
-                            </span>
-                        </button>`;
-                    }).join('')}
-                </div>
-            </div>
             </div>`;
 
         // La boutique est re-rendue après chaque achat : sans ça, on
         // retombait sur le premier rayon à chaque fois.
         this.setShopPane(this._shopPane || 'store');
+        this.renderMarketPacks();
     }
 
     // Un seul rayon visible à la fois (même mécanique que setTacticPane).
+    // ══ BOUTIQUE — VITRINE ═══════════════════════════════════════════════
+    // Retour joueur : « encore trop de texte ». L'onglet principal devient une
+    // vitrine de jeu mobile : des tuiles (icône, chiffre, prix), regroupées par
+    // rayon, et presque plus de phrases. Les explications restent dans le « ? »
+    // (tutoriel) et dans l'infobulle de chaque tuile. Les identifiants des
+    // rayons (#shop-ads-section…) sont conservés : le tutoriel les cible.
+    shopStoreHTML() {
+        const busy = !!this._buyInFlight;
+        const cat = sku => IAP_CATALOG.find(i => i.sku === sku) || {};
+        const GEM = '#38bdf8';
+        const ico = (name, color, size) => `<span class="vt-ic" style="color:${color};${size ? `--s:${size}px` : ''}">${icon(name, 'w-full h-full')}</span>`;
+        const head = (title, extra) => `<div class="vt-head"><b>${title}</b>${extra || ''}</div>`;
+        const k = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+        // ── 1. OFFRES DU JOUR ────────────────────────────────────────────
+        const offer = getTodayFlashOffer();
+        const claimed = this.flashClaimedDay === new Date().toDateString();
+        const wb = cat('welcome_bundle'), vip = cat('vip_monthly');
+        const vipOn = this.isVIP();
+        const deals = `
+            <div class="vt-sec">
+                ${head(t('Offres du jour'))}
+                <div class="vt-deals">
+                    <div id="shop-flash-section" class="vt-deal is-flash ${claimed ? 'is-done' : ''}">
+                        <span class="vt-tag">${icon('bolt', 'w-3 h-3')} ${t("Jusqu'à minuit")}</span>
+                        <div class="vt-deal-body">
+                            ${ico('gem', GEM, 40)}
+                            <div class="vt-deal-val"><b>${offer.gems}</b><small>${t('gemmes')}</small>${offer.bonusCredits ? `<i>+ ${offer.bonusCredits} ${t('crédits')}</i>` : ''}</div>
+                        </div>
+                        <button type="button" onclick="app.buyIAP('${offer.sku || 'flash_daily'}')" ${(claimed || busy) ? 'disabled' : ''} class="vt-buy is-flash">
+                            ${claimed ? t('Pris') : `${offer.refPrice ? `<s>${offer.refPrice}</s>` : ''}${offer.price}`}
+                        </button>
+                    </div>
+                    ${this.welcomeOfferAvailable() ? `
+                    <div id="shop-welcome-offer" class="vt-deal is-gift" title="${t(wb.desc || '')}">
+                        <span class="vt-tag">${icon('gift', 'w-3 h-3')} ${t('Une fois')}</span>
+                        <div class="vt-deal-body">
+                            ${ico('gift', '#f97316', 40)}
+                            <div class="vt-deal-val"><b>${k(wb.credits || 0)}</b><small>${t('crédits')}</small><i>+ ${wb.gems || 0} ${t('gemmes')} · ${t('tenue')} · ${t('1 joueur')}</i></div>
+                        </div>
+                        <button type="button" onclick="app.buyIAP('welcome_bundle')" ${busy ? 'disabled' : ''} class="vt-buy">${wb.price}</button>
+                    </div>` : ''}
+                    <div id="shop-vip-section" class="vt-deal is-vip ${vipOn ? 'is-on' : ''}" title="${t(vip.desc || '')}">
+                        <span class="vt-tag">${icon('crown', 'w-3 h-3')} VIP</span>
+                        <div class="vt-perks">
+                            <span>${icon('coin', 'w-4 h-4')}<b>80</b><small>${t('/ jour')}</small></span>
+                            <span style="color:${GEM}">${icon('gem', 'w-4 h-4')}<b>60</b><small>${t('/ mois')}</small></span>
+                            <span>${icon('shield', 'w-4 h-4')}<small>${t('Sans pub imposée')}</small></span>
+                        </div>
+                        ${vipOn
+                            ? (this.vipLastClaim !== new Date().toDateString()
+                                ? `<button type="button" onclick="app.claimVIPDaily()" class="vt-buy">${t('Récupérer')} +80</button>`
+                                : `<span class="vt-buy is-ok">${t('Actif')}</span>`)
+                            : `<button type="button" onclick="app.buyIAP('vip_monthly')" ${busy ? 'disabled' : ''} class="vt-buy">${vip.price}</button>
+                               <small class="vt-legal">${t('Reconduction automatique, résiliable à tout moment')}</small>`}
+                    </div>
+                </div>
+            </div>`;
+
+        // ── 2. GRATUIT : vidéos + roue ───────────────────────────────────
+        const ads = [
+            ['sponsor', 'watchAdForSponsor', 'coin', '#f97316', '+' + formatMoney(this.sponsorAmount(AD_PLACEMENTS.sponsor.money)), t('Budget club')],
+            ['credits', 'watchAdForCredits', 'coin', '#f59e0b', '+' + AD_PLACEMENTS.credits.reward, t('crédits')],
+            ['scout', 'watchAdForScout', 'vision', '#94a3b8', '1', t('joueur dévoilé')],
+            ['reroll', 'watchAdForReroll', 'renew', '#94a3b8', '3', t('objectifs neufs')]
+        ];
+        const wheelOk = this.wheelFreeAvailable() || (this.gems || 0) >= WHEEL_SPIN_COST;
+        const free = `
+            <div class="vt-sec">
+                ${head(t('Gratuit'), `<small>${icon('clock', 'w-3 h-3')} ${t('Remis à zéro chaque jour')}</small>`)}
+                <div class="vt-grid">
+                    <div id="shop-ads-section" class="vt-contents">
+                    ${ads.map(([pl, fn, ic, col, val, cap]) => {
+                        const left = this.adLeft(pl), ok = this.adAvailable(pl), max = AD_PLACEMENTS[pl].cap;
+                        return `
+                        <button type="button" class="vt-tile ${ok ? '' : 'is-off'}" onclick="app.${fn}()" ${ok ? '' : 'disabled'}>
+                            ${ico(ic, col, 28)}
+                            <b class="vt-val">${val}</b>
+                            <small class="vt-cap">${cap}</small>
+                            <span class="vt-play">&#9654; <i>${left}/${max}</i></span>
+                        </button>`;
+                    }).join('')}
+                    </div>
+                    <div id="shop-wheel-section" class="vt-tile is-wheel">
+                        ${ico('wheel', GEM, 30)}
+                        <div class="vt-odds">${WHEEL_REWARDS.map(r => {
+                            const pct = +(r.weight / WHEEL_REWARDS.reduce((a, b) => a + b.weight, 0) * 100).toFixed(1);
+                            const lot = r.type === 'credits' ? `${icon('coin', 'w-3 h-3')} ${r.amount}`
+                                      : r.type === 'gems' ? `<em style="color:${GEM}">${icon('gem', 'w-3 h-3')}</em> ${r.amount}`
+                                      : r.type === 'scout' ? `${icon('vision', 'w-3 h-3')} ${t('Joueur')}`
+                                      : `${icon('academy', 'w-3 h-3')} ${t('Pack')}`;
+                            return `<span title="${t(r.label)}"><i>${pct}%</i>${lot}</span>`;
+                        }).join('')}</div>
+                        <button type="button" onclick="app.spinWheel()" ${wheelOk ? '' : 'disabled'} class="vt-buy is-gem">
+                            ${this.wheelFreeAvailable() ? t('Tour gratuit') : `${WHEEL_SPIN_COST} ${icon('gem', 'w-3 h-3')}`}
+                        </button>
+                    </div>
+                </div>
+            </div>`;
+
+        // ── 3. SERVICES DU CLUB ──────────────────────────────────────────
+        const SERV_ICO = { sponsor: ['coin', '#f97316'], big_sponsor: ['crown', GEM], scout3: ['vision', '#f97316'], scout: ['vision', '#94a3b8'], youth: ['academy', '#f97316'], reroll: ['renew', '#94a3b8'] };
+        const services = `
+            <div id="shop-comfort-section" class="vt-sec">
+                ${head(t('Services du club'))}
+                <div class="vt-grid">
+                ${CREDIT_SHOP.filter(it => !it.unlock).map(it => {
+                    const capLeft = it.seasonCap ? this.shopSeasonLeft(it) : 1;
+                    const afford = capLeft > 0 && (it.gems ? (this.gems || 0) >= it.gems : (this.credits || 0) >= it.cost);
+                    const [ic, col] = SERV_ICO[it.id] || [it.icon, '#f97316'];
+                    const val = it.money ? '+' + formatMoney(this.sponsorAmount(it.money))
+                              : it.id === 'scout3' ? '3' : it.id === 'scout' ? '1' : it.id === 'youth' ? '+1' : it.id === 'reroll' ? '3' : '';
+                    return `
+                    <button type="button" class="vt-tile ${afford ? '' : 'is-off'}" onclick="app.buyCredit('${it.id}')" ${afford ? '' : 'disabled'} title="${t(it.desc)}">
+                        ${ico(ic, col, 28)}
+                        <b class="vt-val">${val}</b>
+                        <small class="vt-cap">${t(it.label)}</small>
+                        ${it.seasonCap ? `<span class="vt-pips">${Array.from({ length: it.seasonCap }, (_, i) => `<i class="${i < capLeft ? 'on' : ''}"></i>`).join('')}</span>` : ''}
+                        <span class="vt-price ${it.gems ? 'is-gem' : ''}">${it.gems || it.cost} ${icon(it.gems ? 'gem' : 'coin', 'w-3 h-3')}</span>
+                    </button>`;
+                }).join('')}
+                </div>
+            </div>`;
+
+        // ── 4. GEMMES et CRÉDITS (argent réel) ───────────────────────────
+        const packTile = (sku, n, label, price, tag, ic, col, size) => `
+            <button type="button" class="vt-tile is-pack ${tag ? 'is-hot' : ''}" onclick="app.buyIAP('${sku}')" ${busy ? 'disabled' : ''}>
+                ${tag ? `<span class="vt-flag">${t(tag)}</span>` : ''}
+                ${ico(ic, col, size)}
+                <b class="vt-val">${k(n)}</b>
+                <small class="vt-cap">${label}</small>
+                <span class="vt-buy ${ic === 'gem' ? 'is-gem' : ''}">${price}</span>
+            </button>`;
+        const gems = `
+            <div id="shop-gems-section" class="vt-sec">
+                ${head(t('Gemmes'), `<small>${t('Packs de joueurs, stades, Campus')}</small>`)}
+                <div class="vt-grid is-3">
+                    ${GEM_PACKS.map((g, i) => packTile(g.sku, g.gems, t('gemmes'), g.price, g.tag, 'gem', GEM, [26, 34, 42][i])).join('')}
+                </div>
+            </div>`;
+        const CREDIT_SKUS = ['credits_small', 'credits_medium', 'credits_large'];
+        const credits = `
+            <div class="vt-sec">
+                ${head(t('Crédits'), `<button type="button" class="vt-link" onclick="app.restorePurchases()">${t('Restaurer mes achats')}</button>`)}
+                <div class="vt-grid is-3">
+                    ${CREDIT_SKUS.map((sku, i) => { const it = cat(sku); return packTile(sku, it.credits || 0, t('crédits'), it.price, it.tag, 'coin', '#f59e0b', [26, 34, 42][i]); }).join('')}
+                </div>
+            </div>`;
+
+        // ── 5. PREMIUM : achats définitifs ───────────────────────────────
+        const prem = cat('premium'), pass = cat('season_pass');
+        const premOn = this.isPremium(), passOn = this.hasSeasonPass();
+        const premium = `
+            <div id="shop-boutique-section" class="vt-sec">
+                ${head(t('Achats définitifs'))}
+                <div class="vt-deals">
+                    <div class="vt-deal is-vip ${premOn ? 'is-on' : ''}" title="${t(prem.desc || '')}">
+                        <span class="vt-tag">${icon('crown', 'w-3 h-3')} ${t(prem.label || 'Édition Manager')}</span>
+                        <div class="vt-perks">
+                            <span>${icon('shield', 'w-4 h-4')}<small>${t('Sans pub imposée')}</small></span>
+                            <span>${icon('coin', 'w-4 h-4')}<b>1 000</b><small>${t('crédits')}</small></span>
+                            <span>${icon('captain', 'w-4 h-4')}<small>${t('Tenue Or')}</small></span>
+                            <span>${icon('clipboard', 'w-4 h-4')}<small>${t('2e carrière')}</small></span>
+                        </div>
+                        ${premOn ? `<span class="vt-buy is-ok">${t('Actif')}</span>` : `<button type="button" onclick="app.buyIAP('premium')" ${busy ? 'disabled' : ''} class="vt-buy">${prem.price}</button>`}
+                    </div>
+                    <div class="vt-deal is-vip ${passOn ? 'is-on' : ''}" title="${t(pass.desc || '')}">
+                        <span class="vt-tag">${icon('medal', 'w-3 h-3')} ${t(pass.label || 'Pass de saison')}</span>
+                        <div class="vt-perks">
+                            <span>${icon('medal', 'w-4 h-4')}<small>${t('Piste Prestige')}</small></span>
+                            <span>${icon('coin', 'w-4 h-4')}<b>1 150</b><small>${t('crédits')}</small></span>
+                            <span>${icon('captain', 'w-4 h-4')}<small>${t('Maillot + tenue')}</small></span>
+                        </div>
+                        ${passOn ? `<span class="vt-buy is-ok">${t('Actif')}</span>` : `<button type="button" onclick="app.buyIAP('season_pass')" ${busy ? 'disabled' : ''} class="vt-buy">${pass.price}</button>`}
+                    </div>
+                </div>
+                <p class="vt-foot">${t("Aucun achat ne change la note d'un joueur ni le résultat d'un match.")}</p>
+            </div>`;
+
+        return `<div class="tac-pane vt" id="shop-pane-store">${deals}${free}${services}${gems}<div id="shop-packs-host"></div>${credits}${premium}</div>`;
+    }
+
     setShopPane(pane) {
+        // Retour testeur (trop d'onglets) : « Club » et « Manager » ne font plus qu'un
+        // onglet « Personnaliser » (stades, maillots, tenues, célébrations, badges).
+        if (pane === 'manager') pane = 'club';
         this._shopPane = pane;
         ['store', 'club', 'manager'].forEach(p => {
             const el = document.getElementById('shop-pane-' + p);
-            if (el) el.classList.toggle('hidden', p !== pane);
+            if (el) el.classList.toggle('hidden', !(p === pane || (pane === 'club' && p === 'manager')));
         });
         document.querySelectorAll('#shop-seg .seg-btn').forEach(b => {
             b.classList.toggle('is-active', b.dataset.pane === pane);
@@ -19711,7 +22378,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
             <!-- Orientation de la prospection : elle decide du profil des
                  jeunes que l'academie produira dans trois ans. -->
-            <div class="panel-glass rounded-2xl p-4 border border-white/5 mb-4">
+            <div id="cmp-prospect" class="panel-glass rounded-2xl p-4 border border-white/5 mb-4">
                 <div class="sec-head mb-2"><span>${t('Prospection des jeunes')}</span></div>
                 <div id="acad-region-panel"></div>
             </div>
@@ -19721,76 +22388,50 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                  qui veut aller plus vite. Effets STRICTEMENT financiers
                  (billetterie, boutique, sponsoring). Jamais un effet sur un
                  match, avec l'une ou l'autre monnaie. -->
-            <div class="panel-glass rounded-2xl p-4 border border-white/5 mb-4">
-                <div class="sec-head"><span>${t('Installations')}</span></div>
-                <p class="text-[10px] text-slate-500 mb-3">${t("Construisez avec le budget du club ou en gemmes pour aller plus vite — plus de recettes à chaque match à domicile. Une fois construite, une installation s'entretient : sans entretien elle se dégrade et finit par perdre un niveau. Aucun effet sur vos matchs, quelle que soit la monnaie utilisée.")}</p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div id="cmp-install" class="panel-glass rounded-2xl p-4 mb-4">
+                <div class="vt-head"><b>${t('Installations')}</b><small>${icon('coin', 'w-3 h-3')} ${t('Recettes à domicile')} · ${icon('renew', 'w-3 h-3')} ${t("À entretenir")}</small></div>
+                <div class="vt-grid is-fac">
                     ${CAMPUS_FACILITIES.map(fac => {
-                        const lvl = this.campusLevel(fac.id);
-                        const maxed = lvl >= fac.costs.length;
+                        const lvl = this.campusLevel(fac.id), max = fac.costs.length;
+                        const maxed = lvl >= max;
                         const nextCost = maxed ? null : fac.costs[lvl];
                         const afford = nextCost !== null && (this.budget || 0) >= nextCost;
                         const gemCost = maxed ? null : this.campusFacilityGemCost(fac, lvl);
                         const affordGems = gemCost !== null && (this.gems || 0) >= gemCost;
-                        const stars = Array.from({ length: fac.costs.length }, (_, i) =>
-                            `<span class="${i < lvl ? '' : 'opacity-25'}" style="color:${fac.color}">★</span>`).join('');
-                        // ── ENTRETIEN ────────────────────────────────────
                         const condition = this.campusConditionOf(fac.id);
                         const needsMaint = lvl > 0 && condition < 100;
                         const maintCost = lvl > 0 ? this.maintenanceCost(fac, lvl) : 0;
                         const maintGemCost = lvl > 0 ? this.maintenanceGemCost(fac, lvl) : 0;
-                        const affordMaint = (this.budget || 0) >= maintCost;
-                        const affordMaintGems = (this.gems || 0) >= maintGemCost;
                         const condColor = condition >= 70 ? '#34d399' : condition >= 35 ? '#f59e0b' : '#ef4444';
+                        // Gain du niveau suivant (ou total au niveau max), en un chiffre.
+                        const per = fac.attendancePerLevel ? fac.attendancePerLevel : fac.revenuePerLevel;
+                        const gain = !per ? `<b class="vt-val">${t('Visuel')}</b>`
+                            : fac.attendancePerLevel
+                                ? `<b class="vt-val">+${(per * (maxed ? max : 1)).toLocaleString('fr-FR')}</b><small class="vt-cap">${t('places')}</small>`
+                                : `<b class="vt-val">+${formatMoney(per * (maxed ? max : 1))}</b><small class="vt-cap">${t('par match')}</small>`;
                         return `
-                        <div id="cmp-fac-${fac.id}" class="p-3 rounded-xl ${needsMaint && condition < 35 ? 'cmp-alert' : ''} bg-ui-800/40 flex flex-col gap-2">
-                            <div class="flex items-center gap-2.5">
-                                <span class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center" style="color:${fac.color};background:${fac.color}22">${icon(fac.icon, 'w-5 h-5')}</span>
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-xs font-bold text-white truncate">${fac.label}</p>
-                                    <p class="text-[11px] leading-none mt-0.5">${stars}</p>
-                                </div>
-                            </div>
-                            <p class="text-[10px] text-slate-500 leading-snug">${t(fac.desc)}</p>
-                            ${lvl > 0 ? `
-                            <div>
-                                <div class="flex justify-between text-[9px] font-bold uppercase tracking-widest mb-0.5" style="color:${condColor}">
-                                    <span>${t('Entretien')}</span><span>${Math.round(condition)}%</span>
-                                </div>
-                                <div class="h-1 w-full bg-ui-900 rounded-full overflow-hidden"><div class="h-full" style="width:${condition}%;background:${condColor}"></div></div>
-                            </div>` : ''}
-                            <button onclick="app.upgradeCampusFacility('${fac.id}')" ${(maxed || !afford) ? 'disabled' : ''}
-                                class="w-full py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-colors ${maxed
-                                    ? 'bg-emerald-500/15 text-emerald-400 cursor-default'
-                                    : afford ? 'text-white' : 'text-slate-600 bg-ui-900 cursor-not-allowed'}"
-                                ${(!maxed && afford) ? `style="background:${fac.color}33;color:${fac.color}"` : ''}>
-                                ${maxed ? 'Niveau maximum' : `Améliorer &bull; ${formatMoney(nextCost)}`}
-                            </button>
-                            ${!maxed ? `
-                            <button onclick="app.upgradeCampusFacilityGems('${fac.id}')" ${affordGems ? '' : 'disabled'}
-                                class="w-full py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-colors ${affordGems
-                                    ? 'text-white' : 'text-slate-600 bg-ui-900 cursor-not-allowed'}"
-                                ${affordGems ? `style="background:rgba(56,189,248,.18);color:#7dd3fc"` : ''}>
-                                &#9889; ${gemCost} gemmes
-                            </button>` : ''}
+                        <div id="cmp-fac-${fac.id}" class="vt-tile is-fac ${needsMaint && condition < 35 ? 'cmp-alert' : ''}" title="${t(fac.desc)}">
+                            <span class="vt-fac-top">
+                                <span class="vt-ic" style="color:${fac.color};--s:26px">${icon(fac.icon, 'w-full h-full')}</span>
+                                <span class="vt-fac-name">${t(fac.label)}</span>
+                            </span>
+                            <span class="vt-pips is-lvl">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}" style="${i < lvl ? `background:${fac.color}` : ''}"></i>`).join('')}</span>
+                            ${gain}
+                            ${lvl > 0 ? `<span class="vt-cond" title="${t('Entretien')}"><i style="width:${Math.round(condition)}%;background:${condColor}"></i></span>` : ''}
+                            <span class="vt-acts">
+                                ${maxed ? `<span class="vt-buy is-ok">${t('Max')}</span>` : `
+                                <button type="button" class="vt-buy" onclick="app.upgradeCampusFacility('${fac.id}')" ${afford ? '' : 'disabled'} title="${t('Améliorer')}"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor"><path d="M12 4l7 8h-4v8H9v-8H5z"/></svg>${formatMoney(nextCost)}</button>
+                                <button type="button" class="vt-buy is-gem is-sq" onclick="app.upgradeCampusFacilityGems('${fac.id}')" ${affordGems ? '' : 'disabled'}>${gemCost} ${icon('gem', 'w-3 h-3')}</button>`}
+                            </span>
                             ${needsMaint ? `
-                            <div class="flex gap-1.5 mt-0.5">
-                                <button onclick="app.maintainCampusFacility('${fac.id}')" ${affordMaint ? '' : 'disabled'}
-                                    class="flex-1 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-colors ${affordMaint
-                                        ? 'bg-white/5 text-slate-200 hover:bg-white/10' : 'text-slate-600 bg-ui-900 cursor-not-allowed'}">
-                                    Entretenir &bull; ${formatMoney(maintCost)}
-                                </button>
-                                <button onclick="app.maintainCampusFacilityGems('${fac.id}')" ${affordMaintGems ? '' : 'disabled'}
-                                    class="px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-colors ${affordMaintGems
-                                        ? 'text-white' : 'text-slate-600 bg-ui-900 cursor-not-allowed'}"
-                                    ${affordMaintGems ? `style="background:rgba(56,189,248,.18);color:#7dd3fc"` : ''}>
-                                    &#9889; ${maintGemCost}
-                                </button>
-                            </div>` : ''}
+                            <span class="vt-acts">
+                                <button type="button" class="vt-buy is-soft" onclick="app.maintainCampusFacility('${fac.id}')" ${(this.budget || 0) >= maintCost ? '' : 'disabled'}>${icon('renew', 'w-3 h-3')} ${formatMoney(maintCost)}</button>
+                                <button type="button" class="vt-buy is-gem is-sq" onclick="app.maintainCampusFacilityGems('${fac.id}')" ${(this.gems || 0) >= maintGemCost ? '' : 'disabled'}>${maintGemCost} ${icon('gem', 'w-3 h-3')}</button>
+                            </span>` : ''}
                         </div>`;
                     }).join('')}
                 </div>
-                <p class="text-[10px] text-slate-600 mt-3 leading-snug">${t("Purement financier — aucune installation n'apporte le moindre avantage sportif.")}</p>
+                <p class="vt-foot">${t("Purement financier — aucune installation n'apporte le moindre avantage sportif.")}</p>
             </div>`;
         this.renderAcademyRegion();
         this.mountCampusStadium(this._campusTod || 'clear');
@@ -19809,7 +22450,8 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             b.style.background = on ? '#f97316' : ''; b.style.borderColor = on ? 'transparent' : '';
         });
         Match3D.stadiumPreview(box, {
-            club: this.userClubName, capacity: st.capacity, name: st.name, weather: this._campusTod, fill: 0.9
+            club: this.userClubName, capacity: st.capacity, name: st.name, weather: this._campusTod, fill: 0.9,
+            tifo: this.campusTifo ? this.campusTifo() : null
         }).then(ok => {
             // la 3D a pris : le dessin de secours peut disparaître
             const svg = box.firstElementChild;
@@ -20061,7 +22703,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             <div class="relative z-10 w-full sm:max-w-sm sm:rounded-2xl overflow-hidden shadow-2xl border-t sm:border border-white/10">
                 <div class="relative" style="height:170px">
                     <div class="absolute inset-0 flex items-end justify-center pb-2">
-                        <div class="w-24 h-28" style="filter:drop-shadow(0 8px 20px rgba(0,0,0,.55))">${playerFaceSVG(p, { plain: false })}</div>
+                        <div class="w-24 h-28" style="filter:drop-shadow(0 8px 20px rgba(0,0,0,.55))">${playerFaceSVG(p, { full: true })}</div>
                     </div>
                     <div class="absolute inset-0" style="background:radial-gradient(ellipse 140% 90% at 50% -10%, rgba(249,115,22,.16), transparent 60%),
                         linear-gradient(180deg, rgba(5,9,18,.45), rgba(5,9,18,.93) 65%, #05070d 100%)"></div>
@@ -20166,7 +22808,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             <div class="relative z-10 w-full sm:max-w-sm sm:rounded-2xl overflow-hidden shadow-2xl border-t sm:border border-white/10">
                 <div class="relative" style="height:180px">
                     <div class="absolute inset-0 flex items-end justify-center pb-2">
-                        <div class="w-24 h-28" style="filter:drop-shadow(0 8px 20px rgba(0,0,0,.55))">${playerFaceSVG(p, { plain: false })}</div>
+                        <div class="w-24 h-28" style="filter:drop-shadow(0 8px 20px rgba(0,0,0,.55))">${playerFaceSVG(p, { full: true })}</div>
                     </div>
                     <div class="absolute inset-0" style="background:radial-gradient(ellipse 140% 90% at 50% -10%, ${tint}, transparent 60%),
                         linear-gradient(180deg, rgba(5,9,18,.45), rgba(5,9,18,.93) 65%, #05070d 100%)"></div>
@@ -20230,10 +22872,10 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
             if (p.egoStatus !== prevStatus) {
                 const text = p.egoStatus === 'ok'
-                    ? `${p.name} semble rasséréné après votre sortie dans la presse.`
+                    ? tf('{name} semble rasséréné après votre sortie dans la presse.', { name: p.name })
                     : p.egoStatus === 'wants_transfer'
-                        ? `${p.name} exige désormais un transfert — votre réponse en interview n'a rien arrangé.`
-                        : `${p.name} reste sur ses gardes après votre réponse en interview.`;
+                        ? tf("{name} exige désormais un transfert — votre réponse en interview n'a rien arrangé.", { name: p.name })
+                        : tf('{name} reste sur ses gardes après votre réponse en interview.', { name: p.name });
                 this.messages.unshift({ id: Math.random().toString(36).substr(2, 9), type: 'ego', read: false, text });
             }
         } else {
@@ -20258,9 +22900,9 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         // Retour visible : sans ça, le joueur ne perçoit pas que son choix a
         // produit un effet réel (moral du groupe, ego du joueur cité, board).
         const parts = [];
-        if (r.teamMorale) parts.push(`moral du groupe ${r.teamMorale > 0 ? '+' : ''}${r.teamMorale}`);
-        if (r.targetMorale) parts.push(`moral de ${p.name.split(' ').pop()} ${r.targetMorale > 0 ? '+' : ''}${r.targetMorale}`);
-        if (r.board) parts.push(`confiance du board ${r.board > 0 ? '+' : ''}${r.board}`);
+        if (r.teamMorale) parts.push(tf('moral du groupe {v}', { v: (r.teamMorale > 0 ? '+' : '') + r.teamMorale }));
+        if (r.targetMorale) parts.push(tf('moral de {name} {v}', { name: p.name.split(' ').pop(), v: (r.targetMorale > 0 ? '+' : '') + r.targetMorale }));
+        if (r.board) parts.push(tf('confiance du board {v}', { v: (r.board > 0 ? '+' : '') + r.board }));
         if (iv.kind === 'playtime' || iv.kind === 'transfer') {
             parts.push(p.egoStatus === 'ok' ? t('tension retombée')
                 : p.egoStatus === 'wants_transfer' ? t('demande de transfert !') : t('reste frustré'));
@@ -20308,7 +22950,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const def = AD_PLACEMENTS[placement];
         if (!def) return false;
         if (this.adLeft(placement) <= 0) {
-            this.showNotification(`Limite atteinte pour aujourd'hui (${def.cap}/jour).`, 'error');
+            this.showNotification(tf("Limite atteinte pour aujourd'hui ({n}/jour).", { n: def.cap }), 'error');
             return false;
         }
         if (!Monet.isAdReady()) {
@@ -20323,9 +22965,19 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         this._consumeAd(placement);
         if (typeof onReward === 'function') {
             onReward();
-        } else if (def.reward > 0) {
-            this.credits = (this.credits || 0) + def.reward;
-            this.showNotification(`+${def.reward} crédits.`);
+        } else {
+            const parts = [];
+            if (def.money) {
+                const amount = this.sponsorAmount(def.money);
+                this.budget = (this.budget || 0) + amount;
+                this.monthlyRevenue = (this.monthlyRevenue || 0) + amount;
+                parts.push(tf('+{amount} au budget du club', { amount: formatMoney(amount) }));
+            }
+            if (def.reward > 0) {
+                this.credits = (this.credits || 0) + def.reward;
+                parts.push(tf('+{n} crédits', { n: def.reward }));
+            }
+            if (parts.length) this.showNotification(parts.join(' · ') + '.', 'success');
         }
         this.saveGame();
         this.updateHeader();
@@ -20340,13 +22992,18 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const rw = this.dailyReward(st.streak);
         return this.runRewardedAd('dailyBoost', () => {
             this.credits = (this.credits || 0) + rw.credits;
-            this.showNotification(`Récompense doublée : +${rw.credits} crédits.`);
+            this.showNotification(tf('Récompense doublée : +{n} crédits.', { n: rw.credits }));
         });
     }
 
     // Crédits bonus après un match, ou depuis la boutique.
     watchAdForCredits(placement = 'credits') {
         return this.runRewardedAd(placement);
+    }
+
+    // Prime de sponsor : une vidéo = une journée de salaires versée au club.
+    watchAdForSponsor() {
+        return this.runRewardedAd('sponsor');
     }
 
     // Relancer les objectifs gratuitement contre une vidéo.
@@ -20364,17 +23021,12 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
     // Révéler un joueur du marché contre une vidéo.
     watchAdForScout() {
-        const pool = (this.marketPool || []).filter(p => !p.isScouted);
+        const pool = (this.marketPool || []).filter(p => p && this.knowledgeOf(p) < 75);
         if (!pool.length) {
             this.showNotification(t("Aucun joueur à révéler sur le marché."), 'error');
             return Promise.resolve(false);
         }
-        return this.runRewardedAd('scout', () => {
-            const p = pool[Math.floor(Math.random() * pool.length)];
-            p.isScouted = true;
-            this.showNotification(`${p.name} est désormais supervisé.`);
-            this.renderMarket();
-        });
+        return this.runRewardedAd('scout', () => this.revealBestMarketPlayers(1));
     }
 
     // ── ACHATS INTÉGRÉS ─────────────────────────────────────────────────
@@ -20416,7 +23068,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             this.showNotification("Abonnement VIP déjà actif.", 'info');
             return;
         }
-        if (sku === 'flash_daily' && this.flashClaimedDay === new Date().toDateString()) {
+        if ((sku === 'flash_daily' || /^flash_\d$/.test(sku)) && this.flashClaimedDay === new Date().toDateString()) {
             this.showNotification("Offre Flash déjà récupérée aujourd'hui. Revenez demain.", 'info');
             return;
         }
@@ -20546,16 +23198,16 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             this.vipUntil = Date.now() + 30 * 24 * 60 * 60 * 1000;
             this.gems = (this.gems || 0) + 60;
             this.showNotification("Abonnement VIP activé : 80 crédits par jour, 60 gemmes, publicités retirées.");
-        } else if (sku === 'flash_daily') {
+        } else if (sku === 'flash_daily' || /^flash_\d$/.test(sku)) {
             // Le contenu change chaque jour : on le recalcule ici plutôt que
             // de le figer dans IAP_CATALOG (voir getTodayFlashOffer()). Idem
             // vip_monthly : la garde « une fois par jour » vit dans buyIAP,
             // ici c'est le token qui protège contre un double rappel.
-            const offer = getTodayFlashOffer();
+            const offer = FLASH_OFFERS.find(o => o.sku === sku) || getTodayFlashOffer();
             this.gems = (this.gems || 0) + offer.gems;
             if (offer.bonusCredits) this.credits = (this.credits || 0) + offer.bonusCredits;
-            this.flashClaimedDay = new Date().toDateString();
-            this.showNotification(`Offre Flash récupérée : +${offer.gems} gemmes${offer.bonusCredits ? ` et +${offer.bonusCredits} crédits` : ''}.`);
+            this.flashClaimedDay = new Date().toDateString(); try { this.renderShopNudges(); } catch (e) {}
+            this.showNotification(offer.bonusCredits ? tf('Offre Flash récupérée : +{g} gemmes et +{c} crédits.', { g: offer.gems, c: offer.bonusCredits }) : tf('Offre Flash récupérée : +{g} gemmes.', { g: offer.gems }));
         } else if (item.gems && !item.credits) {
             this.showNotification(`+${item.gems} gemmes.`);
         } else {
@@ -20709,26 +23361,26 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         switch (tier.reward) {
             case 'cash':
                 this.budget += tier.value;
-                detail = `Enveloppe de ${formatMoney(tier.value)} débloquée.`;
+                detail = tf('Enveloppe de {amount} débloquée.', { amount: formatMoney(tier.value) });
                 break;
             case 'rep':
                 this.reputation = Math.min(100, (this.reputation || 30) + tier.value);
-                detail = `Réputation +${tier.value}.`;
+                detail = tf('Réputation +{n}.', { n: tier.value });
                 break;
             case 'academy':
                 this.academyLevel = Math.min(5, (this.academyLevel || 1) + tier.value);
-                detail = `Académie portée au niveau ${this.academyLevel}.`;
+                detail = tf('Académie portée au niveau {n}.', { n: this.academyLevel });
                 break;
             case 'legend': {
                 const legend = this.createLegend(tier.value);
                 if (legend) {
                     this.userSquad.push(legend);
                     this.updateUserClubForce();
-                    detail = `${legend.name} (${legend.position}, ${legend.ovr}) rejoint votre effectif.`;
+                    detail = tf('{name} ({pos}, {ovr}) rejoint votre effectif.', { name: legend.name, pos: legend.position, ovr: legend.ovr });
                 } else {
                     // Effectif plein : on ne perd pas la récompense, on la convertit.
                     this.budget += 12000000;
-                    detail = `Effectif plein — la légende est convertie en ${formatMoney(12000000)}.`;
+                    detail = tf('Effectif plein — la légende est convertie en {amount}.', { amount: formatMoney(12000000) });
                 }
                 break;
             }
@@ -20740,7 +23392,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             ...newsText('Palier atteint — {tier} : {detail}', { tier: { k: tier.label }, detail: { k: detail } })
         });
         SFX.reward(); SFX.buzz([30, 60, 30]);
-        this.showTierModal(tier, detail);
+        this.whenCalm(() => this.showTierModal(tier, detail));   // après le résultat, pas par-dessus
         this.saveGame();
     }
 
@@ -20876,6 +23528,19 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     ];
                     return `<div class="pc-info">${rows.map(r => `<div><span>${r[0]}</span><em>${r[1]}</em></div>`).join('')}</div>`;
                 })()}
+                ${(() => {
+                    // Joueur d'un autre club ou libre : on le suit, on lit le rapport,
+                    // on l'achète — et non pas les rôles réservés à VOTRE effectif.
+                    const mine = (this.userSquad || []).some(x => x.id === p.id) || (this.academy || []).some(x => x.id === p.id);
+                    if (mine) return '';
+                    const inMarket = (this.marketPool || []).some(x => x.id === p.id) || (this.freeAgentPool || []).some(x => x.id === p.id);
+                    const on = this.isShortlisted(p.id);
+                    return `<div class="pc-acts">
+                        <button type="button" class="pc-act ${on ? 'is-on' : ''}" onclick="app.toggleShortlist('${p.id}'); app.openPlayerCard('${p.id}')">${on ? icon('starFill','w-3.5 h-3.5') + ' ' + t('Suivi') : icon('captain','w-3.5 h-3.5') + ' ' + t('Suivre')}</button>
+                        <button type="button" class="pc-act" onclick="document.getElementById('player-card-modal').remove(); app.openScoutReport('${p.id}')">${icon('vision', 'w-3.5 h-3.5')} ${t('Rapport')}</button>
+                        ${inMarket ? `<button type="button" class="pc-act is-buy" onclick="document.getElementById('player-card-modal').remove(); app.buyPlayer('${p.id}')">${t('Acheter')}</button>` : ''}
+                    </div>`;
+                })()}
                 <div class="overflow-y-auto px-4 py-3 flex-1">
                     ${(() => {
                         // Tuiles d'état (moral, forme, disponibilité, confiance de jeu)
@@ -20922,7 +23587,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     ${this.playerCompHTML(p)}
                     ${this.playerGoalHTML(p)}
                     ${this.mentorSelectorHTML(p)}
-                    ${this.squadStatusSelectorHTML(p)}
+                    ${((this.userSquad || []).some(x => x.id === p.id)) ? this.squadStatusSelectorHTML(p) : ''}
                     ${document.documentElement.classList.contains('land') ? '' : `<p class="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">${t('Statistiques')}</p>
                     <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 mb-3">${statGrid(p, true)}</div>`}
                     <div class="p-3 rounded-xl bg-ui-800/40 border border-white/5 mb-3">
@@ -20959,12 +23624,12 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         // Une blessure se purge uniquement par le repos (1 jour par journée jouée) —
         // impossible de payer pour l'accélérer, même avec le kiné.
         if (player.injuryDays > 0) {
-            this.showNotification(`${player.name} est blessé (${player.injuryDays}j) : seul le repos le soigne, impossible de payer.`, "error");
+            this.showNotification(tf('{name} est blessé ({n} j) : seul le repos le soigne, impossible de payer.', { name: player.name, n: player.injuryDays }), "error");
             return;
         }
 
         if (this.healUsed(player)) {
-            this.showNotification(`${player.name} a déjà eu sa séance cette journée.`, "error");
+            this.showNotification(tf('{name} a déjà eu sa séance cette journée.', { name: player.name }), "error");
             return;
         }
 
@@ -20982,7 +23647,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             this.showNotification(
                 cap === 0
                     ? `Aucun kiné au club : recrutez un Kiné Chef pour disposer de séances de récupération.`
-                    : `Votre staff médical a donné ses ${cap} séance(s) pour cette journée.`,
+                    : tf('Votre staff médical a donné ses {n} séance(s) pour cette journée.', { n: cap }),
                 "error");
             return;
         }
@@ -21058,6 +23723,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         // Injecter la barre de filtres si pas encore présente
         this.renderMarketChips();
         this.renderTransferFeed();
+        try { this.renderScoutCenter(); } catch (e) { console.warn('[scout]', e); }
         this.renderMarketPacks(); // PACKS DE JOUEURS — voir PLAYER_PACKS
         // FIX #7 : on ne (re)génère les agents libres "aléatoires" que s'il n'y en a pas encore.
         // Avant, generateFreeAgents() était appelé à CHAQUE rendu du marché (donc après chaque
@@ -21075,62 +23741,51 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
     // aux côtés du reste du recrutement plutôt que noyés parmi les
     // cosmétiques et les crédits de la boutique.
     renderMarketPacks() {
-        const el = document.getElementById('market-packs-panel');
+        // Les packs vivent dans la Boutique ; le panneau du Mercato n'est plus qu'un repli.
+        const host = document.getElementById('shop-packs-host');
+        const old = document.getElementById('market-packs-panel');
+        if (host && old) old.innerHTML = '';
+        const el = host || old;
         if (!el) return;
+        // Vitrine en tuiles (retour joueur : trop de texte). Les probabilités de poste
+        // et la fourchette de note restent affichées AVANT l'achat (règle Google Play
+        // sur les lots aléatoires) : en pastilles plutôt qu'en phrase.
+        const odds = [['GB', 10], ['DEF', 30], ['MIL', 30], ['ATT', 30]];
         el.innerHTML = `
-            <div id="shop-packs-section" class="panel-glass rounded-2xl p-4 border border-white/5 mb-4">
-                <div class="sec-head">
-                    <span>${t('Packs de joueurs')}</span>
-                    <span class="badge-status" style="color:#38bdf8;background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.3)">${this.gems || 0} ${t('gemmes')}</span>
+            <div id="shop-packs-section" class="vt-sec">
+                <div class="vt-head"><b>${t('Packs de joueurs')}</b>
+                    <small style="color:#38bdf8">${icon('gem', 'w-3 h-3')} ${this.gems || 0}</small></div>
+                <div class="vt-odds-row" title="${t('Poste tiré au sort à chaque joueur : 10% Gardien, 30% Défenseur, 30% Milieu, 30% Attaquant. Note exacte tirée au sort dans la fourchette indiquée sur chaque pack.')}">
+                    <span class="vt-odds-lbl">${t('Poste au hasard')}</span>
+                    ${odds.map(([p, pct]) => `<span class="vt-odd ${posColor(p)}"><b>${p}</b>${pct}%</span>`).join('')}
                 </div>
-                <p class="text-[10px] text-slate-500 mb-3">${t("Des joueurs confirmés (80+) directement dans l'effectif pro — un raccourci vers ce que le mercato permet déjà, en plus rapide.")}</p>
-                <!-- CONFORMITÉ GOOGLE PLAY : la note exacte ET le poste de
-                     chaque joueur reçu sont tirés au sort dans une fourchette
-                     connue — obligation d'afficher clairement cette
-                     fourchette/ces probabilités avant l'achat, comme pour
-                     tout lot aléatoire payant (voir _pickPackPosition()). -->
-                <p class="text-[10px] text-slate-600 mb-3 leading-snug">${t('Poste tiré au sort à chaque joueur : 10% Gardien, 30% Défenseur, 30% Milieu, 30% Attaquant. Note exacte tirée au sort dans la fourchette indiquée sur chaque pack.')}</p>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    ${PLAYER_PACKS.map(pk => {
+                <div class="vt-grid is-3">
+                    ${PLAYER_PACKS.map((pk, n) => {
                         const afford = (this.gems || 0) >= pk.gemCost;
                         const [minOvr, maxOvr] = pk.ovrRange || [80, 88];
-                        // FIX (visuel) : avant, la carte était du texte pur — on
-                        // ne "voyait" pas ce qu'on achetait. Un visage-témoin
-                        // déterministe (seedé sur l'id du pack, donc stable
-                        // d'un rendu à l'autre) + une pile de silhouettes selon
-                        // le nombre de joueurs donnent une vraie identité
-                        // visuelle, sans faire croire à un joueur précis.
-                        const previewPlayer = { id: 'preview_' + pk.id, name: '?', age: 27, position: ['GB','DEF','MIL','ATT'][pk.count % 4] };
+                        const faces = Array.from({ length: Math.min(pk.count, 4) }, (_, i) =>
+                            `<span class="vt-face" style="--i:${i}">${playerFaceSVG({ id: 'preview_' + pk.id + '_' + i, name: '?', age: 27, position: ['GB', 'DEF', 'MIL', 'ATT'][(i + n) % 4] }, { plain: true })}</span>`).join('');
                         return `
-                        <div class="relative p-3 rounded-xl border border-white/5 bg-ui-800/40 flex flex-col gap-2">
-                            ${pk.tag ? `<span class="absolute top-2 end-2 badge-status badge-brand">${pk.tag}</span>` : ''}
-                            <div class="flex items-center gap-2">
-                                <span class="relative w-10 h-10 shrink-0 rounded-lg overflow-hidden bg-ui-900 ring-1 ring-white/10">
-                                    ${playerFaceSVG(previewPlayer, { plain: true })}
-                                    ${pk.count > 1 ? `<span class="absolute -bottom-0.5 -end-0.5 min-w-[16px] h-4 px-1 rounded-full bg-brand-500 text-white text-[9px] font-bold flex items-center justify-center">x${pk.count}</span>` : ''}
-                                </span>
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-xs font-bold text-white truncate">${t(pk.label)}</p>
-                                    <p class="text-[10px] font-bold" style="color:#7dd3fc">${minOvr}-${maxOvr} <span class="text-slate-500 font-normal">note</span></p>
-                                </div>
-                            </div>
-                            <p class="text-[10px] text-slate-500 leading-snug">${t(pk.desc)}</p>
-                            <button onclick="app.buyPlayerPack('${pk.id}')" ${afford ? '' : 'disabled'}
-                                class="w-full py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-colors ${afford
-                                    ? 'text-white'
-                                    : 'text-slate-600 bg-ui-900 cursor-not-allowed'}" ${afford ? `style="background:rgba(56,189,248,.18);color:#7dd3fc"` : ''}>${pk.gemCost} gemmes</button>
-                            <button onclick="app.buyIAP('${pk.sku}')" ${this._buyInFlight ? 'disabled' : ''}
-                                class="w-full py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest text-slate-300 bg-white/5 hover:bg-white/10 transition-colors disabled:opacity-50">${pk.price}</button>
+                        <div class="vt-tile is-pack ${pk.tag ? 'is-hot' : ''}" title="${t(pk.desc)}">
+                            ${pk.tag ? `<span class="vt-flag">${t(pk.tag)}</span>` : ''}
+                            <span class="vt-faces">${faces}${pk.count > 4 ? `<i>+${pk.count - 4}</i>` : ''}</span>
+                            <b class="vt-val">${minOvr}–${maxOvr}</b>
+                            <small class="vt-cap">${pk.count} ${pk.count > 1 ? t('joueurs confirmés') : t('joueur confirmé')}</small>
+                            <span class="vt-acts">
+                                <button type="button" class="vt-buy is-gem" onclick="app.buyPlayerPack('${pk.id}')" ${afford ? '' : 'disabled'}>${pk.gemCost} ${icon('gem', 'w-3 h-3')}</button>
+                                <button type="button" class="vt-buy is-soft" onclick="app.buyIAP('${pk.sku}')" ${this._buyInFlight ? 'disabled' : ''}>${pk.price}</button>
+                            </span>
                         </div>`;
                     }).join('')}
                 </div>
             </div>`;
     }
 scoutPlayerAction(id) {
+        if (this.scoutFollow) { this.scoutFollow(id); this.renderMarket && this.renderMarket(); return; }
         const hasScout = this.userStaff && this.userStaff.includes('scout'); // FIX #37d
         const cost = hasScout ? 5000 : 10000;
         if (this.budget < cost) {
-            this.showNotification(`Fonds insuffisants pour superviser ce joueur (${formatMoney(cost)}).`, "error"); // FIX #97
+            this.showNotification(tf('Fonds insuffisants pour superviser ce joueur ({amount}).', { amount: formatMoney(cost) }), "error"); // FIX #97
             return;
         }
         // FIX #51 : chercher aussi dans les agents libres (avant, ça ne cherchait que le marché
@@ -21185,7 +23840,7 @@ scoutPlayerAction(id) {
         this.renderInbox(); // On rafraîchit la boîte de réception visuellement pour faire disparaître le message
         this.updateUserClubForce(); // On met à jour la note globale de votre club
         
-        if(this.showNotification) this.showNotification(`${offer.playerName} vendu pour ${formatMoney(offer.amount)} !`);
+        if(this.showNotification) this.showNotification(tf('{name} vendu pour {amount} !', { name: offer.playerName, amount: formatMoney(offer.amount) }));
         this.saveGame();
     }
 
@@ -21224,7 +23879,7 @@ sellPlayer(playerId) {
 
     // FIX #97 : confirm() natif remplacé par la modale maison (asynchrone -> callback)
     this.showConfirm(
-        `Vendre ${player.name} ?\n\nOffre reçue : ${formatMoney(price)}\nValeur estimée : ${formatMoney(catalogPrice)} (négociation à la baisse)`,
+        tf('Vendre {name} ?\n\nOffre reçue : {offer}\nValeur estimée : {value} (négociation à la baisse)', { name: player.name, offer: formatMoney(price), value: formatMoney(catalogPrice) }),
         () => {
             // Re-vérification après coup : l'effectif a pu changer pendant que la modale était ouverte
             const idx = this.userSquad.findIndex(p => p.id === playerId);
@@ -21243,7 +23898,7 @@ sellPlayer(playerId) {
             myClub.squad = this.userSquad;
 
             document.getElementById('header-budget').innerText = formatMoney(this.budget);
-            this.showNotification(`${player.name} vendu pour ${formatMoney(price)} !`);
+            this.showNotification(tf('{name} vendu pour {amount} !', { name: player.name, amount: formatMoney(price) }));
             this.renderSquad();
             this.saveGame();
         },
@@ -21293,6 +23948,7 @@ sellPlayer(playerId) {
         : Math.max(...this.fixtures.map(f => f.matchday));
     if (this.matchday > maxMatchday) {
         this.showNotification(t("La saison est terminée !"));
+        if (!document.getElementById('end-season-modal')) this.showSeasonEndStandby();   // sinon « Continuer » ne menait nulle part
         return;
     }
 
@@ -21322,10 +23978,16 @@ sellPlayer(playerId) {
     if (!userMatchInfo && otherMatches.length === 0) {
         this.decrementInjuriesAndSuspensions();
         this.applyTraining(); // ENTRAÎNEMENT : une séance par journée écoulée
+        try { this.userRestDay(); } catch (e) {}   // journée sans match : repos
         this.snapshotMatchdayStats(); // repère pour le onze de la journée
         this.matchday++;
         this.updateHeader();
         this.saveGame();
+        // 1.0.43 : si la journée suivante est celle du joueur, on enchaîne directement sur l'avant-match.
+        // Une nouvelle carrière démarre à la journée 0 (vide) : le premier « Lancer le match » ne
+        // faisait qu'avancer le calendrier, et le nouveau joueur croyait que le bouton ne marchait pas.
+        const nextIsMine = this.fixtures.some(f => (f.home?.isUser || f.away?.isUser) && !f.played && f.matchday === this.matchday);
+        if (nextIsMine) return this.startSimulationSequence();
         this.showNotification(t("Journée sans match, on avance."));
         return;
     }
@@ -21351,54 +24013,109 @@ sellPlayer(playerId) {
         });
     }
 }
+    // ══ CLUBS IA : MÊME VIE QUE VOTRE CLUB ══════════════════════════════════
+    // Avant, un club IA alignait toujours ses 11 premiers (même blessés ou cuits) et ne se
+    // fatiguait que les journées sans match pour vous. Désormais : il compose son onze avant
+    // chaque match (rotation des joueurs cuits, indisponibles écartés), s'use selon SES
+    // consignes, et récupère avec la même formule que votre effectif.
+    aiPrepareXI(team) {
+        const sq = team && team.squad;
+        if (!sq || sq.length <= 11 || team.isUser) return;
+        const avail = p => !(p.injuryDays > 0) && !(p.suspensionDays > 0);
+        const val = p => (p.ovr || 60) * (avail(p) ? Math.min(1, 0.6 + (p.energy ?? 100) / 250) : 0.2);
+        for (let i = 0; i < 11; i++) {
+            const s = sq[i];
+            if (!s) continue;
+            const needs = !avail(s) || (s.energy ?? 100) < 60;
+            if (!needs) continue;
+            let best = -1, bv = val(s) + 1.5;      // il faut un vrai gain pour changer
+            for (let j = 11; j < sq.length; j++) {
+                const b = sq[j];
+                if (!b || !avail(b) || (b.position === 'GB') !== (s.position === 'GB')) continue;
+                const v = val(b) - (b.position === s.position ? 0 : 6);
+                if (v > bv) { bv = v; best = j; }
+            }
+            if (best > -1) { const tmp = sq[i]; sq[i] = sq[best]; sq[best] = tmp; }
+        }
+    }
+
+    // Force effective d'un onze IA : niveau, énergie, disponibilité.
+    aiEffForce(team) {
+        const xi = (team.squad || []).slice(0, 11);
+        if (!xi.length) return team.force || 60;
+        return xi.reduce((s, p) => {
+            const fit = (p.injuryDays > 0 || p.suspensionDays > 0) ? 0.3 : Math.min(1, 0.6 + (p.energy ?? 100) / 250);
+            return s + (p.ovr || 65) * fit;
+        }, 0) / xi.length;
+    }
+
+    // Usure + récupération d'un club IA après sa journée. liveDone : la fatigue du match a déjà
+    // été comptée minute par minute (match contre vous) ; played=false : journée de repos.
+    aiClubAfterMatch(team, played, liveDone) {
+        if (!team || !team.squad || team.isUser) return;
+        let tk = 1;
+        try {
+            const tc = MATCHSIM.styleFor(team, false, null) || {};
+            tk = (tc.press === 'all' ? 1.35 : tc.press === 'area' ? 0.85 : 1) * (tc.line === 'high' ? 1.1 : tc.line === 'low' ? 0.92 : 1)
+                * (tc.mentality === 'offensive' ? 1.08 : tc.mentality === 'defensive' ? 0.95 : 1)
+                * (tc.style === 'possession' ? 0.95 : tc.style === 'counter' ? 1.05 : tc.style === 'direct' ? 1.04 : 1);
+            tk = this.clampNum(1 + (tk - 1) * 0.6, 0.8, 1.5);   // même règle qu'en direct (voir teamDrain)
+        } catch (e) {}
+        team.squad.forEach((p, i) => {
+            const ageRec = (p.age || 24) >= 33 ? 0.75 : (p.age || 24) >= 30 ? 0.88 : 1;
+            if (played && i < 11) {
+                if (!liveDone) {
+                    // l'usure du match (comme minute par minute en direct : poste, consignes, endurance, âge)
+                    const base = p.position === 'GB' ? 7 : p.position === 'MIL' ? 20 : p.position === 'ATT' ? 18 : 17;   // même usure qu'en direct
+                    const str = (p.stats && p.stats.strength) || p.ovr || 65;
+                    const pk = p.position === 'GB' ? 1 : tk * this.clampNum(1.2 - (str - 50) / 200, 0.85, 1.2) * ((p.age || 25) > 31 ? 1.12 : 1);
+                    p.energy = Math.max(8, (p.energy ?? 100) - base * pk * (0.9 + Math.random() * 0.2));
+                    if (!p.injuryDays && Math.random() < 0.008) this.injurePlayer(p, 'match');
+                }
+                // même formule que votre effectif (kiné moyen, entraînement normal)
+                p.energy = Math.max(8, (p.energy ?? 100) - (6 + Math.floor(Math.random() * 5)) - 2);
+                p.energy = Math.min(100, Math.round(p.energy + (7 + (100 - p.energy) * 0.30) * ageRec));   // même palier que votre effectif (~50 %)
+            } else {
+                p.energy = Math.min(100, Math.round((p.energy ?? 100) + (16 + (100 - (p.energy ?? 100)) * 0.15) * ageRec));
+            }
+        });
+    }
+
+    // JOURNÉE SANS MATCH POUR VOUS (soirée CAF sans vous, trou du calendrier) : vos joueurs se
+    // reposent. Bug (déc. 2026) : l'entraînement de la journée prenait ~5 d'énergie, mais rien ne
+    // la rendait — chaque journée sans match vous enfonçait, alors que les clubs IA, eux,
+    // récupéraient (aiClubAfterMatch, played = false). Même récupération que la leur.
+    userRestDay() {
+        const physioBonus = 1 + 0.10 * this.staffPower('physio');
+        (this.userSquad || []).forEach(p => {
+            if (!p) return;
+            const ageRec = (p.age || 24) >= 33 ? 0.75 : (p.age || 24) >= 30 ? 0.88 : 1;
+            const e = p.energy ?? 100;
+            p.energy = Math.min(100, Math.round(e + (16 + (100 - e) * 0.15) * ageRec * physioBonus));
+        });
+    }
+
 simulateAIBypassMatchday(otherMatches) {
         // FIX blessures : cette journée n'était jamais purgée (contrairement au live match
         // de l'utilisateur) — les blessures/suspensions ne décomptaient donc jamais lors
         // des journées 100% IA (ex : soirées CAF où l'utilisateur n'est pas qualifié).
         this.decrementInjuriesAndSuspensions();
         this.applyTraining(); // ENTRAÎNEMENT : une séance par journée écoulée
+        try { this.userRestDay(); } catch (e) {}   // vous ne jouez pas : vos joueurs récupèrent
         this.snapshotMatchdayStats(); // repère pour le onze de la journée
 
-        // FATIGUE IA : les joueurs des clubs IA se fatiguent à chaque journée jouée,
-        // exactement comme ceux de l'utilisateur. Sans ça, ils jouaient toujours à
-        // 100% d'énergie et leur force effective n'était jamais pénalisée.
-        // On applique aussi quelques blessures rares, pour crédibiliser les effectifs.
-        Object.values(this.globalData).forEach(league => {
-            league.standings.forEach(team => {
-                if (team.isUser) return; // l'utilisateur gère lui-même son effectif
-                team.squad.forEach((p, i) => {
-                    if (i >= 11) {
-                        // Remplaçants : récupèrent vite
-                        p.energy = Math.min(100, Math.round((p.energy ?? 100) + 16 + (100 - (p.energy ?? 100)) * 0.15));
-                    } else {
-                        // Titulaires : même équilibre que l'effectif du joueur —
-                        // sinon les clubs IA seraient structurellement plus frais.
-                        const e0 = Math.max(40, (p.energy ?? 100) - (10 + Math.floor(Math.random() * 7)));
-                        p.energy = Math.min(100, Math.round(e0 + 8 + (100 - e0) * 0.10));
-                        // Blessure rare (~1% par match, guérie par decrementInjuriesAndSuspensions)
-                        if (!p.injuryDays && Math.random() < 0.008)
-                            this.injurePlayer(p, 'match');
-                    }
-                });
-            });
-        });
+        // CLUBS IA : chacun compose son onze avant de jouer (voir aiPrepareXI) ; usure et
+        // récupération après la journée, avec la même formule que votre effectif.
+        const playingAI = new Set();
+        otherMatches.forEach(m => { if (m.home) playingAI.add(m.home); if (m.away) playingAI.add(m.away); });
+        playingAI.forEach(t => this.aiPrepareXI(t));
 
         otherMatches.forEach(match => {
             if (!match.home || !match.away) { match.played = true; return; }
 
             // Score basé sur la force RÉELLE (avec pénalité fatigue/blessure),
             // pas au hasard pur — les 19 clubs IA avaient des résultats aléatoires.
-            const teamForce = (team) => {
-                const xi = team.squad.slice(0, 11);
-                if (!xi.length) return 60;
-                return xi.reduce((s, p) => {
-                    // Même courbe continue que calculateEffectiveStat pour le joueur :
-                    // des paliers bruts créaient des sauts de force à 65 % pile,
-                    // juste là où se stabilise un titulaire permanent.
-                    const fit = p.injuryDays > 0 ? 0.3 : Math.min(1, 0.6 + (p.energy ?? 100) / 250);
-                    return s + (p.ovr || 65) * fit;
-                }, 0) / xi.length;
-            };
+            const teamForce = (team) => this.aiEffForce(team);
             const hForce = teamForce(match.home) * this.coachModifier(match.home, 'atk');
             const aForce = teamForce(match.away) * this.coachModifier(match.away, 'atk');
             const forceDiff = (hForce - aForce) * 0.015;
@@ -21454,6 +24171,9 @@ simulateAIBypassMatchday(otherMatches) {
                 match.homeScore = hG; match.awayScore = aG;
             }
         });
+        Object.values(this.globalData).forEach(league => league.standings.forEach(team => {
+            if (!team.isUser) this.aiClubAfterMatch(team, playingAI.has(team), false);
+        }));
 
         // FIX #10 : recalcul de la force + tri des classements, comme après un match live.
         // Sans ça, les journées "bypass" (CAF en arrière-plan) laissaient le classement et
@@ -21535,7 +24255,9 @@ simulateAIBypassMatchday(otherMatches) {
                 this.seasonAwards = this.applySeasonAwards(this.computeSeasonAwards());
             } catch (e) { console.error('Trophées : calcul impossible', e); this.seasonAwards = null; }
             this.updateHeader();
-            setTimeout(() => app.showEndOfSeasonModal(finalRank, prizeMoney), 500);
+            try { this.wcSeasonEnd && this.wcSeasonEnd(); } catch (e) { console.warn('[Mondial]', e); }
+            if (finalRank === 1) this.trophyCinematic('league', (this.globalData[this.userLeagueId] || {}).name || t('Championnat'));
+            this.whenCalm(() => app.showEndOfSeasonModal(finalRank, prizeMoney));
         }
 
         this.saveGame();
@@ -21577,6 +24299,17 @@ simulateAIBypassMatchday(otherMatches) {
         this._matchOver = false;
         this.initPitchTokens();
         
+        // VOTRE ONZE = celui de l'écran Tactique. Bug (déc. 2026) : « Auto » remplaçait l'effectif par
+        // une NOUVELLE liste, mais le club du calendrier gardait l'ancienne — le match se jouait avec
+        // l'ancien onze, et vos choix (auto ou échanges faits ensuite) restaient sur le banc.
+        if (Array.isArray(this.userSquad)) {
+            if (home.isUser) home.squad = this.userSquad;
+            if (away.isUser) away.squad = this.userSquad;
+            try { const mc = this.getMyClub(); if (mc) mc.squad = this.userSquad; } catch (e) {}
+        }
+        // L'adversaire IA compose son onze (joueurs cuits ou indisponibles sur le banc)
+        if (!home.isUser) this.aiPrepareXI(home);
+        if (!away.isUser) this.aiPrepareXI(away);
         // Initialisation de la mémoire du match avec les joueurs disponibles sur le terrain
         this.liveMatch = {
             home: home,
@@ -21623,6 +24356,7 @@ simulateAIBypassMatchday(otherMatches) {
         };
         this.liveMatch.maxMinute = 90 + this.liveMatch.stoppage.first + this.liveMatch.stoppage.second;
         this.liveMatch.regulationMax = this.liveMatch.maxMinute; // FIX #98 : borne du temps réglementaire
+        { const lt = document.getElementById('live-time'); if (lt) lt.innerText = "0'"; }   // sinon le « FIN » du match précédent reste jusqu'à la 1re minute
         this.pendingShootout = null; // FIX #98
         
         this.updateLiveStatus('En Cours'); // FIX #95
@@ -21677,7 +24411,7 @@ simulateAIBypassMatchday(otherMatches) {
         this._tempo = order[(order.indexOf(this.getTempo()) + 1) % order.length];
         try { localStorage.setItem('AECM_Tempo', this._tempo); } catch (e) {}
         this.applyTempo();
-        this.showNotification(`Vitesse du match : ${MATCH_TEMPOS[this._tempo].label}`);
+        this.showNotification(tf('Vitesse du match : {label}', { label: t(MATCH_TEMPOS[this._tempo].label) }));
     }
 
     // Masque (ou restaure) les lignes de terrain en CSS.
@@ -21838,10 +24572,12 @@ simulateAIBypassMatchday(otherMatches) {
             homeForce: lm.home.force, awayForce: lm.away.force,
             homeNames: lm.home.isUser ? (lm.homeStarters || []).map(shortName) : [],
             awayNames: lm.away.isUser ? (lm.awayStarters || []).map(shortName) : [],
-            // Seuls VOS rôles sont transmis : l'IA garde le comportement neutre
-            // de chaque poste, sinon le moteur changerait pour tout le monde.
-            homeRoles: lm.home.isUser ? this.userRoleIds(hForm) : null,
-            awayRoles: lm.away.isUser ? this.userRoleIds(aForm) : null
+            // Vos rôles, et ceux que l'entraîneur adverse choisit selon ses joueurs (aiRoleIds)
+            homeRoles: lm.home.isUser ? this.userRoleIds(hForm) : this.aiRoleIds(lm.homeStarters, hForm, hTac),
+            awayRoles: lm.away.isUser ? this.userRoleIds(aForm) : this.aiRoleIds(lm.awayStarters, aForm, aTac),
+            // Moteur physique : dribble, défense, physique et vitesse de chaque titulaire
+            homeStats: this.simStatsOf(lm.homeStarters, true),
+            awayStats: this.simStatsOf(lm.awayStarters, false)
         });
         // Correspondance joueur ↔ silhouette du moteur. Les listes de titulaires perdent un
         // élément à chaque expulsion (splice) : leurs index ne désignaient alors plus la bonne
@@ -21849,6 +24585,27 @@ simulateAIBypassMatchday(otherMatches) {
         lm.simSlots = { H: (lm.homeStarters || []).slice(0, 11), A: (lm.awayStarters || []).slice(0, 11) };
         // Coupure « télé » d'un coup de pied arrêté : fondu de la vue 2D (la 3D lit l'événement).
         MATCHSIM.onCut = (phase, outMs, inMs) => this.pitchCut(phase, outMs, inMs);
+        // Fautes et corners naissent sur la pelouse ; le match en tient la feuille (voir onSimCall).
+        MATCHSIM.onCall = (kind, key, d) => this.onSimCall(kind, key, d);
+        lm.simDue = null; lm.simDueFk = null;
+        // CONSIGNES CONTRE L'ADVERSAIRE, sur la pelouse (avant : un simple retrait de force) :
+        //   • marquer son joueur clé : collé par un défenseur, il dribble, passe et frappe moins bien ;
+        //   • presser son gardien : vos joueurs sortent sur les relances courtes, à la limite de sa surface.
+        try {
+            if (MATCHSIM.engine === 'fga' && (lm.home.isUser || lm.away.isUser)) {
+                const meK = lm.home.isUser ? 'H' : 'A', opK = meK === 'H' ? 'A' : 'H';
+                MATCHSIM.team(opK).p.forEach(q => { q.marked = false; });
+                if (this.oppInstrOn('markKey')) {
+                    const opXI = (opK === 'H' ? lm.homeStarters : lm.awayStarters) || [];
+                    let best = -1, bo = -1;
+                    opXI.slice(0, 11).forEach((p, i) => { if (p && p.position !== 'GB' && (p.ovr || 0) > bo) { bo = p.ovr || 0; best = i; } });
+                    const q = best >= 0 ? MATCHSIM.team(opK).p[best] : null;
+                    if (q) q.marked = true;
+                }
+                MATCHSIM.team(meK).pressGK = this.oppInstrOn('pressGK');
+                MATCHSIM.team(opK).pressGK = false;
+            }
+        } catch (e) { console.warn('[consignes adverses]', e); }
         // Les noms ne sont connus qu'ici (initPitchTokens tourne avant que
         // liveMatch existe) : on redessine les pastilles avec leurs étiquettes.
         this.initPitchTokens2D();
@@ -21858,14 +24615,97 @@ simulateAIBypassMatchday(otherMatches) {
             const hostLeague = this.clubLeagueId(lm.home.name);
             const stInfo = this.stadiumOf(lm.home.name);   // tient compte des Tribunes agrandies du Campus
             const cap = stInfo.capacity;
-            const fill = Math.max(0.3, Math.min(0.97, 0.42 + ((lm.home.force || 65) - 60) / 55 + (lm.type === 'caf' ? 0.18 : 0)));
+            // Même remplissage que la billetterie (votre stade) ou estimé de la même façon (adversaire).
+            const fill = Math.max(0.25, Math.min(0.98, this.clubFillRate(lm.home.name, lm.type === 'caf')));
             if (Match3D.setConditions) Match3D.setConditions({
                 weather: lm.cond && lm.cond.weather ? lm.cond.weather.id : 'clear',
                 pitch: lm.cond && lm.cond.pitch ? lm.cond.pitch.id : 'correct',
                 capacity: cap, name: stInfo.name, fill, cond: lm.cond
             });
             Match3D.setTeams(lm.home.name, lm.away.name);
+            try { this.applyMatchTifo && this.applyMatchTifo(); } catch (e) { console.warn('[tifo]', e); }
         }
+    }
+
+    // Notes que le moteur physique utilise sur la pelouse. Ce ne sont plus les notes brutes :
+    // TOUT ce qui fait un joueur le jour du match y entre — énergie et moral (note effective),
+    // entente du groupe (votre club), avantage du terrain, et une petite forme du jour tirée au
+    // sort une fois par match (± 3 % au plus) pour que le même favori ne gagne pas à coup sûr.
+    // Rafraîchies toutes les 5 minutes (voir pushSimFatigue) : la fatigue se voit sur la pelouse.
+    simStatsOf(list, home) {
+        const lm = this.liveMatch;
+        const isUser = !!(lm && (home ? lm.home.isUser : lm.away.isUser));
+        const teamK = (home ? 1.015 : 1) * (isUser ? 0.97 + this.clampNum(this.teamChemistry ?? 65, 0, 100) / 100 * 0.05 : 1);
+        if (lm && !lm.dayForm) lm.dayForm = {};
+        return (list || []).slice(0, 11).map(p => {
+            const s = p && p.stats;
+            if (!s) return null;
+            let df = 1;
+            if (lm) {
+                const id = p.id || p.name;
+                if (lm.dayForm[id] == null) lm.dayForm[id] = 1 + (Math.random() + Math.random() - 1) * 0.03;
+                df = lm.dayForm[id];
+            }
+            const k = teamK * df;
+            const n = key => (typeof s[key] === 'number' && isFinite(s[key]) ? this.calculateEffectiveStat(p, key) * k : null);
+            const r = v => v == null ? null : Math.round(v);
+            const tk = n('tackling'), po = n('positioning'), fi = n('finishing'), co = n('composure');
+            const pa = n('passing'), vi = n('vision');
+            return { dri: r(n('dribbling')), def: tk != null ? r((tk + (po != null ? po : tk)) / 2) : null,
+                // passe : justesse surtout, vision ensuite (interceptions, moteur physique)
+                pas: pa != null ? r(pa * 0.6 + (vi != null ? vi : pa) * 0.4) : null,
+                phy: r(n('strength')), spd: r(n('pace')),
+                // frappe : finition surtout, sang-froid ensuite (frappes d'initiative)
+                sho: fi != null ? r(fi * 0.7 + (co != null ? co : fi) * 0.3) : null,
+                en: (p.energy ?? 100) / 100 };
+        });
+    }
+
+    // GESTION DU SCORE par l'IA (vous gérez la vôtre vous-même) : elle part de SA tactique et
+    // l'ajuste comme un entraîneur — menée en fin de match, elle monte (mentalité offensive,
+    // ligne plus haute, pressing) ; devant au score, elle protège (bloc plus bas, défensive).
+    // Plus tôt et plus fort quand l'écart ou l'enjeu est grand ; une équipe de contre reste
+    // une équipe de contre.
+    aiGameState() {
+        const lm = this.liveMatch;
+        if (!lm || !MATCHSIM.active) return;
+        const end = lm.maxMinute || 90, m = lm.minute;
+        ['H', 'A'].forEach(k => {
+            const home = k === 'H';
+            if (home ? lm.home.isUser : lm.away.isUser) return;
+            const T = MATCHSIM.team(k);
+            if (!lm.aiBaseTac) lm.aiBaseTac = {};
+            if (!lm.aiBaseTac[k]) lm.aiBaseTac[k] = { mentality: T.mentality, line: T.line, press: T.press };
+            const b = lm.aiBaseTac[k];
+            const diff = (home ? lm.homeScore - lm.awayScore : lm.awayScore - lm.homeScore);
+            const left = end - m;
+            let men = b.mentality, line = b.line, press = b.press;
+            if (diff < 0 && left <= (diff <= -2 ? 35 : 25)) {
+                men = 'offensive';
+                line = T.style === 'counter' ? (b.line === 'low' ? 'normal' : b.line) : 'high';
+                if (left <= 15) press = 'all';
+            } else if (diff > 0 && left <= (diff >= 2 ? 30 : 15)) {
+                men = 'defensive';
+                line = b.line === 'high' ? 'normal' : 'low';
+                if (press === 'all') press = 'half';
+            }
+            if (men !== T.mentality || line !== T.line || press !== T.press) {
+                T.mentality = men; T.line = line; T.press = press;
+                try { MATCHSIM.applyTargets(); } catch (e) {}
+            }
+        });
+    }
+
+    // Toutes les 5 minutes : les notes effectives (énergie, moral…) repartent vers la pelouse.
+    pushSimFatigue() {
+        const lm = this.liveMatch;
+        if (!lm || !MATCHSIM.active || !lm.simSlots) return;
+        ['H', 'A'].forEach(k => {
+            const slots = lm.simSlots[k] || [];
+            const st = this.simStatsOf(slots, k === 'H');
+            const T = MATCHSIM.team(k);
+            slots.forEach((p, i) => { const q = T.p[i]; if (q && p && st[i]) q.st = st[i]; });
+        });
     }
 
     // Changement de formation, de mentalité ou d'effectif en cours de match :
@@ -21908,10 +24748,28 @@ simulateAIBypassMatchday(otherMatches) {
         if (window.Match3D) Match3D.start();
         const loop = (now) => {
             if (!this.liveMatch || !MATCHSIM.active) { this._pitchRAF = null; return; }
+            // chargement 3D en cours : le jeu sur la pelouse attend lui aussi le coup d'envoi
+            if (window.Match3D && Match3D.loading && Match3D.loading()) { this._pitchLast = now; this._pitchRAF = requestAnimationFrame(loop); return; }
             if (now - this._pitchLast >= MATCHSIM.TICK) {
                 this._pitchLast = now;
                 MATCHSIM.tick();
-                this.renderPitchFrame(MATCHSIM.TICK);
+                this.renderPitchFrame(MATCHSIM.engine === 'fga' ? 70 : MATCHSIM.TICK);
+            } else if (MATCHSIM.engine === 'fga' && (this.liveMatch.simDue || this.liveMatch.simDueFk) && now - (this._dueT || 0) > 350) {
+                // Moteur physique : un corner / une faute demandé(e) par le match attend le bon moment
+                // DANS le jeu (ballon assez haut, porteur au contact) au lieu d'un seul essai par minute.
+                this._dueT = now;
+                // coup franc dangereux : sa propre file d'attente (sinon un corner en attente le faisait oublier) ;
+                // les deux demandes sont guettées à tour de rôle
+                const lmD = this.liveMatch;
+                this._dueAlt = !this._dueAlt;
+                const d = lmD.simDueFk && (!lmD.simDue || this._dueAlt) ? lmD.simDueFk : lmD.simDue;
+                // (un coup franc dangereux peut naître PENDANT une occasion : l'attaquant est fauché aux abords de la surface)
+                if ((!MATCHSIM.chance || MATCHSIM.chance.self || d.ev === 'freekick') && !MATCHSIM.sceneBusy()) { try { this.trySimDue(d); } catch (e) { if (lmD.simDue === d) lmD.simDue = null; else lmD.simDueFk = null; } }
+                this.renderBallOnly();
+            } else if (MATCHSIM.engine === 'fga' && now - (this._pitch2DT || 0) > 60) {
+                // moteur physique : les pions suivent les positions réelles, image après image
+                this._pitch2DT = now;
+                this.render2DFrame(MATCHSIM.frame(), 70);
             } else {
                 this.renderBallOnly();
             }
@@ -21955,7 +24813,8 @@ simulateAIBypassMatchday(otherMatches) {
             if (!el) return;
             // Transition linéaire sur toute la durée du tour : le déplacement
             // se voit, au lieu d'un saut suivi d'une attente.
-            el.style.transition = `left ${dur}ms linear, top ${dur}ms linear`;
+            const tr = `left ${dur}ms linear, top ${dur}ms linear`;
+            if (el._tr !== tr) { el.style.transition = tr; el._tr = tr; }
             el.style.left = `${d.tx}%`;
             el.style.top = `${d.ty}%`;
             // l'expulsé disparaît une fois la ligne de touche franchie
@@ -21965,7 +24824,11 @@ simulateAIBypassMatchday(otherMatches) {
             if (el._fx !== want) { el.style.filter = want; el._fx = want; }
             const lb = document.getElementById(id + '-lb');
             if (lb) {
-                const txt = d.name ? `${SLOT_SHORT[d.slot] || ''} ${d.name}`.trim() : (SLOT_SHORT[d.slot] || '');
+                // le numéro de maillot du joueur (repli : l'abréviation du poste)
+                const mm = /^(h|a)t-(\d+)$/.exec(id), sl = mm && this.liveMatch && this.liveMatch.simSlots && this.liveMatch.simSlots[mm[1] === 'h' ? 'H' : 'A'];
+                const num = sl && sl[+mm[2]] && sl[+mm[2]].num;
+                const tag = num || SLOT_SHORT[d.slot] || '';
+                const txt = d.name ? `${tag} ${d.name}`.trim() : tag;
                 if (lb._t !== txt) { lb.textContent = txt; lb._t = txt; }
             }
         };
@@ -22064,7 +24927,11 @@ simulateAIBypassMatchday(otherMatches) {
         // 100 % d'efficacité : la fatigue ne coûtait plus rien. Plancher
         // abaissé à 70 %, et l'écart entre joueur épuisé et joueur frais est
         // maintenant linéaire et net (30 points d'écart, contre ~22 avant).
-        let energyMod = 0.70 + ((player.energy ?? 100) / 100) * 0.30;
+        // (déc. 2026 : la perte n'est plus linéaire. Au-dessus de 60 % un joueur garde l'essentiel de
+        // ses moyens (−8 % au plus), en dessous elle s'accélère jusqu'au même plancher de 70 % à 0 —
+        // un joueur cuit reste un vrai handicap, un joueur un peu entamé n'en est plus un.)
+        const en0 = Math.max(0, Math.min(100, player.energy ?? 100));
+        let energyMod = en0 >= 60 ? 1 - (100 - en0) * 0.002 : 0.92 - (60 - en0) / 60 * 0.22;
         let moraleMod = 0.9 + ((player.morale ?? 80) / 800); // FIX #73
         return base * energyMod * moraleMod;
     }
@@ -22143,8 +25010,262 @@ simulateAIBypassMatchday(otherMatches) {
 
         this.updateLiveStatus('Prolong.');
         this.logCommentary(`${icon('clock')} ${t('Toujours rien pour départager les deux clubs — on joue la prolongation (2 × 15 min).')}`, "text-amber-400 font-bold text-center mt-2");
-        this.showNotification("⏱️ " + t("Prolongation ! Un 6e remplacement vous est accordé."), "warning");
+        this.showNotification(t("Prolongation ! Un 6e remplacement vous est accordé."), "warning");
         this.animatePitch('center');
+    }
+
+    // ═══ FAITS DE JEU NÉS SUR LA PELOUSE (modèle FGA) ═══════════════════
+    // Le moteur demande une action ; la simulation la joue au ballon. Renvoie true si c'est parti.
+    trySimDue(d) {
+        const lm = this.liveMatch;
+        if (!lm || !MATCHSIM.active || MATCHSIM.busy()) return false;
+        let ok;
+        if (d.ev === 'corner') ok = MATCHSIM.forceCorner();
+        else {
+            // La faute est commise par l'équipe qui DÉFEND, sur le porteur du ballon.
+            const atkKey = MATCHSIM.ball.side, defKey = MATCHSIM.other(atkKey);
+            const defHome = defKey === 'H', atkHome = !defHome;
+            // « coup franc » demandé par le moteur = coup franc DANGEREUX : la faute attend que le porteur
+            // soit aux abords de la surface (retour testeur : « presque plus de coups francs directs »)
+            let sev = d.ev === 'freekick' ? 'fk' : d.ev;
+            // Consigne « calmez-vous » : votre équipe s'épargne des cartons (comme avant)
+            const defIsUser = defHome ? lm.home.isUser : lm.away.isUser;
+            if ((sev === 'yellow' || sev === 'red') && defIsUser && Math.random() < ((SHOUTS[this.activeShout()] || {}).cards || 0)) sev = null;
+            // FIX #37a conservé : le Médecin du Sport évite 15 % des blessures de votre club
+            const atkIsUser = atkHome ? lm.home.isUser : lm.away.isUser;
+            if (sev === 'injury' && atkIsUser && Math.random() < 0.15 * this.staffPower('doctor')) sev = null;
+            // Le tempérament compte toujours : le sanguin est plus souvent l'auteur de la faute
+            const slots = lm.simSlots && lm.simSlots[defKey];
+            const wts = slots ? slots.map(p => { if (!p) return 0; const id = playerTraitId(p); return id === 'temper' ? 3 : id === 'pro' ? 0.6 : id === 'leader' ? 0.8 : 1; }) : null;
+            ok = MATCHSIM.forceFoul(sev, wts);
+        }
+        if (ok && lm.simDue === d) lm.simDue = null;
+        if (ok && lm.simDueFk === d) lm.simDueFk = null;
+        return ok;
+    }
+
+    // DANGER D'UN COUP DE PIED ARRÊTÉ (refonte déc. 2026) — tout ce qui le décide réellement :
+    //   • le jeu aérien : les 3 plus costauds qui montent (force, placement) contre les 3 qui défendent
+    //     (force, placement, tacle) ;
+    //   • le tireur : sa note de coup de pied arrêté (le vôtre : celui désigné dans Tactique) ;
+    //   • VOTRE routine (choix + adéquation à l'effectif + maîtrise à l'entraînement : lm.spCorner /
+    //     lm.spFreekick, calculés au coup d'envoi et jusqu'ici jamais lus) ;
+    //   • la consigne « bloquer les coups de pied arrêtés » contre l'adversaire (lm.deadBallMod).
+    // Renvoie { k (multiplicateur global), clean, contest } (corner : tête franche / contestée).
+    setPieceDanger(isHome, kind) {
+        const lm = this.liveMatch;
+        const att = (isHome ? lm.homeStarters : lm.awayStarters) || [];
+        const def = (isHome ? lm.awayStarters : lm.homeStarters) || [];
+        const attIsUser = isHome ? lm.home.isUser : lm.away.isUser;
+        const n = (p, k) => this.calculateEffectiveStat(p, k) || p.ovr || 60;
+        const top3 = (list, f) => { const v = list.filter(p => p.position !== 'GB').map(f).sort((a, b) => b - a).slice(0, 3); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : 60; };
+        const air = top3(att, p => n(p, 'strength') * 0.6 + n(p, 'positioning') * 0.4);
+        const wall = top3(def, p => n(p, 'strength') * 0.5 + n(p, 'positioning') * 0.3 + n(p, 'tackling') * 0.2);
+        const pool = att.filter(p => p.position !== 'GB' && this.eligibleForSetPiece(p, kind));
+        const taker = attIsUser ? this.getSetPieceTaker(kind, att) : pool.slice().sort((a, b) => this.setPieceScore(b, kind) - this.setPieceScore(a, kind))[0];
+        const tq = taker ? this.setPieceScore(taker, kind) : 60;
+        let k = attIsUser ? (kind === 'corner' ? lm.spCorner : lm.spFreekick) || 1 : 1;
+        if (!attIsUser && (lm.home.isUser || lm.away.isUser)) k *= lm.deadBallMod || 1;
+        k *= this.clampNum(1 + (tq - 65) / 80, 0.7, 1.4);
+        const aerial = this.clampNum(1 + (air - wall) / 45, 0.55, 1.6);
+        return {
+            k,
+            clean: this.clampNum(0.09 * k * aerial, 0.02, 0.3),
+            contest: this.clampNum(0.22 * k * Math.sqrt(aerial), 0.08, 0.42)
+        };
+    }
+
+    // La simulation signale un fait de jeu qui a une cause visible. C'est ici que naissent les
+    // corners, coups francs, penalties, cartons et blessures du match en direct. Renvoie true
+    // si le match prend la suite en charge (installation, tir).
+    onSimCall(kind, key, d) {
+        const lm = this.liveMatch;
+        if (!lm || this._matchOver || lm.minute >= lm.maxMinute) return true;
+        const isHome = key === 'H';
+        if (kind === 'corner') {
+            const teamName = isHome ? lm.home.name : lm.away.name;
+            this.logCommentary(`${icon('corner')} ${matchLine('corner', { equipe: teamName })}`, "text-slate-400 italic");
+            this.bumpStat(isHome, 'corners', 1);
+            this.holdClock(2400);
+            setTimeout(() => {
+                if (this.liveMatch !== lm || this._matchOver || lm.minute >= lm.maxMinute) return;
+                // Le corner se joue dans les airs : les costauds qui montent contre ceux qui défendent,
+                // la qualité du tireur, la routine travaillée (la vôtre) et la consigne « bloquer les
+                // coups de pied arrêtés » de l'adversaire. Plus de fractions fixes.
+                const sp = this.setPieceDanger(isHome, 'corner');
+                const rc = Math.random();
+                if (rc < sp.clean) this.executeShot(isHome, false, 'corner');
+                else if (rc < sp.clean + sp.contest) this.executeShot(isHome, false, 'corner', { pot: true });
+                else this.playSetPiece('corner', isHome);
+            }, 700);
+            return true;
+        }
+        if (kind === 'foul') return this.simFoul(isHome, d);
+        if (kind === 'pot') {
+            // frappe d'initiative décidée sur la pelouse par le porteur lui-même
+            const slots = lm.simSlots && lm.simSlots[key];
+            const striker = slots && slots[d.idx];
+            const starters = isHome ? lm.homeStarters : lm.awayStarters;
+            if (!striker || striker.position === 'GB' || !(starters || []).includes(striker)) return false;
+            this.executeShot(isHome, false, null, { striker, pot: true, sim: d });
+            return true;
+        }
+        if (kind === 'advantage') {
+            // l'arbitre laisse jouer ; la faute compte, et le carton peut tomber à l'arrêt de jeu
+            const offHome = !isHome;
+            const offSlots = lm.simSlots && lm.simSlots[offHome ? 'H' : 'A'];
+            const offender = offSlots ? offSlots[d.off] : null;
+            this.bumpStat(offHome, 'fouls', 1);
+            this.logCommentary(`${icon('alert')} ${t("Faute, mais l'arbitre laisse l'avantage !")}`, "text-slate-400 italic");
+            const r = Math.random();
+            if (offender && r < (d.behind ? 0.18 : 0.06)) {
+                setTimeout(() => { if (this.liveMatch === lm && !this._matchOver) this.bookPlayer(offHome, offender, 'yellow'); }, 4500);
+            }
+            return true;
+        }
+        if (kind === 'rebound') {
+            // reprise après un premier arrêt (double arrêt) : cadrée, arrêtée
+            this.bumpStat(isHome, 'shots', 1);
+            this.bumpStat(isHome, 'onTarget', 1);
+            this.bumpStat(!isHome, 'saves', 1);
+            this.bumpStat(isHome, 'xg', 0.08);
+            return true;
+        }
+        if (kind === 'potBlocked') {
+            // frappe contrée par un défenseur (elle file en corner : le moteur s'en charge)
+            const slots = lm.simSlots && lm.simSlots[key];
+            const striker = slots && slots[d.idx];
+            this.bumpStat(isHome, 'shots', 1);
+            this.bumpStat(isHome, 'xg', 0.03);
+            if (striker) setTimeout(() => { if (this.liveMatch === lm && !this._matchOver) this.logCommentary(`${icon('shield')} ${striker.name} ${t('frappe, mais la défense contre !')}`, "text-slate-400 italic"); }, 500);
+            return true;
+        }
+        return false;
+    }
+
+    // Faute vue à l'écran : carton éventuel pour son auteur, blessure éventuelle de la victime,
+    // puis penalty (surface), coup franc dangereux (abords) ou coup franc joué vite (ailleurs).
+    simFoul(vicHome, d) {
+        const lm = this.liveMatch;
+        const offHome = !vicHome;
+        const offSlots = lm.simSlots && lm.simSlots[offHome ? 'H' : 'A'];
+        const vicSlots = lm.simSlots && lm.simSlots[vicHome ? 'H' : 'A'];
+        const offender = offSlots ? offSlots[d.off] : null;
+        const victim = vicSlots ? vicSlots[d.vic] : null;
+        this.bumpStat(offHome, 'fouls', 1);
+        // Carton : imposé par le moteur (sev), sinon selon la gravité (par derrière : plus sévère)
+        let card = d.sev === 'yellow' ? 'yellow' : d.sev === 'red' ? 'red' : null;
+        if (!card) {
+            const r = Math.random();
+            card = r < (d.behind ? 0.02 : 0.004) ? 'red' : r < (d.behind ? 0.20 : 0.08) ? 'yellow' : null;
+            if (d.kind === 'penalty' && !card && Math.random() < 0.3) card = 'yellow';
+            const offIsUser = offHome ? lm.home.isUser : lm.away.isUser;
+            if (card && offIsUser && Math.random() < ((SHOUTS[this.activeShout()] || {}).cards || 0)) card = null;
+            // l'arbitre hésite à exclure un joueur déjà averti pour une faute ordinaire
+            if (card === 'yellow' && offender && offender.yellowThisMatch && Math.random() < 0.6) card = null;
+        }
+        // Le carton est montré une fois le fautif relevé, pas au milieu de son tacle
+        if (card && offender) setTimeout(() => { if (this.liveMatch === lm && !this._matchOver) this.bookPlayer(offHome, offender, card); }, 1300);
+        if (d.injury && victim) setTimeout(() => { if (this.liveMatch === lm && !this._matchOver) this.applyMatchInjury(vicHome, victim, true); }, 1500);
+
+        const teamName = vicHome ? lm.home.name : lm.away.name;
+        const userSide = vicHome ? lm.home.isUser : lm.away.isUser;
+        const vicStarters = vicHome ? lm.homeStarters : lm.awayStarters;
+        if (d.kind === 'penalty') {
+            const pkTaker = userSide ? this.getSetPieceTaker('penalty', vicStarters) : null;
+            this.logCommentary(`${icon('alert')} ${t('PENALTY sifflé pour')} ${teamName} !${pkTaker ? ` ${pkTaker.name} ${t('place le ballon sur le point.')}` : ''}`, "text-red-400 font-bold");
+            try { SFX.crowdIntensity(1); } catch (e) {}
+            this.holdClock(3400);
+            setTimeout(() => { if (this.liveMatch === lm && !this._matchOver && lm.minute < lm.maxMinute) this.executeShot(vicHome, true); }, 2000);
+            return true;
+        }
+        if (d.kind === 'freekick') {
+            const fkTaker = userSide ? this.getSetPieceTaker('freekick', vicStarters) : null;
+            this.logCommentary(`${icon('target')} ${matchLine('freekick', { equipe: teamName })}${fkTaker ? ` — ${fkTaker.name} ${t('se charge du ballon.')}` : '.'}`, "text-slate-400 italic");
+            this.bumpStat(vicHome, 'freekicks', 1);
+            this.holdClock(3400);
+            // de face et à moins de 27 m : on frappe souvent ; excentré ou loin : on centre
+            // (comme dans le football réel : axial et à moins de 30 m, le tireur tente presque toujours sa chance)
+            let shotP = (d.dist <= 30 && d.dy <= 14) ? 0.8 : (d.dist <= 28 && d.dy <= 20) ? 0.45 : d.dist <= 31 ? 0.15 : 0.04;
+            // votre routine décide aussi : « frappe directe » tente le cadre, « centre » et « joué » non
+            if (userSide) { const r = this.setPieceRoutine('freekick').id; shotP *= r === 'direct' ? 1.15 : r === 'cross' ? 0.5 : 0.3; }
+            lm.fkGeo = { dist: d.dist || 25, dy: d.dy || 0 };
+            setTimeout(() => {
+                if (this.liveMatch !== lm || this._matchOver || lm.minute >= lm.maxMinute) return;
+                if (Math.random() < shotP) this.executeShot(vicHome, false, 'freekick');
+                else this.playSetPiece('freekick', vicHome);
+            }, 2000);
+            return true;
+        }
+        return false;   // faute au milieu du jeu : la simulation fait jouer le coup franc vite
+    }
+
+    // Carton montré à l'auteur d'une faute (jaune, second jaune → rouge, rouge direct).
+    bookPlayer(isHome, player, card) {
+        const lm = this.liveMatch;
+        const team = isHome ? lm.homeStarters : lm.awayStarters;
+        if (!player || team.indexOf(player) < 0) return;
+        const side = isHome ? 'H' : 'A', simI = this.simIdx(isHome, player);
+        if (card === 'yellow' && player.yellowThisMatch) card = 'second';
+        if (card === 'yellow') {
+            player.yellowCards++;
+            player.yellowThisMatch = true;
+            this.bumpStat(isHome, 'yellow', 1);
+            // sur la pelouse, l'averti lève le pied (moins de tacles, presque plus de glissés)
+            try { if (MATCHSIM.active && simI != null && simI > -1) { const q = MATCHSIM.team(side).p[simI]; if (q) q.booked = true; } } catch (e) {}
+            try { if (MATCHSIM.active) MATCHSIM.note('card', side, simI, { red: false, afterFoul: true }); } catch (e) {}
+            try { SFX.card(false); if (isHome) SFX.jeer(); } catch (e) {}
+            this.logCommentary(`${icon('yellowCard')} ${matchLine('yellow', { joueur: player.name })}.`, "text-yellow-400");
+            return;
+        }
+        if (card === 'second') { player.yellowCards++; this.bumpStat(isHome, 'yellow', 1); }
+        player.redCards++;
+        player.redThisMatch = true;
+        this.bumpStat(isHome, 'red', 1);
+        try { if (MATCHSIM.active) MATCHSIM.note('card', side, simI, { red: true, brutal: card === 'red', afterFoul: true }); } catch (e) {}
+        this.simSendOff(isHome, player);
+        team.splice(team.indexOf(player), 1);
+        try { SFX.card(true); } catch (e) {}
+        this.logCommentary(card === 'second'
+            ? `${icon('redCard')} ${t('EXPULSION !')} ${player.name} ${t("voit son 2e carton jaune !")}`
+            : `${icon('redCard')} ${t('CARTON ROUGE DIRECT !')} ${t('Faute grossière de')} ${player.name} !`, "text-red-500 font-bold");
+    }
+
+    // Blessure en match : énergie à plat ; l'IA remplace le joueur, le coach humain est prévenu.
+    // afterFoul : il vient d'être fauché, la 3D l'a déjà mis au sol (pas de seconde chute).
+    applyMatchInjury(isHomeTeam, player, afterFoul) {
+        const lm = this.liveMatch;
+        const team = isHomeTeam ? lm.homeStarters : lm.awayStarters;
+        if (!player || team.indexOf(player) < 0) return;
+        const bench = isHomeTeam ? lm.homeBench : lm.awayBench;
+        const isUser = isHomeTeam ? lm.home.isUser : lm.away.isUser;
+        this.injurePlayer(player, 'match');
+        player.energy = 5; // Son énergie s'effondre dans le rouge (diminué sur le terrain)
+        try { if (MATCHSIM.active) MATCHSIM.note('injury', isHomeTeam ? 'H' : 'A', this.simIdx(isHomeTeam, player), afterFoul ? { afterFoul: true } : null); } catch (e) {}
+        if (isUser) {
+            // Pour le joueur humain : On avertit. Le joueur RESTE sur le terrain (avec 5 d'énergie) jusqu'à ce que tu le remplaces !
+            this.logCommentary(`${icon('injury')} ${t('BLESSURE !')} ${player.name} ${t('est touché')} (${player.injuryDays}j). ${t("Son énergie s'effondre, remplacez-le vite !")}`, "text-orange-500 font-bold text-base");
+            return;
+        }
+        // Pour l'IA : L'ordinateur regarde son banc et fait le changement tout seul
+        const sub = bench.length > 0 ? (bench.find(p => p.position === player.position) || bench[0]) : null;
+        if (sub) {
+            this.simReplace(isHomeTeam, player, sub);
+            team.splice(team.indexOf(player), 1);
+            bench.splice(bench.indexOf(sub), 1);
+            team.push(sub);
+            sub.matchEntryMinute = lm.minute;
+            player.matchExitMinute = lm.minute;
+            // FIX #24 : incrémenter le compteur de changements (manquait — l'IA pouvait dépasser 5)
+            if (isHomeTeam) lm.subsMade.home++; else lm.subsMade.away++;
+            try { window.AECMShell && AECMShell.subCard(sub, player, isHomeTeam ? lm.home : lm.away); } catch (e) {}
+            this.logCommentary(`${icon('substitution')} ${t('Changement :')} ${sub.name} ${t('remplace')} ${player.name} ${t('sorti sur blessure.')}`, "text-blue-400 italic");
+        } else {
+            // S'il n'y a plus personne sur le banc de l'IA, le joueur sort définitivement
+            this.simSendOff(isHomeTeam, player);
+            team.splice(team.indexOf(player), 1);
+            this.logCommentary(`${icon('injury')} ${t("Coup dur pour l'adversaire :")} ${player.name} ${t("sort sur civière et l'équipe n'a plus de remplaçant !")}`, "text-red-500 font-bold");
+        }
     }
 
     // FIX #88 : un seul événement par minute.
@@ -22157,13 +25278,27 @@ simulateAIBypassMatchday(otherMatches) {
         const m = this.liveMatch.minute;
         const candidates = [];
         const end = this.liveMatch.maxMinute || 90; // FIX #98 : fenêtres relatives à la fin réelle
-        if (!this.liveMatch.penaltyGiven && m > 15 && m < end - 5) candidates.push(['penalty', 0.008]);
-        if (m > 5) candidates.push(['corner', 0.09]);
-        if (m > 10 && m < end - 2) candidates.push(['freekick', 0.045]);
+        // Quand la pelouse tourne (MATCHSIM), ces tirages ne sifflent plus rien directement : ils
+        // DEMANDENT une action (faute au contact, centre contré) là où est le ballon — voir
+        // trySimDue. Une partie des demandes tombe (ballon loin du but) ; les fautes et corners
+        // nés naturellement du jeu (tacles, centres contrés, parades) complètent.
+        const sim = MATCHSIM.active;
+        // MOTEUR PHYSIQUE (refonte déc. 2026) : plus aucune occasion, aucun penalty, corner ou coup
+        // franc commandé par un dé. Ils naissent tous de la pelouse : frappe du porteur en position
+        // (aiStep), tacle raté dans la surface, centre ou frappe contrés, parade du gardien. Chaque
+        // match a donc son propre nombre de tirs, celui que le jeu des deux équipes produit.
+        // (déc. 2026 : essai « tout depuis la pelouse » abandonné — sans le dé, le moteur ne se créait
+        // presque plus d'occasions. Le dé décide de nouveau des occasions et des coups de pied arrêtés.)
+        const phys = sim && MATCHSIM.engine === 'fga';
+        if (!this.liveMatch.penaltyGiven && m > 15 && m < end - 5) candidates.push(['penalty', sim ? 0.012 : 0.008]);
+        if (m > 5) candidates.push(['corner', sim ? 0.18 : 0.09]);
+        if (m > 10 && m < end - 2) candidates.push(['freekick', sim ? 0.075 : 0.045]);
         if (m > 5) candidates.push(['yellow', 0.015]);
         if (m > 20) candidates.push(['red', 0.001]);
         if (m > 10) candidates.push(['injury', 0.005]);
-        candidates.push(['action', 0.16]);
+        // (réalisme : ~20 frappes par match dans le football réel — plus d'actions construites,
+        // chacune un peu moins franche, voir xgCoefficient)
+        candidates.push(['action', phys ? 0.24 : 0.16]);
 
         let roll = Math.random();
         for (const [name, weight] of candidates) {
@@ -22200,7 +25335,11 @@ simulateAIBypassMatchday(otherMatches) {
 
     _tickLiveMatchInner() {
         if (!this.liveMatch || this.liveMatch.minute >= this.liveMatch.maxMinute) return;
+        // Retour testeur : « on écrit Échauffement et le match est déjà à la 6e, voire la 10e minute ».
+        // Tant que la 3D charge (écran d'avant-match), le chrono attend le coup d'envoi.
+        if (window.Match3D && Match3D.loading && Match3D.loading()) return;
         if (MATCHSIM.active && MATCHSIM.sceneBusy()) return;   // scène en cours : le temps de jeu attend
+        if (MATCHSIM.active && MATCHSIM.chance && !MATCHSIM.chance.self) return;   // occasion commandée en construction (une offensive de la pelouse, elle, ne fige pas le chrono)
 
         this.liveMatch.minute++;
         document.getElementById('live-time').innerText = this.matchClock(); // FIX #89
@@ -22214,33 +25353,94 @@ simulateAIBypassMatchday(otherMatches) {
         this.updateLiveStatus();
 
         // FIX #88 : un seul événement tiré pour cette minute
-        const minuteEvent = this.pickMinuteEvent();
+        let minuteEvent = this.pickMinuteEvent();
 
-        // Perte d'énergie initiale
-        if (this.liveMatch.minute === 1) {
-            let isHomeUser = this.liveMatch.home.isUser;
-            let aiSquad = isHomeUser ? [...this.liveMatch.awayStarters, ...this.liveMatch.awayBench] : [...this.liveMatch.homeStarters, ...this.liveMatch.homeBench];
-            aiSquad.forEach(p => {
-                if (p.energy === undefined) p.energy = 100;
-                p.energy = Math.max(60, p.energy - Math.floor(Math.random() * 25)); 
-            });
+        // FAITS DE JEU (modèle FGA) : avec la pelouse, corner, coup franc, penalty, carton et
+        // blessure ne sont plus sifflés d'ici. On demande à la simulation de JOUER leur cause
+        // là où se trouve le ballon ; la suite arrive par onSimCall. Si le jeu ne s'y prête pas
+        // (ballon en l'air, arrêt de jeu, trop loin du but), la demande attend deux minutes.
+        if (MATCHSIM.active) {
+            const lmD = this.liveMatch;
+            if (lmD.simDue) {
+                if (this.trySimDue(lmD.simDue)) minuteEvent = null;
+                else if (lmD.minute > lmD.simDue.until) lmD.simDue = null;
+            }
+            if (lmD.simDueFk && !this.trySimDue(lmD.simDueFk) && lmD.minute > lmD.simDueFk.until) lmD.simDueFk = null;
+            // coup franc dangereux (moteur physique) : sa propre file, il attend jusqu'à 6 minutes que
+            // l'attaque arrive aux abords de la surface
+            if (minuteEvent === 'freekick' && MATCHSIM.engine === 'fga') {
+                if (!lmD.simDueFk) { const d = { ev: 'freekick', until: lmD.minute + 6 }; if (!this.trySimDue(d)) lmD.simDueFk = d; }
+                minuteEvent = null;
+            }
+            if (['penalty', 'corner', 'freekick', 'yellow', 'red', 'injury'].indexOf(minuteEvent) > -1) {
+                if (!lmD.simDue) {
+                    // moteur physique : la demande est guettée en continu (boucle de la pelouse), plus longtemps
+                    const d = { ev: minuteEvent, until: lmD.minute + (MATCHSIM.engine === 'fga' ? 4 : 2) };
+                    if (minuteEvent === 'penalty') lmD.penaltyGiven = true;   // une seule tentative de penalty « provoqué » par match
+                    if (!this.trySimDue(d)) lmD.simDue = d;
+                }
+                minuteEvent = null;
+            }
         }
 
-        // Fatigue progressive toutes les 5 minutes
+        // (supprimé : l'IA perdait au coup d'envoi jusqu'à 25 points d'énergie tirés au sort — sa
+        // fatigue est déjà gérée de journée en journée, comme celle de votre effectif)
+
+        // Fatigue progressive toutes les 5 minutes — LA MÊME RÈGLE POUR LES DEUX ÉQUIPES : chacune
+        // paie ses propres consignes (pressing, hauteur du bloc, mentalité), et chaque joueur
+        // selon son poste, sa puissance (endurance) et son âge.
         if (this.liveMatch.minute % 5 === 0) {
-            // Le pressing tout terrain est le réglage le plus exigeant du jeu :
-            // il se paie en jambes, exactement comme dans la vraie vie.
-            // Les consignes ciblées coûtent des jambes en plus du pressing.
-            const oppDrainF = (this.liveMatch && this.liveMatch.oppDrain) || 1;
-            // Chaleur, humidité, terrain lourd, long voyage : tout se paie en
-            // jambes, et cumulativement avec le pressing choisi.
-            const condDrain = (this.liveMatch && this.liveMatch.cond && this.liveMatch.cond.drain) || 1;
-            const shoutDrain = (SHOUTS[this.activeShout()] || {}).drain || 1;
-            const pressDrain = oppDrainF * condDrain * shoutDrain * (this.userTactics.pressing === 'all' ? 1.35
-                : this.userTactics.pressing === 'area' ? 0.85 : 1);
-            const userStarters = this.liveMatch.home.isUser ? this.liveMatch.homeStarters
-                : this.liveMatch.away.isUser ? this.liveMatch.awayStarters : null;
-            [...this.liveMatch.homeStarters, ...this.liveMatch.awayStarters].forEach(p => {
+            const lmF = this.liveMatch;
+            // Chaleur, humidité, terrain lourd, long voyage : pour tout le monde.
+            const condDrain = (lmF.cond && lmF.cond.drain) || 1;
+            const tacOf = (home) => {
+                const isUser = home ? lmF.home.isUser : lmF.away.isUser;
+                if (isUser) return { press: this.userTactics.pressing, line: this.userTactics.line, men: this.userTactics.mentality, style: this.userTactics.style };
+                const Tm = MATCHSIM.active ? MATCHSIM.team(home ? 'H' : 'A') : null;
+                return Tm ? { press: Tm.press, line: Tm.line, men: Tm.mentality, style: Tm.style } : { press: 'half', line: 'normal', men: 'balanced', style: 'possession' };
+            };
+            // Le poste dans le système et la consigne individuelle : un latéral offensif dans un
+            // jeu par les couloirs, un piston d'une défense à trois, un box-to-box courent plus
+            // qu'un défenseur central ou une sentinelle.
+            const playerTacK = (p, home) => {
+                const k = home ? 'H' : 'A';
+                const sl = lmF.simSlots && lmF.simSlots[k];
+                const i = sl ? sl.indexOf(p) : -1;
+                if (i < 1 || !MATCHSIM.active) return 1;
+                const Tm = MATCHSIM.team(k), q = Tm.p[i];
+                if (!q) return 1;
+                let f = 1;
+                const slot = q.slot || '', wide = /^(LAT|AIL)/.test(slot), sideL = slot.endsWith('G'), sideR = slot.endsWith('D');
+                if (wide && (Tm.chan === 'flanks' || (Tm.chan === 'left' && sideL) || (Tm.chan === 'right' && sideR))) f *= 1.08;
+                if (Tm.chan === 'middle' && /^(MC|MOC|BT)/.test(slot)) f *= 1.04;
+                const nDef = (Tm.form || []).filter((b, j) => j > 0 && b[0] <= 28).length;
+                if (nDef <= 3 && /^AIL/.test(slot)) f *= 1.07;           // piston d'une défense à trois
+                if (nDef >= 5 && /^LAT/.test(slot)) f *= 1.06;           // latéraux d'une défense à cinq
+                const r = typeof q.tacRole === 'string' ? PLAYER_ROLES.find(x => x.id === q.tacRole) : q.tacRole;
+                if (r && typeof r.ahead === 'number') f *= this.clampNum(1 + (Math.abs(r.ahead) + Math.max(0, r.back || 0) - 9) / 110, 0.95, 1.12);
+                if (Tm.pmIdx === i) f *= 1.03;                           // le meneur touche tous les ballons
+                return f;
+            };
+            const teamDrain = (home) => {
+                const tc = tacOf(home);
+                const isUser = home ? lmF.home.isUser : lmF.away.isUser;
+                // Les consignes ciblées et les cris du banc ne concernent que votre banc.
+                const userOnly = isUser ? ((lmF.oppDrain || 1) * ((SHOUTS[this.activeShout()] || {}).drain || 1)) : 1;
+                // Le pressing tout terrain est le réglage le plus exigeant du jeu.
+                const tk = (tc.press === 'all' ? 1.35 : tc.press === 'area' ? 0.85 : 1)
+                    * (tc.line === 'high' ? 1.10 : tc.line === 'low' ? 0.92 : 1)
+                    * (tc.men === 'offensive' ? 1.08 : tc.men === 'defensive' ? 0.95 : 1)
+                    // la possession fait courir le ballon, le contre et le jeu direct les jambes
+                    * (tc.style === 'possession' ? 0.95 : tc.style === 'counter' ? 1.05 : tc.style === 'direct' ? 1.04 : 1);
+                // (retour testeur déc. 2026 : « à la 50e la barre est sous 30 % ». Les surcoûts se
+                // MULTIPLIAIENT — pressing × ligne × mentalité × météo × consignes × cris — jusqu'à ×2,4.
+                // Ils s'additionnent désormais à 60 % et le total est plafonné à ×1,5 : presser coûte
+                // toujours plus cher que d'attendre, sans vider un onze en une mi-temps.)
+                return this.clampNum((1 + (tk - 1) * 0.6) * (1 + (condDrain * userOnly - 1) * 0.6), 0.8, 1.5);
+            };
+            const dH = teamDrain(true), dA = teamDrain(false);
+            const homeSet = new Set(lmF.homeStarters);
+            [...lmF.homeStarters, ...lmF.awayStarters].forEach(p => {
                 // ÉQUILIBRAGE FATIGUE : la ponction était de 2,5/1,8 toutes les
                 // 5 minutes, soit ~45 points perdus sur 90 minutes pour un milieu
                 // (~32 pour les autres). Un titulaire finissait chaque match sur
@@ -22252,12 +25452,20 @@ simulateAIBypassMatchday(otherMatches) {
                 // resserrées : le milieu reste le poste le plus exigeant, mais
                 // défenseurs et attaquants s'usent eux aussi sur une série.
                 // Le gardien, lui, court peu : il ne fatigue quasiment pas.
-                let drain = p.position === 'GB' ? 0.55
-                    : p.position === 'MIL' ? 1.45
-                    : 1.30;
-                if (userStarters && userStarters.indexOf(p) > -1) drain *= pressDrain;
-                p.energy = Math.max(0, Math.round((p.energy ?? 100) - drain)); // FIX #73
+                // (déc. 2026, retour testeur « la fatigue est trop pénalisante » : −1/3. Un milieu en jeu
+                // neutre perd ~20 points sur 90 min au lieu de ~30 ; le pressing tout terrain ~28.)
+                let drain = p.position === 'GB' ? 0.4
+                    : p.position === 'MIL' ? 1.1
+                    : p.position === 'ATT' ? 1.0
+                    : 0.95;
+                drain *= (homeSet.has(p) ? dH : dA) * playerTacK(p, homeSet.has(p));
+                // endurance : un joueur puissant tient mieux ; après 31 ans, les jambes pèsent
+                const str = (p.stats && p.stats.strength) || p.ovr || 65;
+                if (p.position !== 'GB') drain *= this.clampNum(1.2 - (str - 50) / 200, 0.85, 1.2) * ((p.age || 25) > 31 ? 1.12 : 1);
+                p.energy = Math.max(0, Math.round(((p.energy ?? 100) - drain) * 10) / 10); // FIX #73
             });
+            this.pushSimFatigue();
+            this.aiGameState();
         }
 
         // Remplacements IA
@@ -22369,42 +25577,10 @@ simulateAIBypassMatchday(otherMatches) {
             const avoidedByDoctor = injuredIsUser && Math.random() < 0.15 * this.staffPower('doctor');
 
             if (!avoidedByDoctor) {
-            let bench = isHomeTeam ? this.liveMatch.homeBench : this.liveMatch.awayBench;
-            let isUser = isHomeTeam ? this.liveMatch.home.isUser : this.liveMatch.away.isUser;
-
             if (team.length > 0) {
                 let candidates = team.filter(p => p.position === 'MIL' || p.position === 'ATT');
                 let player = (candidates.length > 0 && Math.random() < 0.6) ? candidates[Math.floor(Math.random() * candidates.length)] : team[Math.floor(Math.random() * team.length)];
-                
-                this.injurePlayer(player, 'match');
-                player.energy = 5; // Son énergie s'effondre dans le rouge (diminué sur le terrain)
-                try { if (MATCHSIM.active) MATCHSIM.note('injury', isHomeTeam ? 'H' : 'A', this.simIdx(isHomeTeam, player)); } catch (e) {}
-
-                if (isUser) {
-                    // Pour le joueur humain : On avertit. Le joueur RESTE sur le terrain (avec 5 d'énergie) jusqu'à ce que tu le remplaces !
-                    this.logCommentary(`${icon('injury')} ${t('BLESSURE !')} ${player.name} ${t('est touché')} (${player.injuryDays}j). ${t("Son énergie s'effondre, remplacez-le vite !")}`, "text-orange-500 font-bold text-base");
-                } else {
-                    // Pour l'IA : L'ordinateur regarde son banc et fait le changement tout seul
-                    let sub = bench.length > 0 ? (bench.find(p => p.position === player.position) || bench[0]) : null;
-                    
-                    if (sub) {
-                        this.simReplace(isHomeTeam, player, sub);
-                        team.splice(team.indexOf(player), 1);
-                        bench.splice(bench.indexOf(sub), 1);
-                        team.push(sub);
-                        sub.matchEntryMinute = this.liveMatch.minute;
-                        player.matchExitMinute = this.liveMatch.minute;
-                        // FIX #24 : incrémenter le compteur de changements (manquait — l'IA pouvait dépasser 5)
-                        if (isHomeTeam) this.liveMatch.subsMade.home++; else this.liveMatch.subsMade.away++;
-                        try { window.AECMShell && AECMShell.subCard(sub, player, isHomeTeam ? this.liveMatch.home : this.liveMatch.away); } catch (e) {}
-                        this.logCommentary(`${icon('substitution')} ${t('Changement :')} ${sub.name} ${t('remplace')} ${player.name} ${t('sorti sur blessure.')}`, "text-blue-400 italic");
-                    } else {
-                        // S'il n'y a plus personne sur le banc de l'IA, le joueur sort définitivement
-                        this.simSendOff(isHomeTeam, player);
-                        team.splice(team.indexOf(player), 1);
-                        this.logCommentary(`${icon('injury')} ${t("Coup dur pour l'adversaire :")} ${player.name} ${t("sort sur civière et l'équipe n'a plus de remplaçant !")}`, "text-red-500 font-bold");
-                    }
-                }
+                this.applyMatchInjury(isHomeTeam, player, false);
             }
             }
         }
@@ -22414,10 +25590,23 @@ simulateAIBypassMatchday(otherMatches) {
             let hForce = (this.liveMatch.home.force || 60);
             let aForce = (this.liveMatch.away.force || 60);
 
-            if (this.liveMatch.home.isUser) hForce *= (this.userTactics.mentality === 'offensive' ? 1.2 : 0.85);
-            else hForce *= this.coachModifier(this.liveMatch.home, 'atk');
-            if (this.liveMatch.away.isUser) aForce *= (this.userTactics.mentality === 'offensive' ? 1.2 : 0.85);
-            else aForce *= this.coachModifier(this.liveMatch.away, 'atk');
+            // Mentalité : même règle pour les deux camps (avant : la vôtre ×1,2 ou ×0,85 —
+            // « équilibré » était puni —, l'IA sans aucun effet de sa mentalité).
+            const menK = (home) => { const m = this.sideTactics(home).men; return m === 'offensive' ? 1.1 : m === 'defensive' ? 0.92 : 1; };
+            hForce *= menK(true); aForce *= menK(false);
+            // Équilibre (1.0.53) : l'offensive laisse des espaces, l'adversaire en profite en contre.
+            // Avant, elle donnait +10 % sans contrepartie : la mettre était toujours le bon choix.
+            const offK = (home) => this.sideTactics(home).men === 'offensive' ? 1.06 : 1;
+            hForce *= offK(false); aForce *= offK(true);
+            if (!this.liveMatch.home.isUser) hForce *= this.coachModifier(this.liveMatch.home, 'atk');
+            if (!this.liveMatch.away.isUser) aForce *= this.coachModifier(this.liveMatch.away, 'atk');
+            // le coach IA défend aussi selon sa philosophie (son bonus défensif n'était jamais appliqué)
+            if (!this.liveMatch.away.isUser) hForce /= this.coachModifier(this.liveMatch.away, 'def');
+            if (!this.liveMatch.home.isUser) aForce /= this.coachModifier(this.liveMatch.home, 'def');
+            // Fraîcheur réelle des deux onze (la fatigue pèse sur la domination)
+            const xiE = (xi) => { const f = (xi || []).filter(p => p.position !== 'GB'); return f.length ? f.reduce((s, p) => s + (p.energy ?? 100), 0) / f.length : 100; };
+            hForce *= 0.85 + 0.15 * xiE(this.liveMatch.homeStarters) / 100;
+            aForce *= 0.85 + 0.15 * xiE(this.liveMatch.awayStarters) / 100;
 
             // Le brassard : un capitaine désigné et présent sur la pelouse
             // tient le groupe (+3 % sur la force de son équipe).
@@ -22434,21 +25623,54 @@ simulateAIBypassMatchday(otherMatches) {
 
             let hDom = Math.pow(hForce, 2);
             let aDom = Math.pow(aForce, 2);
-            let isHomeAttack = Math.random() < (hDom / (hDom + aDom));
+            let pHomeAtk = hDom / (hDom + aDom);
+            // L'occasion part de ce qui se passe sur la pelouse : l'équipe qui a le ballon dans
+            // le camp adverse est la mieux placée pour frapper, celle qui l'a devant son propre
+            // but beaucoup moins. Avant, seul le rapport de force comptait : le ballon devait
+            // souvent changer de camp d'un coup (récupération + sprint de 60 m) pour un tir.
+            if (MATCHSIM.active && MATCHSIM.ball && MATCHSIM.ball.side) {
+                const kB = MATCHSIM.ball.side, TB = MATCHSIM.team(kB);
+                const depthB = (MATCHSIM.ball.x - TB.goalX) * TB.dir;      // 0 = son but, 100 = but adverse
+                // (moteur physique : le jeu sur la pelouse fait déjà le territoire — un bonus fort ici
+                // faisait gagner un STYLE plutôt que l'équipe qui le mérite : niveau et attributs d'abord)
+                const fg = MATCHSIM.engine === 'fga';
+                const boost = depthB > 66 ? (fg ? 1.5 : 2.4) : depthB > 50 ? (fg ? 1.2 : 1.5) : depthB < 34 ? (fg ? 0.85 : 0.7) : 1;
+                const pk = kB === 'H' ? pHomeAtk : 1 - pHomeAtk;
+                const pk2 = pk * boost / (pk * boost + (1 - pk));
+                pHomeAtk = kB === 'H' ? pk2 : 1 - pk2;
+            }
+            let isHomeAttack = Math.random() < pHomeAtk;
             
             let attackerTeam = isHomeAttack ? this.liveMatch.home : this.liveMatch.away;
             let attackingForce = isHomeAttack ? hForce : aForce;
-            
-            this.animatePitch(isHomeAttack ? 'home_attack' : 'away_attack');
+            // Moteur physique : pas d'attaque téléportée, l'occasion se construit sur la pelouse
+            const physSim = MATCHSIM.active && MATCHSIM.engine === 'fga';
+
+            if (!physSim) this.animatePitch(isHomeAttack ? 'home_attack' : 'away_attack');
 
             const formPartsT = this.userTactics.formation.split('-').map(Number);
             const formAttT = formPartsT[formPartsT.length - 1] || 2;
             const userAttacking = (isHomeAttack && this.liveMatch.home.isUser) || (!isHomeAttack && this.liveMatch.away.isUser);
-            const formShotBonus = userAttacking ? (formAttT - 2) * 0.04 : 0;
-            
+            // (formation : pour les deux camps — le nombre d'attaquants de l'équipe qui attaque)
+            const formShotBonus = (userAttacking ? formAttT - 2 : this.sideTactics(isHomeAttack).nAtt - 2) * 0.04;
+
             let shotChance = 0.30 + (attackingForce / 500) + formShotBonus;
 
-            if (Math.random() < shotChance) {
+            if (physSim && Math.random() < shotChance) {
+                // l'équipe doit récupérer, remonter, et la frappe part quand son porteur est à portée
+                const lmA = this.liveMatch, kA = isHomeAttack ? 'H' : 'A';
+                // (la frappe revient à l'équipe qui arrive à portée : souvent kA, parfois l'adversaire en contre)
+                const ok = MATCHSIM.requestChance(kA, (kF) => {
+                    if (this.liveMatch !== lmA || this._matchOver || lmA.minute >= lmA.maxMinute) return;
+                    const homeF = (kF || kA) === 'H', teamF = homeF ? lmA.home : lmA.away;
+                    this.showHighlightAlert();
+                    this.sayWhenBall(homeF ? 'H' : 'A', `${icon('fire')} ${matchLine('attack', { equipe: teamF.name })}`, "text-yellow-400", 0);
+                    this.executeShot(homeF);
+                }, 22000);
+                if (!ok) this.sayWhenBall(isHomeAttack ? 'A' : 'H', `${icon('shield')} ${matchLine('defense', { equipe: isHomeAttack ? this.liveMatch.away.name : this.liveMatch.home.name })}`, "text-slate-500 text-[10px]", 2600);
+            } else if (physSim) {
+                this.sayWhenBall(isHomeAttack ? 'A' : 'H', `${icon('shield')} ${matchLine('defense', { equipe: isHomeAttack ? this.liveMatch.away.name : this.liveMatch.home.name })}`, "text-slate-500 text-[10px]", 2600);
+            } else if (Math.random() < shotChance) {
                 this.showHighlightAlert();
                 // Si l'équipe a d'abord dû reprendre le ballon (duel, ballon disputé), la frappe
                 // attend que la récupération soit jouée à l'écran.
@@ -22466,7 +25688,8 @@ simulateAIBypassMatchday(otherMatches) {
                 this.sayWhenBall(isHomeAttack ? 'A' : 'H', `${icon('shield')} ${matchLine('defense', { equipe: isHomeAttack ? this.liveMatch.away.name : this.liveMatch.home.name })}`, "text-slate-500 text-[10px]", 2600);
             }
         } else {
-            if (this.liveMatch.minute % 2 === 0) this.animatePitch('midfield');
+            // (moteur physique : le jeu continue de lui-même, rien à remettre en scène)
+            if (this.liveMatch.minute % 2 === 0 && !(MATCHSIM.active && MATCHSIM.engine === 'fga')) this.animatePitch('midfield');
         }
 
         // Feuille de match : une mesure de possession par minute de jeu.
@@ -22488,7 +25711,7 @@ simulateAIBypassMatchday(otherMatches) {
 
         // MI-TEMPS (après les arrêts de jeu de la 1re période) — FIX #89
         if (this.liveMatch.minute === 45 + this.liveMatch.stoppage.first) {
-            this.logCommentary("⏸️ " + t("Mi-temps. Les équipes rentrent aux vestiaires."), "text-slate-500 italic text-center mt-2");
+            this.logCommentary(t("Mi-temps. Les équipes rentrent aux vestiaires."), "text-slate-500 italic text-center mt-2");
             this.animatePitch('center');
             // Le vestiaire : on rend la main au coach avant la reprise.
             if (!this.liveMatch.talkDone && (this.liveMatch.home.isUser || this.liveMatch.away.isUser)) {
@@ -22500,7 +25723,7 @@ simulateAIBypassMatchday(otherMatches) {
         if (this.liveMatch.phase === 'extratime') {
             const etHalf = this.liveMatch.regulationMax + 15 + (this.liveMatch.stoppage.extraFirst || 0);
             if (this.liveMatch.minute === etHalf) {
-                this.logCommentary("⏸️ " + t("Fin de la première période de prolongation."), "text-slate-500 italic text-center mt-2");
+                this.logCommentary(t("Fin de la première période de prolongation."), "text-slate-500 italic text-center mt-2");
                 this.animatePitch('center');
             }
         }
@@ -22509,14 +25732,14 @@ simulateAIBypassMatchday(otherMatches) {
         if (this.liveMatch.minute >= this.liveMatch.maxMinute) {
             // FIX #98 : avant de siffler la fin, on vérifie si une prolongation s'impose
             if (this.liveMatch.phase === 'regulation' && this.liveMatchIsStillTied()) {
-                this.logCommentary("🏁 " + t("Fin du temps réglementaire."), "text-slate-400 font-bold text-center mt-2");
+                this.logCommentary(t("Fin du temps réglementaire."), "text-slate-400 font-bold text-center mt-2");
                 this.startExtraTime();
                 return;
             }
 
             clearInterval(this.liveMatch.interval);
             document.getElementById('live-time').innerText = "FIN";
-            this.logCommentary("🏁 " + t("Coup de sifflet final !"), "text-brand-500 font-bold text-center mt-4");
+            this.logCommentary(t("Coup de sifflet final !"), "text-brand-500 font-bold text-center mt-4");
 
             // FIX #98 : toujours à égalité après prolongation -> séance de tirs au but, jouée
             // ici pour pouvoir l'afficher, puis réutilisée telle quelle par
@@ -22557,9 +25780,30 @@ simulateAIBypassMatchday(otherMatches) {
     // qualité moyenne baisse, le coefficient monte, le nombre de buts ne
     // bouge pas. Le réglage se répare tout seul.
     xgCoefficient() {
-        const CIBLE = 0.15;   // = moyenne visée (0,22) − partie fixe (0,07)
+        // moteur physique : 50 % d'actions construites en plus (et des frappes d'initiative à
+        // côté) — chaque occasion est un peu moins franche, moyenne visée 0,17
+        // (déc. 2026 : 0,10 → 0,12 en moteur physique, retour testeur « xG très faibles » — occasions
+        // construites un peu plus franches, ~0,19 de moyenne)
+        const CIBLE = MATCHSIM.active && MATCHSIM.engine === 'fga' ? 0.12 : 0.15;   // = moyenne visée − partie fixe (0,07)
         if (!this.xgCalib) this.xgCalib = { q: 0.25, n: 0 };
-        return this.clampNum(CIBLE / Math.max(0.06, this.xgCalib.q), 0.35, 1.20);
+        return this.clampNum(CIBLE / Math.max(0.06, this.xgCalib.q), CIBLE < 0.15 ? 0.18 : 0.35, 1.20);
+    }
+
+    // Consignes d'une équipe pendant le match (la vôtre ou celle de l'IA), et sa formation.
+    sideTactics(home) {
+        const lm = this.liveMatch;
+        const isUser = lm && (home ? lm.home.isUser : lm.away.isUser);
+        let o;
+        if (isUser) o = { men: this.userTactics.mentality, line: this.userTactics.line, press: this.userTactics.pressing, style: this.userTactics.style, chan: this.userTactics.attackSide || 'mixed' };
+        else if (MATCHSIM.active) { const T = MATCHSIM.team(home ? 'H' : 'A'); o = { men: T.mentality, line: T.line, press: T.press, style: T.style, chan: T.chan }; }
+        else { const tc = MATCHSIM.styleFor(home ? lm.home : lm.away, false, null) || {}; o = { men: tc.mentality, line: tc.line, press: tc.press, style: tc.style, chan: tc.chan }; }
+        let nAtt = 2, nDef = 4;
+        try {
+            const form = MATCHSIM.active ? MATCHSIM.team(home ? 'H' : 'A').form : null;
+            if (form) { nDef = form.filter((b, j) => j > 0 && b[0] <= 28).length; nAtt = form.filter((b, j) => j > 0 && b[0] > 44).length; }
+        } catch (e) {}
+        o.nAtt = nAtt; o.nDef = nDef;
+        return o;
     }
 
     noteShotQuality(q) {
@@ -22600,7 +25844,8 @@ simulateAIBypassMatchday(otherMatches) {
                 const q = Tm.p[this.simIdx(isHome, p)];
                 if (!q || q.off) return { p, w: 0 };
                 const d = Math.hypot((q.x - Tm.atkX) * 1.05, (q.y - 50) * 0.68);
-                return { p, w: tickets(p) * Math.exp(-Math.max(0, d - 14) / 13) };
+                // (moteur physique : celui qui est loin du but frappe rarement — il n'y arriverait pas)
+                return { p, w: tickets(p) * Math.exp(-Math.max(0, d - 14) / (MATCHSIM.engine === 'fga' ? 8 : 13)) };
             });
             const tot = weighted.reduce((s, o) => s + o.w, 0);
             if (tot > 0) {
@@ -22649,7 +25894,7 @@ simulateAIBypassMatchday(otherMatches) {
 
         // COUP DE PIED ARRÊTÉ — phase 1 : on installe la scène (ballon sur son point,
         // mur, gardien sur sa ligne, joueurs dans la surface), PUIS on frappe.
-        if ((isPenalty || setPiece) && !pre && MATCHSIM.active && !this._matchOver) {
+        if ((isPenalty || setPiece) && !(pre && pre.striker) && MATCHSIM.active && !this._matchOver) {
             const kindSP = isPenalty ? 'penalty' : setPiece;
             const takerP = kindSP === 'corner' ? (cornerTaker || striker) : striker;
             const takerIdxSP = this.simIdx(isHome, takerP);
@@ -22659,7 +25904,7 @@ simulateAIBypassMatchday(otherMatches) {
             this.holdClock(msSP + 9000);
             const lmSP = this.liveMatch;
             setTimeout(() => {
-                if (this.liveMatch === lmSP && !this._matchOver) this.executeShot(isHome, isPenalty, setPiece, { striker, cornerTaker });
+                if (this.liveMatch === lmSP && !this._matchOver) this.executeShot(isHome, isPenalty, setPiece, { striker, cornerTaker, pot: !!(pre && pre.pot) });
             }, msSP + 250);
             return;
         }
@@ -22668,8 +25913,9 @@ simulateAIBypassMatchday(otherMatches) {
         // la silhouette qui frappe à l'écran soit bien celle qui marque, et que
         // le xG soit calculé sur sa position réelle sur la pelouse.
         const shooterIdx = this.simIdx(isHome, striker);
-        this.animatePitch(isHome ? 'home_shot' : 'away_shot', { shooterIdx, setPiece: isPenalty ? 'penalty' : setPiece });
-        const shot = (!isPenalty && setPiece !== 'freekick' && MATCHSIM.active) ? MATCHSIM.lastShot : null;
+        const pot = !!(pre && pre.pot);
+        this.animatePitch(isHome ? 'home_shot' : 'away_shot', { shooterIdx, setPiece: isPenalty ? 'penalty' : setPiece, pot });
+        const shot =(!isPenalty && setPiece !== 'freekick' && MATCHSIM.active) ? MATCHSIM.lastShot : null;
 
         const userIsAttacking = (isHome && this.liveMatch.home.isUser) || (!isHome && this.liveMatch.away.isUser);
         const userIsDefending = (isHome && this.liveMatch.away.isUser) || (!isHome && this.liveMatch.home.isUser);
@@ -22681,28 +25927,85 @@ simulateAIBypassMatchday(otherMatches) {
         // distance et de l'angle du tir tel qu'il est joué à l'écran. Le
         // coefficient est AUTO-CALIBRÉ (voir xgCoefficient) : la géométrie
         // décide de la hiérarchie des occasions, jamais du nombre de buts.
+        // MOTEUR PHYSIQUE (refonte déc. 2026) : le xG est celui de la POSITION, sans aucune correction
+        // vers une moyenne. 6 m plein axe ≈ 0,5 ; point de penalty ≈ 0,25 ; 20 m ≈ 0,07 ; 30 m ≈ 0,03.
+        // Puis ce qui se voit sur la pelouse : seul face au but, défenseurs dans l'axe de frappe,
+        // pressé au moment de frapper, tête sur corner. Puis les NOTES : finition contre gardien.
+        // (déc. 2026 : les occasions du dé reprennent le xG calibré d'avant ; seules les frappes
+        // décidées sur la pelouse par le porteur — « pot » — gardent le xG de position + notes)
+        const PHYS = MATCHSIM.active && MATCHSIM.engine === 'fga';
+        const FGA = PHYS && pot;
+        const simD = (pre && pre.sim) || {};
+        // (retour testeur : « la plupart des tirs ont moins de 0,10 » — courbe relevée : 20 m ≈ 0,11,
+        // point de penalty ≈ 0,31, 6 m ≈ 0,63, 30 m ≈ 0,045)
+        const geoXG = (q) => 0.85 * Math.pow(this.clampNum(q, 0.02, 1), 1.6);
         let baseXG = isPenalty ? 0.78
+            : (FGA && shot) ? geoXG(shot.quality)
             : shot ? this.clampNum(0.02 + shot.quality * this.xgCoefficient() + Math.random() * 0.10, 0.02, 0.72)
                 : (0.02 + (Math.random() * 0.40));
-        if (shot) this.noteShotQuality(shot.quality); 
+        if (FGA && shot && !isPenalty) {
+            if (simD.alone) baseXG *= 1.3;                                   // personne entre lui et le but
+            if (simD.blk) baseXG *= Math.pow(0.78, Math.min(3, simD.blk));   // des jambes dans l'axe
+            if (simD.nd != null && simD.nd < 1.6) baseXG *= 0.75;            // frappe sous pression
+            if (setPiece === 'corner') baseXG *= pot ? 0.45 : 0.7;           // tête au milieu des corps
+        }
+        // Frappe d'initiative (ancien moteur) : xG faible, hors de l'auto-calibrage.
+        if (pot && !FGA) baseXG = this.clampNum(0.008 + (shot ? shot.quality : 0.3) * 0.11 + Math.random() * 0.02, 0.012, 0.10);
+        else if (shot && !FGA) this.noteShotQuality(shot.quality);
+        const potBase = baseXG;
         
         // Un coup franc direct part de loin : la qualité du tireur fait tout.
         if (setPiece === 'freekick' && !isPenalty) {
             baseXG = this.clampNum(0.05 + (this.setPieceScore(striker, 'freekick') / 100) * 0.15, 0.05, 0.24);
+            if (PHYS) {
+                // la distance et l'angle du coup franc, le tireur, la routine, le mur adverse
+                const g = this.liveMatch.fkGeo || { dist: 25, dy: 0 };
+                const geoK = this.clampNum((34 - g.dist) / 10, 0.35, 1.3) * (g.dy > 10 ? 0.7 : 1);
+                baseXG = this.clampNum((0.02 + (this.setPieceScore(striker, 'freekick') / 100) * 0.09) * geoK * this.setPieceDanger(isHome, 'freekick').k, 0.01, 0.2);
+            }
         }
-        if (userIsAttacking && this.userTactics.mentality === 'offensive' && !isPenalty) baseXG += 0.03;
-        if (userIsDefending && this.userTactics.mentality === 'defensive' && !isPenalty) baseXG -= 0.03;
-
-        // Le prix de la hauteur du bloc. Une ligne haute étouffe l'adversaire
-        // loin de votre but — mais le moindre ballon dans le dos devient une
-        // occasion franche. Une ligne basse fait l'inverse : on subit
-        // davantage, mais on subit de loin.
-        if (userIsDefending && !isPenalty) {
-            const ln = this.userTactics.line;
-            if (ln === 'high') baseXG += 0.05;
-            else if (ln === 'low') baseXG -= 0.035;
-            // Et un pressing tout terrain finit par craquer physiquement.
-            if (this.userTactics.pressing === 'all' && this.liveMatch.minute > 60) baseXG += 0.03;
+        // TACTIQUES DES DEUX ÉQUIPES (avant : seule la vôtre comptait, l'IA n'avait aucun effet).
+        // Chaque réglage pèse sur la qualité de l'occasion : la mentalité des deux côtés, la
+        // hauteur du bloc qui défend (ligne haute : ballons dans le dos ; bloc bas : surface
+        // encombrée), le pressing payé en jambes (énergie RÉELLE des défenseurs), le style et le
+        // couloir d'attaque selon la façon dont l'occasion est née, et la formation (attaquants
+        // présents dans la surface, défenseurs pour la protéger).
+        if (FGA && !isPenalty && setPiece !== 'freekick') {
+            // Moteur physique : la tactique a déjà fait son travail SUR LA PELOUSE (où le ballon a été
+            // récupéré, combien d'attaquants sont arrivés, combien de défenseurs dans l'axe). Il ne
+            // reste ici que ce qui ne se voit pas dans la position : les jambes et le placement du bloc.
+            const A = this.sideTactics(isHome), Dt = this.sideTactics(!isHome);
+            let k = 1;
+            if (Dt.men === 'defensive') k *= 0.92;                              // bloc regroupé, gardien couvert
+            if (Dt.line === 'high' && simD.alone) k *= 1.15;                     // parti dans le dos d'une ligne haute
+            if (A.men === 'offensive') k *= 1.05;                                // du monde au rebond, au second poteau
+            if (Dt.men === 'offensive') k *= 1.08;                               // bloc monté : des espaces dans son dos
+            const defXI = isHome ? this.liveMatch.awayStarters : this.liveMatch.homeStarters;
+            const fieldE = (defXI || []).filter(p => p.position !== 'GB');
+            const avgE = fieldE.length ? fieldE.reduce((s, p) => s + (p.energy ?? 100), 0) / fieldE.length : 100;
+            if (avgE < 75) k *= 1 + (75 - avgE) * 0.012;                         // un bloc cuit arrive en retard
+            baseXG *= k;
+        } else if (!isPenalty && setPiece !== 'freekick') {
+            const A = this.sideTactics(isHome), Dt = this.sideTactics(!isHome);
+            const st = shot && shot.style;
+            let adj = 0;
+            adj += A.men === 'offensive' ? 0.02 : A.men === 'defensive' ? -0.015 : 0;
+            adj += Dt.men === 'defensive' ? -0.025 : Dt.men === 'offensive' ? 0.025 : 0;
+            const behind = st === 'oneOnOne' || st === 'through';
+            if (Dt.line === 'high') adj += behind ? 0.06 : 0.015;
+            else if (Dt.line === 'low') adj += behind ? -0.045 : -0.02;
+            if (A.style === 'counter' && st === 'oneOnOne') adj += 0.03;
+            if (A.style === 'possession' && (st === 'through' || st === 'solo')) adj += 0.015;
+            if (A.style === 'direct' && (st === 'cross' || setPiece === 'corner')) adj += 0.015;
+            if ((A.chan === 'flanks' || A.chan === 'left' || A.chan === 'right') && st === 'cross') adj += 0.02;
+            if (A.chan === 'middle' && (st === 'through' || st === 'solo')) adj += 0.015;
+            adj += (A.nAtt - 2) * 0.01 - (Dt.nDef - 4) * 0.01;
+            // un bloc qui presse partout finit par craquer : ça se lit dans ses jambes
+            const defXI = isHome ? this.liveMatch.awayStarters : this.liveMatch.homeStarters;
+            const fieldE = (defXI || []).filter(p => p.position !== 'GB');
+            const avgE = fieldE.length ? fieldE.reduce((s, p) => s + (p.energy ?? 100), 0) / fieldE.length : 100;
+            if (avgE < 72) adj += (72 - avgE) * 0.0025;
+            baseXG += adj;
         }
         // Cris du banc : un coup de pouce (ou de frein) de quelques minutes.
         if (!isPenalty) {
@@ -22721,9 +26024,27 @@ simulateAIBypassMatchday(otherMatches) {
         let defenseStat = (gkStat * 0.8) + (defStat * 0.2);
 
         let statDifference = strikerStat - defenseStat;
-        let finalXG = baseXG + (statDifference * 0.004); 
-
-        finalXG = Math.max(0.01, Math.min(0.85, finalXG));
+        let finalXG;
+        if (PHYS && !isPenalty) {
+            // LES NOTES, comme dans le football réel : l'occasion a sa valeur (position, situation), et
+            // le tireur la convertit plus ou moins bien que la moyenne — les meilleurs finisseurs
+            // marquent ~20-25 % de plus que leur xG, un gardien d'élite en enlève autant. Le niveau
+            // MULTIPLIE donc l'occasion au lieu d'en être soustrait (avant : un buteur à 65 face à un
+            // gardien à 75 perdait 0,05 sur chaque tir, d'où des occasions affichées sous 0,10).
+            // Finition + sang-froid contre réflexes, plongeon, placement : ±20 d'écart ≈ ×1,27 / ×0,79.
+            // (Toutes les frappes du moteur physique, celles du dé comprises.)
+            const n = (p, k) => this.calculateEffectiveStat(p, k) || p.ovr || 60;
+            const gkQ = n(gk, 'reflexes') * 0.35 + n(gk, 'diving') * 0.35 + n(gk, 'positioning') * 0.3;
+            const far = shot && shot.dist > 20;                          // de loin : la frappe pure compte plus
+            const shQ = far ? strikerStat * 0.85 + n(striker, 'composure') * 0.15 : strikerStat;
+            finalXG = baseXG * this.clampNum(Math.exp((shQ - gkQ) * 0.012), 0.65, 1.5);
+            finalXG = Math.max(0.01, Math.min(pot ? 0.92 : 0.85, finalXG));
+        } else {
+            // (frappe d'initiative : les consignes et l'écart de niveau ne jouent qu'au quart)
+            if (pot) baseXG = potBase + (baseXG - potBase) * 0.25;
+            finalXG = baseXG + (statDifference * (pot ? 0.002 : 0.004));
+            finalXG = Math.max(0.01, Math.min(pot ? 0.14 : 0.85, finalXG));
+        }
         let displayXG = finalXG.toFixed(2);
 
         // Feuille de match : la frappe est comptée quoi qu'il arrive.
@@ -22731,17 +26052,26 @@ simulateAIBypassMatchday(otherMatches) {
         this.bumpStat(isHome, 'xg', finalXG);
 
         // LE LANCER DE DÉ
-        let isGoal = Math.random() < finalXG;
+        // « Passer le match » (skip26.js) : sans la pelouse, les frappes du dé sont plus franches — même nombre de buts qu'un match regardé
+        let isGoal = Math.random() < finalXG * (this.liveMatch && this.liveMatch.skip && !isPenalty ? (this._skipXG || 1) : 1);
+        // match amical guidé (tuto26.js) : la victoire du tout premier match est garantie
+        if (this._friendly26 && this._friendly26.rig) { try { isGoal = this._friendly26.rig(isHome, isGoal, finalXG); } catch (e) {} }
         try { this.logShot(isHome, striker, shot, finalXG, isGoal, isPenalty, setPiece); } catch (e) {}
 
         // Cadré ou non. Une occasion franche finit plus souvent dans le cadre
         // qu'une frappe de 30 mètres.
-        const onTarget = isGoal || Math.random() < (0.30 + finalXG * 0.45);
+        // (frappe d'initiative : cadrer de loin, c'est la finition du tireur — 99 n'est pas 60)
+        const onTarget = isGoal || Math.random() < (FGA && !isPenalty && shot
+            // (moteur physique : cadrer dépend de la position ET de la finition — 99 n'est pas 60)
+            ? this.clampNum(0.2 + shot.quality * 0.4 + (strikerStat - 60) * 0.006, 0.12, 0.85)
+            : pot ? this.clampNum(0.16 + (strikerStat - 50) * 0.0055, 0.10, 0.46) : (0.30 + finalXG * 0.45));
         if (onTarget) this.bumpStat(isHome, 'onTarget', 1);
         if (onTarget && !isGoal) this.bumpStat(!isHome, 'saves', 1);
         { const log = this.liveMatch.shotLog; if (log && log.length) log[log.length - 1].t = onTarget; }
         // Le ballon va où le résultat l'exige, et le résultat s'affiche quand le ballon arrive
-        if (MATCHSIM.active) MATCHSIM.setShotOutcome(isGoal ? 'goal' : onTarget ? 'save' : 'miss');
+        // Un arrêt sur deux ou trois n'est pas capté : le gardien détourne en corner (règle FGA).
+        const parried = MATCHSIM.active && onTarget && !isGoal && !isPenalty && !MATCHSIM.psoGoal && Math.random() < 0.35;
+        if (MATCHSIM.active) MATCHSIM.setShotOutcome(isGoal ? 'goal' : parried ? 'parry' : onTarget ? 'save' : 'miss');
         const lmShot = this.liveMatch;
         const resolveShot = () => {
         if (this.liveMatch !== lmShot || this._matchOver) return;
@@ -22824,33 +26154,36 @@ simulateAIBypassMatchday(otherMatches) {
             // les deux, d'où « capté par le gardien » sur un tir qui sortait.)
             const gardienDe = isHome ? this.liveMatch.away.name : this.liveMatch.home.name;
             const head = setPiece === 'corner';
-            if (head) {
+            if (parried) {
+                // le ballon file en corner à l'écran : la phrase le dit (le corner suit, voir onSimCall)
+                missComments = [`${tf('Détournée par le portier de {equipe} !', { equipe: gardienDe })} (xG: ${displayXG})`];
+            } else if (head) {
                 missComments = onTarget ? [
-                    `🧤 ${t('Tête de')} ${striker.name} ${t('sur le corner, le gardien la capte.')} (xG: ${displayXG})`,
-                    `🧤 ${t('Belle détente du gardien sur la tête de')} ${striker.name} ! (xG: ${displayXG})`
+                    `${t('Tête de')} ${striker.name} ${t('sur le corner, le gardien la capte.')} (xG: ${displayXG})`,
+                    `${t('Belle détente du gardien sur la tête de')} ${striker.name} ! (xG: ${displayXG})`
                 ] : [
-                    `❌ ${t('Tête de')} ${striker.name} ${t('sur le corner, au-dessus de la barre.')} (xG: ${displayXG})`,
-                    `❌ ${striker.name} ${t('reprend le corner de la tête, mais c\'est à côté.')} (xG: ${displayXG})`
+                    `${t('Tête de')} ${striker.name} ${t('sur le corner, au-dessus de la barre.')} (xG: ${displayXG})`,
+                    `${striker.name} ${t('reprend le corner de la tête, mais c\'est à côté.')} (xG: ${displayXG})`
                 ];
             } else if (finalXG > 0.45) {
                 missComments = onTarget ? [
-                    `🧤 ${t('ARRÊT MIRACULEUX !')} ${t('Le gardien sauve son équipe face à')} ${striker.name} ! (xG: ${displayXG})`
+                    `${t('ARRÊT MIRACULEUX !')} ${t('Le gardien sauve son équipe face à')} ${striker.name} ! (xG: ${displayXG})`
                 ] : [
-                    `😱 ${t('INCROYABLE RATÉ !')} ${striker.name} ${t('était seul face au but !')} (xG: ${displayXG})`
+                    `${t('INCROYABLE RATÉ !')} ${striker.name} ${t('était seul face au but !')} (xG: ${displayXG})`
                 ];
             } else if (finalXG < 0.10) {
                 missComments = onTarget ? [
-                    `🧤 ${t('Tir dans un angle fermé de')} ${striker.name}, ${t('capté tranquillement par le gardien.')} (xG: ${displayXG})`
+                    `${t('Tir dans un angle fermé de')} ${striker.name}, ${t('capté tranquillement par le gardien.')} (xG: ${displayXG})`
                 ] : [
-                    `❌ ${t('Frappe lointaine de')} ${striker.name} ${t('qui passe loin du cadre.')} (xG: ${displayXG})`
+                    `${t('Frappe lointaine de')} ${striker.name} ${t('qui passe loin du cadre.')} (xG: ${displayXG})`
                 ];
             } else {
                 missComments = onTarget ? [
-                    `🧤 ${t('Bel arrêt du gardien sur cette frappe de')} ${striker.name}. (xG: ${displayXG})`,
-                    `🧤 ${matchLine('save', { equipe: gardienDe })} (xG: ${displayXG})`
+                    `${t('Bel arrêt du gardien sur cette frappe de')} ${striker.name}. (xG: ${displayXG})`,
+                    `${matchLine('save', { equipe: gardienDe })} (xG: ${displayXG})`
                 ] : [
-                    `❌ ${striker.name} ${t('dévisse légèrement son tir.')} (xG: ${displayXG})`,
-                    `❌ ${matchLine('miss', {})} (xG: ${displayXG})`
+                    `${striker.name} ${t('dévisse légèrement son tir.')} (xG: ${displayXG})`,
+                    `${matchLine('miss', {})} (xG: ${displayXG})`
                 ];
             }
 
@@ -22902,10 +26235,19 @@ simulateAIBypassMatchday(otherMatches) {
         let aiBench = isHomeUser ? this.liveMatch.awayBench : this.liveMatch.homeBench;
         let aiSubs = isHomeUser ? this.liveMatch.subsMade.away : this.liveMatch.subsMade.home;
 
-        if (aiSubs < this.subsAllowed() && aiBench.length > 0) { // FIX #99
-            let tired = [...aiStarters].sort((a, b) => a.energy - b.energy)[0];
-            if (tired && tired.energy < 65) {
-                let pIn = aiBench.find(p => p.position === tired.position) || aiBench[0];
+        // L'IA gère ses jambes comme vous : le joueur le plus cuit sort (jamais le gardien), remplacé
+        // par le meilleur remplaçant du même poste. Seuil plus haut en fin de match.
+        const minute = this.liveMatch.minute || 0;
+        const floor = minute >= 78 ? 80 : minute >= 68 ? 76 : 72;
+        let made = 0;
+        while (aiSubs + made < this.subsAllowed() && aiBench.length > 0 && made < 2) { // FIX #99
+            const tired = aiStarters.filter(p => p.position !== 'GB').sort((a, b) => (a.energy ?? 100) - (b.energy ?? 100))[0];
+            if (!tired || (tired.energy ?? 100) >= floor) break;
+            {
+                const same = aiBench.filter(p => p.position === tired.position && !(p.injuryDays > 0)).sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
+                let pIn = same[0] || aiBench.filter(p => p.position !== 'GB').sort((a, b) => (b.ovr || 0) - (a.ovr || 0))[0];
+                if (!pIn) break;
+                made++;
                 let idx = aiStarters.findIndex(p => p.id === tired.id);
                 this.simReplace(!isHomeUser, tired, pIn);
                 aiStarters.splice(idx, 1, pIn);
@@ -22930,7 +26272,7 @@ simulateAIBypassMatchday(otherMatches) {
         const isHome = lm.home.isUser;
         const subsMade = isHome ? lm.subsMade.home : lm.subsMade.away;
         if (subsMade >= this.subsAllowed()) { // FIX #99
-            this.showNotification(`Vous avez déjà effectué vos ${this.subsAllowed()} changements autorisés !`, "error"); // FIX #97 / #99
+            this.showNotification(tf('Vous avez déjà effectué vos {n} changements autorisés !', { n: this.subsAllowed() }), "error"); // FIX #97 / #99
             return;
         }
         // METTRE LE MATCH EN PAUSE
@@ -23055,7 +26397,7 @@ simulateAIBypassMatchday(otherMatches) {
         const lm = this.liveMatch; if (!lm) return false;
         const isHome = lm.home.isUser;
         const made = isHome ? lm.subsMade.home : lm.subsMade.away;
-        if (made >= this.subsAllowed()) { this.showNotification(`Vous avez déjà effectué vos ${this.subsAllowed()} changements autorisés !`, 'error'); return false; }
+        if (made >= this.subsAllowed()) { this.showNotification(tf('Vous avez déjà effectué vos {n} changements autorisés !', { n: this.subsAllowed() }), 'error'); return false; }
         const starters = isHome ? lm.homeStarters : lm.awayStarters;
         const bench = isHome ? lm.homeBench : lm.awayBench;
         const outIdx = starters.findIndex(p => p.id === outId);
@@ -23566,6 +26908,7 @@ simulateAIBypassMatchday(otherMatches) {
                         return opp ? this.dangerManHTML(opp) : '';
                     })()}
                     ${this.preMatchTalkHTML()}
+                    ${this.tifoPickerHTML ? this.tifoPickerHTML() : ''}
                     <!-- Forme récente en pastilles : l'état de l'adversaire se lit
                          instantanément, là où une phrase demandait à être décodée. -->
                     <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:7px">
@@ -23619,7 +26962,7 @@ simulateAIBypassMatchday(otherMatches) {
         if (this.liveMatch) this.retuneMatchSim();
         this.showNotification('Consignes du staff appliquées.');
         const btn = document.querySelector('#pm-report .pm-apply');
-        if (btn) { btn.textContent = '✓ ' + t('Consignes appliquées'); btn.disabled = true; btn.classList.add('is-done'); }
+        if (btn) { btn.innerHTML = icon('check','w-4 h-4') + ' ' + t('Consignes appliquées'); btn.disabled = true; btn.classList.add('is-done'); }
     }
 
     // Retour : on referme le rapport SANS jouer le match. Rien n'a encore été
@@ -23648,6 +26991,7 @@ simulateAIBypassMatchday(otherMatches) {
         // gardiens et deux défenseurs. On recompose ici un onze cohérent avec
         // la formation annoncée, sans dépendre de l'ordre de la sauvegarde.
         const xi = (t) => {
+            if (t.isUser) return (this.userSquad || []).slice(0, 11);   // VOTRE onze, celui qui va jouer (avant : les meilleurs par poste)
             const squad = t.squad || [];
             const formation = t.isUser
                 ? (this.userTactics && this.userTactics.formation) || '4-4-2'
@@ -23687,7 +27031,7 @@ simulateAIBypassMatchday(otherMatches) {
                 return `<div class="lu2-tok" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%">
                     <span class="lu2-face">${playerFaceSVG(p)}</span>
                     <span class="lu2-ovr ${k ? ovrCls(p.ovr) : 'is-hidden'}">${k ? p.ovr : '?'}</span>
-                    <span class="lu2-name">${last(p)}</span>
+                    <span class="lu2-name">${p.num ? p.num + ' · ' : ''}${last(p)}</span>
                 </div>`;
             }).join('');
         };
@@ -23711,7 +27055,7 @@ simulateAIBypassMatchday(otherMatches) {
             const phil = COACH_PHILOSOPHIES[c.philosophy] || {};
             return `<div class="lu2-coach${right ? ' is-right' : ''}">
                 <span class="lu2-coach-face">${managerPortraitSVG(c.name, c.avatarStyle, { variant: c.variant, age: c.age })}</span>
-                <span class="lu2-coach-txt"><b>${c.name}</b><small>${phil.label || ''} · ${'★'.repeat(c.level || 1)}</small></span>
+                <span class="lu2-coach-txt"><b>${c.name}</b><small>${phil.label || ''} · ${icon('starFill','w-3 h-3').repeat(c.level || 1)}</small></span>
                 <span class="lu2-kit">${kitSVG(team.name, team !== home)}</span>
             </div>`;
         };
@@ -23996,7 +27340,7 @@ simulateAIBypassMatchday(otherMatches) {
         const squad = (this.userSquad || []).concat(this.academy || []);
         const pl = n => squad.find(p => p.name === n) || { name: n };
         const cls = n => n >= 7.5 ? 'is-great' : n >= 6.5 ? 'is-good' : n >= 5.5 ? 'is-ok' : 'is-bad';
-        const close = `document.getElementById('nci-ratings-modal').remove(); app.switchView('dashboard'); if(app._showCupDrawPopup) setTimeout(()=>app.showCupDrawPopup(),300);`;
+        const close = `document.getElementById('nci-ratings-modal').remove(); if(window.Entracte26) Entracte26.after(); app.switchView('dashboard'); if(app._showCupDrawPopup) setTimeout(()=>app.showCupDrawPopup(),300);`;
         const kc = (name, away) => { let k = {}; try { k = clubKit(name, away) || {}; } catch (e) {} return k.base || '#64748b'; };
         let hc = kc(s.homeName, false), ac = kc(s.awayName, true);
         if (String(hc).toLowerCase() === String(ac).toLowerCase()) ac = '#e8edf5';
@@ -24024,11 +27368,12 @@ simulateAIBypassMatchday(otherMatches) {
                     ${bar(t('Tirs'), st.home.shots || 0, st.away.shots || 0)}
                     ${bar('xG', +(st.home.xg || 0), +(st.away.xg || 0), v => v.toFixed(1))}
                 </div>
+                ${window.Ads26 ? Ads26.postMatchButton() : ''}
                 <button type="button" class="pmx-close" onclick="${close}">${t('Continuer')}</button>
             </div>
             <div class="pmx-right">
                 ${best ? `<div class="pmx-mvp"><span class="pmx-mf">${playerFaceSVG(pl(best.name))}</span>
-                    <span class="pmx-mt"><small>★ ${t('Homme du match')}</small><b>${best.name}</b></span>
+                    <span class="pmx-mt"><small>${icon('starFill','w-3 h-3')} ${t('Homme du match')}</small><b>${best.name}</b></span>
                     <span class="pmx-ga">${ga(best.goals, best.assists)}</span>
                     <em class="${cls(best.note)}">${(+best.note).toFixed(1)}</em></div>` : ''}
                 <div class="pmx-grid">${R.slice(1).map(r => `
@@ -24045,7 +27390,7 @@ simulateAIBypassMatchday(otherMatches) {
         const lines = this.matchDebrief();
         if (!lines.length) return '';
         // Tuiles : le chiffre clé + deux ou trois mots ; la phrase complète au toucher (title).
-        const ic = { good: '▲', bad: '▼', warn: '!', neutral: '•' };
+        const ic = { good: icon('trendUp','w-3 h-3'), bad: icon('trendDown','w-3 h-3'), warn: icon('alert','w-3 h-3'), neutral: '•' };
         return `
             <div class="mdx">
                 <div class="mdx-grid">${lines.map(l => `
@@ -24259,7 +27604,7 @@ simulateAIBypassMatchday(otherMatches) {
         else this.ntAdvanceCan(me, opp, gf, ga, pens, ment);
         this.pushNews && this.pushNews(win ? 'fans' : 'press', win ? tf('Supporters de {nation}', { nation: job.name }) : 'Afrique Foot Mag',
             tf(win ? '{nation} bat {opp} {gf}-{ga} ! Le sélectionneur a trouvé la formule.' : draw ? '{nation} et {opp} se quittent sur un {gf}-{ga}.' : '{nation} tombe face à {opp} ({gf}-{ga}). Le sélectionneur sous pression.',
-                { nation: job.name, opp: NT_NATIONS[opp] || opp, gf, ga }), { mood: win ? 'up' : draw ? 'mid' : 'down' });
+                { nation: job.name, opp: ntName(opp), gf, ga }), { mood: win ? 'up' : draw ? 'mid' : 'down' });
         if (job.mood < 15) {
             this.showAlert(tf('La fédération de {nation} vous remercie : les résultats ne suivent pas.', { nation: job.name }));
             this.logMilestone('Limogé de la sélection de {nation}.', { nation: job.name }, 'bad');
@@ -24319,6 +27664,7 @@ simulateAIBypassMatchday(otherMatches) {
             this.afconWinner = { nation: NT_NATIONS[c.winner] || c.winner, lid: c.winner, season: this.currentSeason || 1 };
             if (won) {
                 job.titles = (job.titles || 0) + 1;
+                this.trophyCinematic('can', t("Coupe d'Afrique des Nations"), job.name);
                 this.logMilestone('{nation} championne d\'Afrique avec vous sur le banc !', { nation: job.name }, 'good');
                 this.addCareerPoints && this.addCareerPoints(8);
                 (this.ntSquad() || []).forEach(o => { o.p.afconTitles = (o.p.afconTitles || 0) + 1; });
@@ -24386,7 +27732,7 @@ simulateAIBypassMatchday(otherMatches) {
             const others = pool.filter(o => !chosen.has(o.p.id)).slice(0, 12);
             const chip = (o, on) => `<button type="button" class="ntx-p${on ? ' is-on' : ''}" onclick="app.ntToggle('${o.p.id}')" title="${o.p.name} · ${o.club}">
                 <span class="ntx-f">${playerFaceSVG(o.p)}<em>${o.p.ovr}</em></span><b>${String(o.p.name).split(' ').slice(-1)[0]}</b>
-                <small>${o.p.position}${o.club === this.userClubName ? ' · ★' : ''}</small></button>`;
+                <small>${o.p.position}${o.club === this.userClubName ? ' · ' + icon('starFill','w-3 h-3') : ''}</small></button>`;
             const order = { GB: 0, DEF: 1, MIL: 2, ATT: 3 };
             body = `<div class="ntx-h">${t('Convoqués')} · ${sq.length}/23 <span>${t('Touchez pour retirer')}</span></div>
                 <div class="ntx-grid">${sq.slice().sort((a, b) => (order[a.p.position] - order[b.p.position]) || (b.p.ovr - a.p.ovr)).map(o => chip(o, true)).join('')}</div>
@@ -24414,7 +27760,7 @@ simulateAIBypassMatchday(otherMatches) {
             body = (resCard || '') + (this.ntPendingMatch() && opp ? `
                 <div class="ntx-next">
                     <small>${this.ntRoundName()}</small>
-                    <div class="ntx-vs">${this.ntEmblem(job.nat, 44)}<span><b>${job.name}</b><em>${Math.round(str)}</em></span><i>VS</i><span class="is-a"><b>${NT_NATIONS[opp] || opp}</b><em>${Math.round((this.ntCan && this.ntCan.str[opp]) || this.ntStrength(opp))}</em></span>${this.ntEmblem(opp, 44)}</div>
+                    <div class="ntx-vs">${this.ntEmblem(job.nat, 44)}<span><b>${job.name}</b><em>${Math.round(str)}</em></span><i>VS</i><span class="is-a"><b>${ntName(opp)}</b><em>${Math.round((this.ntCan && this.ntCan.str[opp]) || this.ntStrength(opp))}</em></span>${this.ntEmblem(opp, 44)}</div>
                     <div class="ntx-h">${t('Votre plan de jeu')}</div>
                     <div class="ntx-plans">
                         <button type="button" onclick="app.ntPlay('defensive')"><b>${t('Prudent')}</b><small>${t('On ferme, on contre')}</small></button>
@@ -24572,7 +27918,7 @@ simulateAIBypassMatchday(otherMatches) {
         // 3. une rumeur de temps en temps
         if (Math.random() < 0.35) {
             const stars = (this.userSquad || []).filter(p => (p.ovr || 0) >= 78).sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
-            const big = ['Al Ahly', 'Espérance', 'Mamelodi Sundowns', 'Wydad', 'Zamalek', 'TP Mazembe', 'Raja'];
+            const big = ['Cairo Citadel FC', 'Carthage Athletic', 'Soweto Kings', 'Casablanca Corniche', 'Giza Sphinx SC', 'Lubumbashi Cuivre', 'Atlas Rabat FC'];
             if (stars.length) {
                 const p = pick(stars.slice(0, 4));
                 const amb = playerTraitId(p) === 'ambitious';
@@ -24603,7 +27949,7 @@ simulateAIBypassMatchday(otherMatches) {
                 ${av}
                 <div class="nfx-body"><div class="nfx-top"><b>${n.who}</b><small>J${n.md}</small></div>
                 <p>${n.text}</p>
-                <div class="nfx-react"><span>♥ ${n.likes}</span>${n.kind === 'rumor' ? `<span class="nfx-tag">${t('Rumeur')}</span>` : ''}</div></div>
+                <div class="nfx-react"><span>${icon('heart','w-3 h-3')} ${n.likes}</span>${n.kind === 'rumor' ? `<span class="nfx-tag">${t('Rumeur')}</span>` : ''}</div></div>
             </div>`; }).join('')}</div>`;
     }
 
@@ -24629,7 +27975,7 @@ simulateAIBypassMatchday(otherMatches) {
         try { const TH = MATCHSIM.team('H'); MATCHSIM.psoGoal = { atkX: TH.atkX, dir: TH.dir }; } catch (e) {}
         this.updateLiveStatus('T.a.b.');
         document.documentElement.classList.add('in-pso');
-        this.logCommentary(`🥅 ${t('Séance de tirs au but !')} ${lm.home.name} ${t('commence.')}`, "text-amber-400 font-bold text-center mt-2");
+        this.logCommentary(`${t('Séance de tirs au but !')} ${lm.home.name} ${t('commence.')}`, "text-amber-400 font-bold text-center mt-2");
         this.renderShootoutBoard();
         try { SFX.crowdIntensity(1); } catch (e) {}
         setTimeout(() => this.shootoutKick(), 1800);
@@ -24669,7 +28015,7 @@ simulateAIBypassMatchday(otherMatches) {
             ms = MATCHSIM.setPiece('penalty', side, idx, idx) || 1200;
             MATCHSIM.holdScene(ms + 6000);
         }
-        this.logCommentary(`🥅 ${shooter.name} ${t('s\'avance pour')} ${isHome ? lm.home.name : lm.away.name}…`, "text-slate-300");
+        this.logCommentary(`${shooter.name} ${t('s\'avance pour')} ${isHome ? lm.home.name : lm.away.name}…`, "text-slate-300");
         setTimeout(() => {
             if (this.liveMatch !== lm) return;
             if (MATCHSIM.active) {
@@ -24684,8 +28030,8 @@ simulateAIBypassMatchday(otherMatches) {
                 if (!goal && outcome === 'save' && MATCHSIM.active) MATCHSIM.note('save', isHome ? 'A' : 'H', 0);
                 try { goal ? (SFX.applause(1.2), SFX.crowdIntensity(1)) : (outcome === 'save' ? SFX.applause(0.8) : SFX.ooh()); } catch (e) {}
                 const line = goal ? `${icon('ball')} ${shooter.name} ${t('marque son tir au but.')}`
-                    : outcome === 'save' ? `🧤 ${gk.name} ${t('arrête le tir de')} ${shooter.name} !`
-                    : `❌ ${shooter.name} ${t('manque le cadre !')}`;
+                    : outcome === 'save' ? `${gk.name} ${t('arrête le tir de')} ${shooter.name} !`
+                    : `${shooter.name} ${t('manque le cadre !')}`;
                 this.logCommentary(`${line} (${P.H}-${P.A})`, goal ? "text-emerald-400 font-bold" : "text-red-400 font-bold");
                 P.n++;
                 this.renderShootoutBoard();
@@ -24703,7 +28049,7 @@ simulateAIBypassMatchday(otherMatches) {
         const winner = P.H > P.A ? lm.home : P.A > P.H ? lm.away : (Math.random() < 0.5 ? lm.home : lm.away);
         // même format que simulatePenaltyShootout(home, away), relu par les coupes et la CAF
         this.pendingShootout = { winner, scoreA: P.H, scoreB: P.A };
-        this.logCommentary(`🥅 ${t('Séance de tirs au but :')} ${lm.home.name} ${P.H} — ${P.A} ${lm.away.name}.`, "text-amber-400 font-bold text-center mt-2");
+        this.logCommentary(`${t('Séance de tirs au but :')} ${lm.home.name} ${P.H} — ${P.A} ${lm.away.name}.`, "text-amber-400 font-bold text-center mt-2");
         this.logCommentary(`${icon('trophy')} ${winner.name} ${t('se qualifie !')}`, "text-brand-500 font-bold text-center");
         try { if (winner.isUser) { SFX.goal(); } else SFX.ooh(); } catch (e) {}
         this.renderShootoutBoard();
@@ -24723,7 +28069,7 @@ simulateAIBypassMatchday(otherMatches) {
             const total = Math.max(5, ks.length + (P.done ? 0 : 1));
             const dots = Array.from({ length: total }, (_, i) => {
                 const k = ks[i];
-                return k ? `<i class="${k.goal ? 'is-g' : 'is-m'}" title="${k.name}">${k.goal ? '' : '✕'}</i>` : '<i></i>';
+                return k ? `<i class="${k.goal ? 'is-g' : 'is-m'}" title="${k.name}">${k.goal ? '' : icon('close','w-3 h-3')}</i>` : '<i></i>';
             }).join('');
             let crest = ''; try { crest = clubCrestSVG(team.name); } catch (e) {}
             return `<div class="pso-row${P.done && ((side === 'H' && P.H > P.A) || (side === 'A' && P.A > P.H)) ? ' is-win' : ''}"><span class="pso-c">${crest}</span><b>${P[side]}</b><span class="pso-dots">${dots}</span></div>`;
@@ -25075,7 +28421,7 @@ simulateAIBypassMatchday(otherMatches) {
         body.innerHTML = `
             <div class="lt-head">
                 <b>${t('Consignes en direct')}</b>
-                <button onclick="app.toggleLiveTacticsModal()" class="sp-close" aria-label="${t('Fermer')}">✕</button>
+                <button onclick="app.toggleLiveTacticsModal()" class="sp-close" aria-label="${t('Fermer')}">${icon('close','w-4 h-4')}</button>
             </div>
             ${this.formationStripHTML(tac.formation, true)}
             <div class="tb lt-tb"><div class="tb-pitch">${this.tacBoardSVG(tac)}</div><div class="tb-rows">${this.tacRowsHTML(tac, true)}</div></div>
@@ -25306,7 +28652,8 @@ simulateAIBypassMatchday(otherMatches) {
             this.checkEuropeanInterest();
             this.callUpSquad();
             this.returnFromDuty();
-            try { this.ntProcessApplication(); this.ntMaybeOffer(); } catch (e) {}
+            this.whenCalm(() => { this.ntProcessApplication(); this.ntMaybeOffer(); });   // l'offre s'ouvrait par-dessus le résultat
+            try { this.processScouting(); } catch (e) { console.warn('[scout]', e); }
 
             // PROMESSE NON TENUE : un joueur à qui on a promis du temps de jeu et
             // qui n'a pas joué se sent trahi. C'est ce qui donne du poids au
@@ -25337,14 +28684,18 @@ simulateAIBypassMatchday(otherMatches) {
 
         // 3. Simuler les autres matchs — modèle Poisson pondéré par la force
         // Réalisme : moyenne ~2.5 buts/match, avantage domicile +0.3 but, force impacte le λ
+        const playingAI2 = new Set();
+        this.liveMatch.otherMatches.forEach(m => { if (m.home) playingAI2.add(m.home); if (m.away) playingAI2.add(m.away); });
+        playingAI2.forEach(t => this.aiPrepareXI(t));
         this.liveMatch.otherMatches.forEach(match => {
             const poissonRand = (lambda) => {
                 let L = Math.exp(-lambda), k = 0, p = 1;
                 do { k++; p *= Math.random(); } while (p > L);
                 return k - 1;
             };
-            let hForce = (match.home.force || 65) * this.coachModifier(match.home, 'atk');
-            let aForce = (match.away.force || 65) * this.coachModifier(match.away, 'atk');
+            // force EFFECTIVE (fatigue, blessures, suspensions), comme les journées sans vous
+            let hForce = this.aiEffForce(match.home) * this.coachModifier(match.home, 'atk');
+            let aForce = this.aiEffForce(match.away) * this.coachModifier(match.away, 'atk');
             // λ de base : 1.4 buts/équipe/match (moyenne Ligue 1 / championnats africains)
             // Avantage domicile : +0.25 λ pour l'équipe à domicile
             // Écart de force : chaque point d'OVR vaut 0.015 λ
@@ -25392,6 +28743,18 @@ simulateAIBypassMatchday(otherMatches) {
             this.assignDisciplineEvents(match.home);
             this.assignDisciplineEvents(match.away);
         });
+        // Usure et récupération de tous les clubs IA, comme pour votre effectif : votre
+        // adversaire a déjà payé son match minute par minute (liveDone), les autres l'ont joué
+        // en simulation, ceux qui étaient au repos récupèrent.
+        {
+            const lmE = this.liveMatch;
+            const opp = lmE.home.isUser ? lmE.away : lmE.away.isUser ? lmE.home : null;
+            Object.values(this.globalData).forEach(league => league.standings.forEach(team => {
+                if (team.isUser) return;
+                if (team === opp || (opp && team.name === opp.name)) this.aiClubAfterMatch(team, true, true);
+                else this.aiClubAfterMatch(team, playingAI2.has(team), false);
+            }));
+        }
 
         // --- DÉDUCTION AUTOMATIQUE DES SALAIRES ---
         const totalWages = this.userSquad.reduce((s, p) => s + (p.wage || 0), 0);
@@ -25486,7 +28849,14 @@ simulateAIBypassMatchday(otherMatches) {
                 // RÉELLE : un titulaire permanent se stabilise vers 75 % au coup
                 // d'envoi, 84 % avec un kiné d'élite, 61 % en pressing tout
                 // terrain. La rotation garde tout son sens, sans effondrement.
-                const rec = (10 + (100 - p.energy) * 0.40) * physioBonus * ageRec * congestion * this.weekConditionFactor();
+                // (déc. 2026 : pente 0,40 → 0,55. À 0,40, un titulaire repartait chaque semaine à ~68 %
+                // — 61 % en pressing tout terrain — et tombait sous 30 % dès la 50e. Il revient
+                // maintenant vers ~87 % avec une semaine pleine, ~76 % quand les matchs s'enchaînent.)
+                // (calibrage déc. 2026, demandé par le testeur : un titulaire qui joue TOUT descend
+                // match après match vers ~50 % au coup d'envoi — environ 100 → 84 → 72 → 65 → 59 → … → 50.
+                // Pressing tout terrain : vers ~35 %. Kiné, semaine physique et journées de repos
+                // remontent ce palier ; les matchs rapprochés le baissent. La rotation redevient utile.)
+                const rec = (7 + (100 - p.energy) * 0.30) * physioBonus * ageRec * congestion * this.weekConditionFactor();
                 p.energy = Math.min(100, Math.round(p.energy + rec));
                 // Gain de moral si victoire, perte si défaite/nul
                 if (wonMatch) p.morale = Math.min(100, p.morale + 5);
@@ -25559,8 +28929,8 @@ simulateAIBypassMatchday(otherMatches) {
             if (p.egoStatus !== prevStatus && p.egoStatus !== 'ok') {
                 const reason = t((p.benchStreak || 0) >= 4 ? 'temps de jeu' : 'niveau de jeu attendu');
                 const text = p.egoStatus === 'wants_transfer'
-                    ? `${p.name} exige un transfert : il estime ne plus avoir sa place (${reason}). Le moral du groupe s'en ressent.`
-                    : `${p.name} réclame plus de considération (${reason}). Il patiente encore, mais pas indéfiniment.`;
+                    ? tf("{name} exige un transfert : il estime ne plus avoir sa place ({reason}). Le moral du groupe s'en ressent.", { name: p.name, reason: t(reason) })
+                    : tf('{name} réclame plus de considération ({reason}). Il patiente encore, mais pas indéfiniment.', { name: p.name, reason: t(reason) });
                 this.messages.unshift({
                     id: Math.random().toString(36).substr(2, 9),
                     type: 'ego', read: false, text
@@ -25641,9 +29011,9 @@ simulateAIBypassMatchday(otherMatches) {
             this.monthlyDrift();
 
             if (this.budget < 0) {
-                setTimeout(() => this.showAlert(`🚨 ALERTE FINANCIÈRE\n\nClub dans le rouge de ${formatMoney(Math.abs(this.budget))} !\nMasse salariale mensuelle : ${formatMoney(totalMonth)} (déjà prélevée par journée)\nSponsors ce mois : +${formatMoney(sponsorIncome)}\nVendez des joueurs ou dégraissez le staff !`), 1500); // FIX #97
+                this.whenCalm(() => this.showAlert(tf('ALERTE FINANCIÈRE\n\nClub dans le rouge de {debt} !\nMasse salariale mensuelle : {wages} (déjà prélevée par journée)\nSponsors ce mois : +{sponsor}\nVendez des joueurs ou dégraissez le staff !', { debt: formatMoney(Math.abs(this.budget)), wages: formatMoney(totalMonth), sponsor: formatMoney(sponsorIncome) }))); // FIX #97
             } else {
-                setTimeout(() => this.showMonthReport({ gate: monthlyRevenueSnapshot, sponsor: sponsorIncome, wages: totalWages, staff: staffWages, net: netMonth }), 1500); // FIX #97
+                this.whenCalm(() => this.showMonthReport({ gate: monthlyRevenueSnapshot, sponsor: sponsorIncome, wages: totalWages, staff: staffWages, net: netMonth })); // FIX #97
             }
         }
 
@@ -25734,7 +29104,7 @@ simulateAIBypassMatchday(otherMatches) {
             this.messages.unshift({
                 id: Math.random().toString(36).substr(2, 9),
                 type: 'info', read: false,
-                ...newsText("Effectif sous le seuil critique : la direction a recruté {n} joueur(s) d'urgence pour compléter le groupe.", {n: added}, '🆘 ')
+                ...newsText("Effectif sous le seuil critique : la direction a recruté {n} joueur(s) d'urgence pour compléter le groupe.", {n: added})
             });
         }
 
@@ -25774,7 +29144,7 @@ simulateAIBypassMatchday(otherMatches) {
             this.messages.unshift({
                 id: 'ad_' + Math.random().toString(36).substr(2, 9),
                 type: 'adOffer', read: false,
-                ...newsText("Débrief d'après-match : regardez une courte vidéo pour +{credits} crédits.", {credits: AD_PLACEMENTS.postMatch.reward})
+                ...newsText("Débrief d'après-match : regardez une courte vidéo pour +{amount} au budget et +{credits} crédits.", {amount: formatMoney(this.sponsorAmount(AD_PLACEMENTS.postMatch.money)), credits: AD_PLACEMENTS.postMatch.reward})
             });
         }
 
@@ -25824,14 +29194,14 @@ simulateAIBypassMatchday(otherMatches) {
                         return j ? j.name : null;
                     })()
                 };
-                setTimeout(() => this.openPressConference(ctx), 900);
+                this.whenCalm(() => this.openPressConference(ctx), true);   // après l'écran des notes, plus par-dessus
             } else {
                 // FIX : l'interview n'était tirée qu'une fois sur trois environ
                 // (45 % d'un reste de 50 %), et échouait en silence quand aucun
                 // joueur n'était marqué content/mécontent — d'où l'impression
                 // qu'il n'y en avait presque jamais. Elle occupe désormais tout
                 // le créneau laissé libre par la conférence de presse.
-                setTimeout(() => this.triggerPlayerInterview(), 900);
+                this.whenCalm(() => this.triggerPlayerInterview(), true);
             }
         }
         this.ensureWeekly();      // renouvelle le cycle d'objectifs si nécessaire
@@ -25875,6 +29245,19 @@ simulateAIBypassMatchday(otherMatches) {
             const matchAssists = Math.max(0, (p.assists || 0) - pre.assists);
             const note = this.computePlayerRating(p, ratingOpts);
             p.lastRating = note;
+            // XP DU MATCH : c'est la note qui fait progresser (un 8 vaut bien plus qu'un 5,5),
+            // au prorata du temps joué, selon l'âge et la marge de progression qui reste.
+            try {
+                const maxM = (this.liveMatch && this.liveMatch.maxMinute) || 90;
+                const played = p.matchEntryMinute ? Math.max(0, maxM - p.matchEntryMinute) : maxM;
+                const share = Math.max(0.2, Math.min(1, played / maxM));
+                const age = p.age || 24;
+                const ageF = age <= 20 ? 1.3 : age <= 23 ? 1.15 : age <= 26 ? 0.95 : age <= 29 ? 0.7 : age <= 32 ? 0.4 : 0.2;
+                const fk = this.trainingFocus(p), cur = (p.stats && p.stats[fk]) || 50;
+                const roomF = Math.min(1, Math.max(0, this.statCeiling(p, fk) - cur) / 12);
+                const xp = Math.max(0, note - 5.5) * 5 * share * ageF * roomF;
+                if (xp > 0) p.trainXP = (p.trainXP || 0) + Math.round(xp * 10) / 10;
+            } catch (e) {}
             delete p.yellowThisMatch; delete p.redThisMatch;
             p.seasonApps = (p.seasonApps || 0) + 1; // LOT 10 : compte aussi pour les empruntés
             matchRatings.push({ name: p.name, position: p.position, note, goals: matchGoals, assists: matchAssists });
@@ -25971,7 +29354,9 @@ simulateAIBypassMatchday(otherMatches) {
                 this.seasonAwards = this.applySeasonAwards(this.computeSeasonAwards());
             } catch (e) { console.error('Trophées : calcul impossible', e); this.seasonAwards = null; }
             this.updateHeader();
-            setTimeout(() => app.showEndOfSeasonModal(finalRank, prizeMoney), 500);
+            try { this.wcSeasonEnd && this.wcSeasonEnd(); } catch (e) { console.warn('[Mondial]', e); }
+            if (finalRank === 1) this.trophyCinematic('league', (this.globalData[this.userLeagueId] || {}).name || t('Championnat'));
+            this.whenCalm(() => app.showEndOfSeasonModal(finalRank, prizeMoney));
         } else {
             // (fixtures déjà marqués joués plus haut)
         }
@@ -25997,7 +29382,7 @@ simulateAIBypassMatchday(otherMatches) {
                     <p class="text-slate-300 text-sm mb-1">${t('Votre club termine à la')}</p>
                     <p class="font-teko text-5xl text-white font-black leading-none mb-1">${finalRank}<span class="text-2xl text-slate-400">${t('e place')}</span></p>
                     <p class="text-emerald-400 font-bold text-sm mt-3">Prime de championnat : +${formatMoney(prizeMoney)}</p>
-                    ${this.seasonAwards ? `<p class="text-yellow-400 font-bold text-xs mt-2 inline-flex items-center gap-1.5">${icon('medal','w-3 h-3')} Gala des trophées : ${this.seasonAwards.paid > 0 ? `+${formatMoney(this.seasonAwards.paid)} de primes` : t('aucun lauréat chez vous')}</p>` : ''}
+                    ${this.seasonAwards ? `<p class="text-yellow-400 font-bold text-xs mt-2 inline-flex items-center gap-1.5">${icon('medal','w-3 h-3')} ${t('Gala des trophées')} : ${this.seasonAwards.paid > 0 ? tf('+{amount} de primes', { amount: formatMoney(this.seasonAwards.paid) }) : t('aucun lauréat chez vous')}</p>` : ''}
                 </div>
                 <div class="px-5 pb-5 flex flex-col gap-3">
                     ${this.seasonAwards ? `<button onclick="app.showAwardsModal()"
@@ -26025,7 +29410,7 @@ simulateAIBypassMatchday(otherMatches) {
         const btn = document.createElement('button');
         btn.id = 'season-standby-btn';
         btn.className = 'fixed bottom-24 left-1/2 z-[9998] -translate-x-1/2 bg-brand-500 hover:bg-brand-400 text-white font-bold px-5 py-3 rounded-full shadow-2xl text-sm transition-colors flex items-center gap-2';
-        btn.innerHTML = `▶ Démarrer la saison suivante`;
+        btn.innerHTML = `${icon('play','w-4 h-4')} ${t('Démarrer la saison suivante')}`;
         btn.onclick = () => { btn.remove(); app.enterOffseason(); };
         document.body.appendChild(btn);
 
@@ -26071,6 +29456,7 @@ simulateAIBypassMatchday(otherMatches) {
                         if (!Array.isArray(p.car)) p.car = [0, 0, 0, 0];
                         p.car[0] += _ap; p.car[1] += _gl; p.car[2] += _as; p.car[3] += 1;
                     }
+                    if (team.isUser) p.clubSeasons = (p.clubSeasons || 0) + 1;   // ancienneté au club (hommage aux légendes)
 
                     // ── HISTORIQUE DÉTAILLÉ SAISON PAR SAISON ──────────────
                     // Réservé à VOTRE effectif (~25-30 joueurs, comme le CV du
@@ -26123,6 +29509,7 @@ simulateAIBypassMatchday(otherMatches) {
                         p.isRetired = true;
                         this.archiveRetiredPlayer(p, team.name, !!team.isUser);
                         if (team.isUser) this.offerRetireeStaffRole(p);
+                        if (team.isUser && this.queueTribute) this.queueTribute(p);
                         if (team.isUser) {
                             this.messages.unshift({
                                 id: Math.random().toString(36).substr(2, 9),
@@ -26771,7 +30158,11 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
     renderPulse() {
         const strip = document.getElementById('pulse-strip');
         if (!strip) return;
-        strip.innerHTML = this.pulseItems().map(i => `
+        // Accueil allégé : les 4 jauges vivent au Bureau du club. Ici ne remonte qu'une jauge
+        // en alerte (vestiaire qui gronde, finances critiques…) ; sinon la bande disparaît.
+        const alerts = this.pulseItems().filter(i => i.alert);
+        strip.style.display = alerts.length ? '' : 'none';
+        strip.innerHTML = alerts.map(i => `
             <button type="button" class="pulse${i.alert ? ' is-alert' : ''}"
                     onclick="app.openOffice('${i.key}')">
                 <span class="pulse-ring">${ringGauge(i.val, i.color, 34)}</span>
@@ -26824,6 +30215,26 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
         try { SFX && SFX.click && SFX.click(); } catch (e) {}
     }
 
+    // 1.0.43 : la toute première ouverture du Bureau coûtait ~0,5 s sur PC (1,5-2 s sur téléphone) :
+    // le navigateur calculait son contenu à ce moment-là. On le fait une fois, invisible, juste
+    // après le chargement de l'accueil — la première vraie ouverture est alors aussi rapide que les suivantes.
+    prewarmOffice() {
+        if (this._officeWarm) return;
+        this._officeWarm = true;
+        const run = () => {
+            const el = document.getElementById('club-office');
+            if (!el || !el.hidden) return;
+            el.style.visibility = 'hidden'; el.style.animation = 'none';
+            el.hidden = false;
+            try { this.applyFolds(); } catch (e) {}
+            void el.offsetHeight;
+            el.hidden = true;
+            el.style.visibility = ''; el.style.animation = '';
+            el.dataset.warm = '1';
+        };
+        if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 4000 }); else setTimeout(run, 1500);
+    }
+
     closeOffice() {
         const el = document.getElementById('club-office');
         if (!el) return;
@@ -26831,7 +30242,37 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
         document.body.style.overflow = '';
     }
 
+    // La Boutique ne doit pas être cachée : l'offre du jour s'affiche en haut de l'Accueil
+    // et un point orange signale la Boutique (menu + barre du haut) tant qu'elle n'est pas prise.
+    renderShopNudges() {
+        let offer = null; try { offer = getTodayFlashOffer(); } catch (e) {}
+        const claimed = this.flashClaimedDay === new Date().toDateString();
+        const show = !!offer && !claimed;
+        const b1 = document.getElementById('sm-shop-badge'); if (b1) b1.hidden = !show;
+        const b2 = document.getElementById('sm-shopbtn-dot'); if (b2) b2.hidden = !show;
+        const wrap = document.querySelector('#view-dashboard .db-wrap');
+        if (!wrap) return;
+        let ban = document.getElementById('db-shop-banner');
+        const hiddenToday = this._shopBannerHidden === new Date().toDateString();
+        // Pas d'offre sur l'accueil pendant les 3 premiers matchs : le nouveau joueur doit voir son match d'abord.
+        const early = (this.currentSeason || 1) === 1 && (this.matchday || 0) < 4;
+        if (!show || hiddenToday || early) { if (ban) ban.remove(); return; }
+        // Le bandeau se range SOUS la carte du match (il passait avant, et poussait « Lancer le match » hors de l'écran).
+        const matchCard = wrap.querySelector('.match-card');
+        if (!ban) { ban = document.createElement('div'); ban.id = 'db-shop-banner'; }
+        const anchor = matchCard ? matchCard.nextSibling : wrap.firstChild;
+        if (ban.parentNode !== wrap || ban.previousSibling !== matchCard) wrap.insertBefore(ban, anchor);
+        ban.innerHTML = `
+            <span class="dsb-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span>
+            <span class="dsb-t"><small>${t('Offre Flash')} · ${t("Jusqu'à minuit")}</small><b>${offer.gems} ${t('gemmes')}${offer.bonusCredits ? ' + ' + offer.bonusCredits + ' ' + t('crédits') : ''}</b></span>
+            <span class="dsb-p"><s>${offer.refPrice}</s><b>${offer.price}</b></span>
+            <button type="button" class="dsb-go" onclick="app.switchView('shop')">${t('Voir la boutique')}</button>
+            <button type="button" class="dsb-x" onclick="app._shopBannerHidden=new Date().toDateString();document.getElementById('db-shop-banner').remove()" aria-label="${t('Fermer')}">${icon('close','w-4 h-4')}</button>`;
+    }
+
     renderDashboard() {
+        try { setTimeout(() => this.renderShopNudges(), 0); } catch (e) {}
+        try { setTimeout(() => this.prewarmOffice(), 1200); } catch (e) {}
         // Rendu EN PREMIER et isolé : si une section plus bas du tableau de
         // bord lève une exception, le compte de résultat reste affiché.
         try { this.renderClubFinances(); } catch (e) { console.error('Finances :', e); }
@@ -27019,7 +30460,7 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
         if (speechEl) {
             speechEl.disabled = !!this.speechUsedThisMonth;
             speechEl.className = `w-full py-2 rounded-lg text-xs font-bold uppercase transition-colors ${this.speechUsedThisMonth ? 'bg-slate-700 text-slate-500 cursor-not-allowed' : 'bg-brand-500/20 text-brand-400 hover:bg-brand-500 hover:text-white'}`;
-            speechEl.innerText = '💬 ' + t(this.speechUsedThisMonth ? 'Discours utilisé ce mois' : 'Discours motivant (+15 moral)');
+            speechEl.innerHTML = icon('megaphone','w-4 h-4') + ' ' + t(this.speechUsedThisMonth ? 'Discours utilisé ce mois' : 'Discours motivant (+15 moral)');
         }
 
         // ==========================================
@@ -27037,14 +30478,14 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
                 award: ['trophy', '#facc15'], goal: ['target', '#10b981'],
                 daily: ['calm', '#f97316'], news: ['clipboard', '#64748b']
             };
+            // 1.0.43 : accueil allégé — la carte disparaît quand il n'y a rien, et ne montre que
+            // les 2 dernières nouvelles (le reste est dans la messagerie).
+            const newsCard = newsContainer.closest('[data-fold="news"]');
+            if (newsCard) newsCard.style.display = (this.messages && this.messages.length) ? '' : 'none';
             if (!this.messages || this.messages.length === 0) {
-                newsContainer.innerHTML = `
-                    <div class="flex items-center gap-2 text-slate-600 py-2">
-                        ${icon('clipboard', 'w-4 h-4')}
-                        <span class="text-[10px] uppercase font-bold tracking-widest">${t('Aucune actualité')}</span>
-                    </div>`;
+                newsContainer.innerHTML = '';
             } else {
-                newsContainer.innerHTML = [...this.messages].slice(0, 3).map(m => {
+                newsContainer.innerHTML = [...this.messages].slice(0, 2).map(m => {
                     const [ic, col] = NK[m.type] || NK.news;
                     return `
                     <div class="flex items-start gap-2.5 py-1.5">
@@ -27537,7 +30978,7 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
             const ctr = this.contractEndingSoon(p);
             return `<div class="sm-prow${starters.has(p.id) ? ' is-xi' : ''}" onclick="app.openPlayerCard('${p.id}')">
                 <span class="c-face">${playerFaceSVG(p)}</span>
-                <span class="c-name"><b>${p.name}</b><small>${p.nationality && typeof p.nationality === 'object' ? `${p.nationality.flag || ''} ${p.nationality.name || p.nationality.nat || ''}` : (p.nationality || '')}${starters.has(p.id) ? ` · ${t('Titulaire')}` : ''}</small></span>
+                <span class="c-name"><b>${p.num ? `<i class="pnum">${p.num}</i>` : ''}${p.name}</b><small>${p.nationality && typeof p.nationality === 'object' ? `${p.nationality.flag || ''} ${p.nationality.name || p.nationality.nat || ''}` : (p.nationality || '')}${starters.has(p.id) ? ` · ${t('Titulaire')}` : ''}</small></span>
                 <span class="c-pos" style="background:${posColor(p.position, 'hex') || ''}">${role}</span>
                 <span class="c-age">${p.age || '?'}</span>
                 <span class="c-ovr">${ovrRing(p.ovr, { size: 30 })}</span>
@@ -28047,7 +31488,7 @@ getReputationLabel() {
 reputationStars() {
     const n = Math.max(1, Math.min(5, Math.ceil((this.reputation || 0) / 20)));
     return Array.from({ length: 5 }, (_, i) =>
-        `<span class="${i < n ? 'text-yellow-400' : 'text-slate-700'}">★</span>`).join('');
+        `<span class="${i < n ? 'text-yellow-400' : 'text-slate-700'}">${icon('starFill','w-3.5 h-3.5')}</span>`).join('');
 }
     // ==========================================
     // 🎓 SYSTÈME D'ACADÉMIE COMPLET
@@ -28205,7 +31646,7 @@ reputationStars() {
         if (this.budget >= cost) {
             this.budget -= cost;
             this.academyLevel++;
-            app.showNotification(`Académie améliorée au Niveau ${this.academyLevel} !`);
+            app.showNotification(tf('Académie améliorée au niveau {n} !', { n: this.academyLevel }));
             this.saveGame();
             if (typeof this.updateHeader === 'function') this.updateHeader();
             // Générer une nouvelle promo au nouveau niveau SANS effacer les jeunes déjà présents
@@ -28242,7 +31683,7 @@ reputationStars() {
                 <div class="min-w-0">
                     <h3 class="font-teko text-xl text-white uppercase leading-none">${t('Infrastructures')}</h3>
                     <div class="text-base leading-none mt-1">
-                        ${Array.from({length:5},(_,i)=>`<span class="${i < this.academyLevel ? 'text-brand-500' : 'text-slate-700'}">★</span>`).join('')}
+                        ${Array.from({length:5},(_,i)=>`<span class="${i < this.academyLevel ? 'text-brand-500' : 'text-slate-700'}">${icon('starFill','w-3.5 h-3.5')}</span>`).join('')}
                     </div>
                 </div>
             </div>
@@ -28273,7 +31714,7 @@ reputationStars() {
                 </button>
                 <button onclick="event.stopPropagation(); app.openLoanMarket('${p.id}')"
                     class="w-full py-1.5 bg-sky-500/20 text-sky-400 hover:bg-sky-500 hover:text-white rounded-lg text-xs font-bold transition-colors uppercase tracking-wide">
-                    🤝 Prêter
+                    ${icon('handshake','w-4 h-4')} Prêter
                 </button>`
             });
         }).join('');
@@ -28335,7 +31776,7 @@ reputationStars() {
             this.userSquad.push(player);
             this.academy.splice(index, 1);
 
-            app.showNotification(`${player.name} a signé son premier contrat pro !`);
+            app.showNotification(tf('{name} a signé son premier contrat pro !', { name: player.name }));
             this.saveGame();
             this.renderAcademy();
             if (typeof this.renderSquad === 'function') this.renderSquad();
@@ -28439,12 +31880,44 @@ reputationStars() {
     // le taux de remplissage du terrain : on ne remplit pas un stade en étant
     // 14e sur une série de défaites. Une affiche continentale fait salle
     // comble bien plus facilement.
+    // FIX (retour joueur) : le socle était un nombre FIXE (2 000 + niveau × 150, ~6 000
+    // à 12 000 places) sans rapport avec la taille du stade : un stade de 33 500 places ne
+    // dépassait jamais 37 %, même leader avec un public en fusion. Le socle est désormais
+    // une PART DE LA CAPACITÉ, selon le rang du club dans son championnat (un gros club
+    // attire plus qu'un petit), puis classement, forme, ferveur et prix font varier ce taux.
+    // Repères : petit club en crise ~30 %, milieu de tableau satisfait ~65 %, leader
+    // en forme avec un public derrière lui : guichets fermés.
+    clubStatureRank(clubName) {
+        const lid = this.clubLeagueId(clubName);
+        const st = (this.globalData?.[lid]?.standings || []).slice().sort((a, b) => (b.force || 0) - (a.force || 0));
+        const i = st.findIndex(c => c.name === clubName);
+        if (i < 0 || st.length < 2) return 0.5;
+        return 1 - i / (st.length - 1);                  // 1 = plus gros club du championnat
+    }
+    clubPositionFactor(clubName) {
+        const lid = this.clubLeagueId(clubName);
+        const st = this.globalData?.[lid]?.standings || [];
+        const i = st.findIndex(c => c.name === clubName);
+        if (i < 0 || st.length < 2) return 0.5;
+        return 1 - i / (st.length - 1);
+    }
+    // Remplissage d'un stade adverse (décor 3D) : même logique, sans ferveur ni prix connus.
+    clubFillRate(clubName, isCAF = false) {
+        if (clubName === this.userClubName) {
+            const cap = this.stadiumOf(clubName).capacity || 1;
+            return Math.max(0.15, Math.min(1, this.homeAttendance(isCAF) / cap));
+        }
+        const stature = 0.45 + 0.30 * this.clubStatureRank(clubName);
+        let fill = stature * (0.80 + this.clubPositionFactor(clubName) * 0.35);
+        if (isCAF) fill *= 1.35;
+        return Math.max(0.25, Math.min(1, fill));
+    }
+
     homeAttendance(isCAF = false) {
-        const clubOvr = this.getMyClub()?.force || 65;
         const stade = this.stadiumOf(this.userClubName);
         const cap = stade.capacity;
-        // Socle lié au niveau sportif du club, comme avant.
-        const base = 2000 + Math.max(0, clubOvr - 40) * 150 + this.campusAttendanceBonus();
+        // Socle : part de la capacité selon la taille du club dans son championnat (45 à 75 %).
+        const base = cap * (0.45 + 0.30 * this.clubStatureRank(this.userClubName));
         // Remplissage : 0,70 (club en perdition) à 1,25 (leader en forme).
         let fill = 0.70 + this.positionFactor() * 0.35 + this.formFactor() * 0.20;
         // La ferveur pèse jusqu'à ±18% de remplissage : un public en fusion
@@ -28925,8 +32398,8 @@ reputationStars() {
             <div class="bg-ui-900 border border-white/10 rounded-2xl w-full max-w-2xl mx-4 shadow-2xl overflow-hidden">
                 <div class="bg-gradient-to-r from-yellow-600 to-amber-400 px-4 py-4 flex items-center justify-between">
                     <div>
-                        <div class="font-teko text-2xl text-white uppercase tracking-wider flex items-center justify-center gap-2">${icon('medal','w-6 h-6')} Gala des Trophées Africains</div>
-                        <div class="text-[10px] text-white/80">Saison ${awards.season} &bull; coefficient sponsors ×${scale}</div>
+                        <div class="font-teko text-2xl text-white uppercase tracking-wider flex items-center justify-center gap-2">${icon('medal','w-6 h-6')} ${t('Gala des Trophées Africains')}</div>
+                        <div class="text-[10px] text-white/80">${tf('Saison {s} · coefficient sponsors ×{x}', { s: awards.season, x: scale })}</div>
                     </div>
                     <button onclick="document.getElementById('awards-modal').remove()" class="bg-white/20 hover:bg-white/30 text-white text-xs font-bold px-3 py-1.5 rounded-lg">${t('Fermer')}</button>
                 </div>
@@ -29050,7 +32523,7 @@ reputationStars() {
         <div class="panel-glass rounded-xl p-4 mb-4 border border-white/5">
             <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                 <h4 class="font-teko text-xl text-white uppercase flex items-center gap-2">${icon('medal','w-4 h-4')} ${t('Course aux trophées')} ${this.seasonAwards ? '' : t('(en direct)')}</h4>
-                <span class="text-[10px] text-slate-500">Saison ${this.currentSeason || 1} &bull; coefficient sponsors ×${scale}</span>
+                <span class="text-[10px] text-slate-500">${tf('Saison {s} · coefficient sponsors ×{x}', { s: this.currentSeason || 1, x: scale })}</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-4">${liveCards}</div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -29071,7 +32544,7 @@ reputationStars() {
         </div>
 
         <div class="panel-glass rounded-xl p-4 mb-4 border border-white/5">
-            <h4 class="font-teko text-xl text-white uppercase mb-3">📜 Palmarès individuel</h4>
+            <h4 class="font-teko text-xl text-white uppercase mb-3">${icon('medal','w-5 h-5')} Palmarès individuel</h4>
             ${histHtml}
         </div>`;
     }
@@ -29595,8 +33068,8 @@ reputationStars() {
             `${player.position} • ${player.age} ${t('ans')} • ${t('OVR')} ${player.ovr} (${t('POT')} ${player.pot || '?'})\n` +
             `${t('Indemnité de transfert :')} ${formatMoney(asking)}\n` +
             `${t('Salaire réclamé :')} ${formatMoney(wageDemand)}/${t('mois')}\n` +
-            (distressed ? `\n💡 ${t('Le club a besoin de liquidités : le prix est en dessous de sa valeur.')}` : '') +
-            (isStarter ? `\n⚠️ ${t("C'est un titulaire chez eux, d'où la majoration.")}` : ''),
+            (distressed ? `\n${t('Le club a besoin de liquidités : le prix est en dessous de sa valeur.')}` : '') +
+            (isStarter ? `\n${t("C'est un titulaire chez eux, d'où la majoration.")}` : ''),
             () => {
                 if (this.budget < asking) return this.showNotification(t("Fonds insuffisants."), "error");
                 const idx = club.squad.findIndex(p => p.id === playerId);
@@ -29705,7 +33178,7 @@ reputationStars() {
                 });
 
                 this.reorderAISquad(club);
-                this.showNotification(`${player.name} arrive en prêt de ${club.name} pour une saison.`);
+                this.showNotification(tf('{name} arrive en prêt de {club} pour une saison.', { name: player.name, club: club.name }));
                 this.updateHeader();
                 this.updateUserClubForce();
                 this.refreshAllViews();
@@ -29741,7 +33214,7 @@ reputationStars() {
             this.messages.unshift({
                 id: Math.random().toString(36).substr(2, 9),
                 type: 'news', read: false,
-                ...newsText('Fin de prêt : {player} retourne à {club} après {apps} match(s) et {goals} but(s) sous vos couleurs.', {player: player.name, club: loan.clubName, apps: apps, goals: goals}, '↩️ ')
+                ...newsText('Fin de prêt : {player} retourne à {club} après {apps} match(s) et {goals} but(s) sous vos couleurs.', {player: player.name, club: loan.clubName, apps: apps, goals: goals})
             });
         });
     }
@@ -29813,7 +33286,7 @@ reputationStars() {
         const { player, source } = found;
 
         if (player.loanedIn) { // LOT 10 : on ne re-prête pas un joueur emprunté
-            return this.showNotification(`${player.name} est déjà en prêt chez vous, il ne peut pas être re-prêté.`, "error");
+            return this.showNotification(tf('{name} est déjà en prêt chez vous, il ne peut pas être re-prêté.', { name: player.name }), "error");
         }
         if (source === 'squad' && this.userSquad.length <= 15) {
             return this.showNotification("Effectif trop court pour prêter (15 joueurs minimum).", "error");
@@ -29829,7 +33302,7 @@ reputationStars() {
         this._loanOffersCache = offers;
 
         if (offers.length === 0) {
-            return this.showAlert(`Aucun club ne souhaite prêter ${player.name} pour l'instant.\n\nÀ OVR ${player.ovr}, il ne trouverait de temps de jeu nulle part. Faites-le progresser à l'académie avant de le relancer sur le marché des prêts.`);
+            return this.showAlert(tf("Aucun club ne souhaite prêter {name} pour l'instant.\n\nÀ OVR {ovr}, il ne trouverait de temps de jeu nulle part. Faites-le progresser à l'académie avant de le relancer sur le marché des prêts.", { name: player.name, ovr: player.ovr }));
         }
 
         document.getElementById('loan-modal')?.remove();
@@ -29855,8 +33328,8 @@ reputationStars() {
                     </div>
                 </div>
                 <div style="display:flex; gap:10px; margin-top:8px; font-size:11px; color:#94a3b8;">
-                    <span>💰 ${t('Indemnité')} ${formatMoney(o.fee)}</span>
-                    <span>🧾 ${t('Salaire pris en charge :')} ${Math.round(o.wageShare * 100)}%</span>
+                    <span>${icon('coin','w-3.5 h-3.5')} ${t('Indemnité')} ${formatMoney(o.fee)}</span>
+                    <span>${icon('receipt','w-3.5 h-3.5')} ${t('Salaire pris en charge :')} ${Math.round(o.wageShare * 100)}%</span>
                 </div>
                 <button data-club="${o.clubName}" data-opt="0" style="width:100%; margin-top:10px; padding:10px; border:none; border-radius:8px;
                         background:#ea580c; color:#fff; font-size:11px; font-weight:700; text-transform:uppercase;
@@ -29872,7 +33345,7 @@ reputationStars() {
             <div style="max-width:460px; width:100%; max-height:85vh; overflow-y:auto; background:#0f172a;
                         border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:20px;
                         box-shadow:0 20px 60px rgba(0,0,0,0.6);">
-                <h3 style="color:#fff; font-size:16px; font-weight:800; margin:0;">🤝 Prêter ${player.name}</h3>
+                <h3 style="color:#fff; font-size:16px; font-weight:800; margin:0;">${icon('handshake','w-5 h-5')} Prêter ${player.name}</h3>
                 <p style="color:#94a3b8; font-size:11px; line-height:1.6; margin:6px 0 14px;">
                     ${player.age} ans &bull; ${player.position} &bull; OVR ${player.ovr} (POT ${player.pot || '?'})<br>
                     ${t("Prêt d'une saison. Sa progression au retour dépendra du")} <b style="color:#e2e8f0;">${t('temps de jeu réel')}</b> ${t('obtenu.')}
@@ -29957,7 +33430,7 @@ reputationStars() {
             optionPrice: withOption ? this.loanOptionPrice(player, offer) : null
         });
 
-        this.showNotification(`${player.name} est prêté à ${clubName} pour une saison (+${formatMoney(offer.fee)}).`);
+        this.showNotification(tf('{name} est prêté à {club} pour une saison (+{amount}).', { name: player.name, club: clubName, amount: formatMoney(offer.fee) }));
         this.updateHeader();
         this.updateUserClubForce();
         this.renderSquad();
@@ -29972,7 +33445,7 @@ reputationStars() {
         const loan = (this.loansOut || []).find(l => l.id === loanId);
         if (!loan) return;
         this.showConfirm(
-            `Rappeler ${loan.playerName} de ${loan.clubName} ?\n\nLe prêt sera interrompu : il ne bénéficiera que d'une progression partielle.`,
+            tf("Rappeler {name} de {club} ?\n\nLe prêt sera interrompu : il ne bénéficiera que d'une progression partielle.", { name: loan.playerName, club: loan.clubName }),
             () => {
                 this.returnLoanedPlayer(loan, { early: true });
                 this.loansOut = this.loansOut.filter(l => l.id !== loanId);
@@ -30111,14 +33584,14 @@ reputationStars() {
                 <div class="w-9 h-9 rounded-full bg-ui-900 border border-white/10 overflow-hidden shrink-0">${playerFaceSVG(p || { id: l.playerId, name: l.playerName, position: 'MIL' })}</div>
                 <div class="min-w-0 flex-1">
                     <div class="text-white text-xs font-bold truncate">${l.playerName} <span class="text-slate-500 font-normal">OVR ${p?.ovr ?? l.startOvr}</span></div>
-                    <div class="text-[10px] text-slate-400 truncate flex items-center gap-1">emprunté à ${l.clubName} &bull; ${apps} match${apps > 1 ? 's' : ''}, ${icon('ball','w-2.5 h-2.5')} ${goals}</div>
+                    <div class="text-[10px] text-slate-400 truncate flex items-center gap-1">${tf('emprunté à {club}', { club: l.clubName })} &bull; ${tf('{n} match(s)', { n: apps })}, ${icon('ball','w-2.5 h-2.5')} ${goals}</div>
                 </div>
             </div>`;
         }).join('');
         return `
             <div class="panel-glass rounded-xl p-4 mb-4 border border-sky-500/20">
                 <div class="flex justify-between items-center mb-3">
-                    <h4 class="font-teko text-lg text-white uppercase">⬇️ Emprunts en cours (${this.loansIn.length}/4)</h4>
+                    <h4 class="font-teko text-lg text-white uppercase">${icon('loanIn','w-5 h-5')} ${t('Emprunts en cours')} (${this.loansIn.length}/4)</h4>
                     <span class="text-[10px] text-slate-400">${t('Repartent en fin de saison')}</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${cards}</div>
@@ -30134,7 +33607,7 @@ reputationStars() {
         if (this.loansOut.length === 0) {
             container.innerHTML = this.renderLoansInPanel() + `
                 <div class="panel-glass rounded-xl p-4 mb-4 border border-white/5">
-                    <h4 class="font-teko text-lg text-white uppercase">🤝 Prêts sortants</h4>
+                    <h4 class="font-teko text-lg text-white uppercase">${icon('handshake','w-5 h-5')} Prêts sortants</h4>
                     <p class="text-xs text-slate-400 mt-1">
                         Aucun joueur prêté. Envoyez vos jeunes de l'académie chercher du temps de jeu ailleurs :
                         ils reviendront plus forts. Le bouton « Prêter » se trouve sur chaque fiche de joueur (Académie et Effectif).
@@ -30183,7 +33656,7 @@ reputationStars() {
             ${this.renderLoansInPanel()}
             <div class="panel-glass rounded-xl p-4 mb-4 border border-white/5">
                 <div class="flex justify-between items-center mb-3">
-                    <h4 class="font-teko text-lg text-white uppercase">🤝 Prêts sortants (${this.loansOut.length}/6)</h4>
+                    <h4 class="font-teko text-lg text-white uppercase">${icon('handshake','w-5 h-5')} ${t('Prêts sortants')} (${this.loansOut.length}/6)</h4>
                     <span class="text-[10px] text-slate-400">${t('Retour automatique en fin de saison')}</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${cards}</div>
@@ -30374,7 +33847,7 @@ initCAF(userQualified = false) {
         type: 'warning', read: false,
         ...newsText('Vous avez terminé {rank}e — la CAF vous a échappé ! Terminez top 2 la saison prochaine pour vous qualifier.', {rank: userRank})
     });
-    this.showNotification(`Non qualifié pour la CAF (${userRank}e). Visez le top 2 !`, 'warning');
+    this.showNotification(tf('Non qualifié pour la CAF ({n}e). Visez le top 2 !', { n: userRank }), 'warning');
 }
 }
 
@@ -30582,9 +34055,10 @@ simulateCAFWinner() {
         if (winner.name === this.userClubName) {
             this.budget += 5000000;
             this.reputation = Math.min(100, this.reputation + 15);
-            setTimeout(() => this.showAlert(`🏆🌍 CHAMPION AFRICAIN !\n\n${this.userClubName} remporte la Ligue Elite Africaine !\nPrime : +5 M€`), 500); // FIX #97
+            this.trophyCinematic('caf', t('Ligue Elite Africaine'));
+            setTimeout(() => this.showAlert(tf('CHAMPION AFRICAIN !\n\n{club} remporte la Ligue Elite Africaine !\nPrime : +5 M€', { club: this.userClubName })), 500); // FIX #97
         } else {
-            setTimeout(() => this.showAlert(`🏆 La Ligue Elite Africaine est remportée par ${winner.name}.`), 500); // FIX #97
+            setTimeout(() => this.showAlert(tf('La Ligue Elite Africaine est remportée par {club}.', { club: winner.name })), 500); // FIX #97
         }
         
         this.saveGame();
@@ -30754,7 +34228,7 @@ renderCAF() {
         container.innerHTML = `
         <div class="caf-wrapper">
             <div class="caf-locked-screen">
-                <div class="caf-locked-icon">🌍</div>
+                <div class="caf-locked-icon">${icon('globe','w-10 h-10')}</div>
                 <div class="caf-locked-title">${t('Ligue Elite Africaine')}</div>
                 <p class="caf-locked-sub">${t('La compétition continentale se lance en fin de saison. Terminez dans le')} <strong style="color:#f97316">Top 2</strong> ${t('de votre ligue pour y participer.')}</p>
             </div>
@@ -30953,7 +34427,7 @@ renderCAF() {
 // =============================================
 motivationalSpeech() {
     if (this.speechUsedThisMonth) {
-        this.showNotification('⏳ Discours déjà utilisé ce mois-ci.', 'error');
+        this.showNotification('Discours déjà utilisé ce mois-ci.', 'error');
         return;
     }
     this.userSquad.forEach(p => p.morale = Math.min(100, (p.morale ?? 80) + 15)); // FIX #73
@@ -31055,21 +34529,24 @@ renderMarketFiltered(posFilter = 'ALL', maxPrice = Infinity, minOvr = 0) {
     allPlayers.forEach(p => {
         const c = { bg: posColor(p.position, 'grad'), text: posColor(p.position, 'text') };
         const displayOvr = p.isScouted ? p.ovr : '?';
-        const displayStat = (s) => p.isScouted ? s : '?';
-        const scoutBtn = !p.isScouted
-            ? `<button onclick="event.stopPropagation(); app.scoutPlayerAction('${p.id}')" class="w-full bg-slate-700 hover:bg-slate-600 py-1.5 mb-1 rounded-lg font-bold text-white text-[10px] uppercase transition-colors">${t('Superviser')} (10K€)</button>`
+        const knownP = p.isScouted || this.knowledgeOf(p) >= 75;
+        const displayStat = (s) => knownP ? s : '?';
+        const following = this.scouting && this.scouting.follow && this.scouting.follow[p.id] != null;
+        const scoutBtn = !knownP
+            ? `<button onclick="event.stopPropagation(); app.scoutPlayerAction('${p.id}')" ${following ? 'disabled' : ''} class="w-full bg-slate-700 hover:bg-slate-600 py-1.5 mb-1 rounded-lg font-bold text-white text-[10px] uppercase transition-colors">${following ? t('Recruteur en route') : t('Superviser') + ' (' + formatMoney(20000 + this.scoutLevel() * 5000) + ')'} · ${this.knowledgeOf(p)}%</button>`
             : '';
         const isFree = p.isFreeAgent;
         const repBlock = (p.ovr >= 85 && standing < 42) || (p.ovr >= 78 && standing < 20)
-            ? `<div class="text-[10px] text-red-400 text-center mb-1">⚠️ ${t('Stature du projet insuffisante')} (${standing}/${p.ovr >= 85 ? 42 : 20})</div>`
+            ? `<div class="text-[10px] text-red-400 text-center mb-1">${icon('alert','w-3 h-3')} ${t('Stature du projet insuffisante')} (${standing}/${p.ovr >= 85 ? 42 : 20})</div>`
             : '';
         const contractBadge = p.contract
             ? `<span class="text-[10px] text-slate-500 inline-flex items-center gap-1">${icon('clipboard','w-2.5 h-2.5')} ${this.contractLabel(p)}</span>`
             : '';
 
         html += playerCardHTML(p, {
-            known: p.isScouted,
-            click: p.isScouted ? `app.openPlayerCard('${p.id}')` : '',
+            known: knownP,
+            ovrLabel: knownP ? null : this.seenLabel(p, p.ovr || 60, 'ovr'),
+            click: knownP ? `app.openPlayerCard('${p.id}')` : `app.openScoutReport('${p.id}')`,
             club: p.fromClub || '',
             badges: isFree ? `<div class="badge-status badge-success">${t('LIBRE')}</div>` : '',
             sub: `${p.fromClub || t('Agent libre')} · ${formatMoney(p.wage || 0)}/m${p.contract ? ' · ' + this.contractLabel(p) : ''}`,
@@ -31230,6 +34707,8 @@ generateFreeAgents() {
             presets: this.presets || [null, null, null],
             leagueReps: this.leagueReps || {},
             stadiumBonus: this.stadiumBonus || 0,
+            stadiumExpansions: this.stadiumExpansionsDone(),
+            stadiumAskSeason: this.stadiumAskSeason || 0,
             staffSlotBonus: this.staffSlotBonus || 0,
             sellOuts: this.sellOuts || 0,
             chronicle: this.chronicle || [],
@@ -31244,7 +34723,10 @@ generateFreeAgents() {
             offseason: this.offseason || null,
             cupData: this.cupData || null,
             newsFeed: (this.newsFeed || []).slice(0, 40),
+            scouting: this.scouting || null,
             nationalJob: this.nationalJob || null, ntCan: this.ntCan || null, ntOfferedSeason: this.ntOfferedSeason || 0,
+            ext26: this.ext26 || null,
+            _v3clubs: true,
             ntApplication: this.ntApplication || null, ntBlockedSeason: this.ntBlockedSeason || 0,
             confData: this.confData || null,
             acadRegion: this.acadRegion || null,
@@ -31332,7 +34814,7 @@ generateFreeAgents() {
     if (!savedData) return false;
 
     try {
-        const data = JSON.parse(savedData);
+        const data = JSON.parse(migrateClubNamesV3(savedData));   // noms de clubs inventés (1.0.19)
         
         // Restauration des variables simples
         this.globalData = this.fattenWorld(data.globalData);
@@ -31365,6 +34847,8 @@ generateFreeAgents() {
         this.presets = data.presets || [null, null, null];
         this.leagueReps = data.leagueReps || {};
         this.stadiumBonus = data.stadiumBonus || 0;
+        this.stadiumExpansions = data.stadiumExpansions != null ? data.stadiumExpansions : null;
+        this.stadiumAskSeason = data.stadiumAskSeason || 0;
         this.staffSlotBonus = data.staffSlotBonus || 0;
         this.sellOuts = data.sellOuts || 0;
         this.chronicle = data.chronicle || [];
@@ -31379,7 +34863,9 @@ generateFreeAgents() {
         this.offseason = data.offseason || null;
         this.cupData = data.cupData || null;
         this.newsFeed = Array.isArray(data.newsFeed) ? data.newsFeed : [];
+        this.scouting = data.scouting || null;
         this.nationalJob = data.nationalJob || null; this.ntCan = data.ntCan || null; this.ntOfferedSeason = data.ntOfferedSeason || 0;
+        this.ext26 = data.ext26 || null;   // Mondial, binationaux, trophées, légendes, tifo (extras26.js)
         this.ntApplication = data.ntApplication || null; this.ntBlockedSeason = data.ntBlockedSeason || 0;
         this.confData = data.confData || null;
         this.acadRegion = data.acadRegion || null;
@@ -31437,7 +34923,15 @@ generateFreeAgents() {
         this.activeCelebration = data.activeCelebration || 'classic';
         this.unlockedCelebrations = data.unlockedCelebrations || ['classic'];
         this.activeBadge = data.activeBadge || 'none';
-        this.lang = data.lang || 'fr';
+        // Langue : un choix fait par le joueur (Paramètres ou écran de création,
+        // tous deux notés dans aecm_lang) est gardé. Sinon on suit la langue du
+        // téléphone, y compris sur les anciennes sauvegardes restées en français
+        // par défaut : la mise à jour corrige la langue dès l'ouverture.
+        let chosenLang = null;
+        try { chosenLang = localStorage.getItem('aecm_lang'); } catch (e) {}
+        this.lang = (chosenLang && I18N[chosenLang])
+            ? ((data.lang && I18N[data.lang]) ? data.lang : chosenLang)
+            : detectDeviceLang();
         this.theme = data.theme || 'dark';
         applyTheme(this.theme);
         applyLanguage(this.lang);
@@ -31510,76 +35004,76 @@ generateFreeAgents() {
         // puis on re-sauvegarde — ainsi la migration ne se joue qu'une seule fois.
         const CLUB_MIGRATION = {
             // Anciens renommages (déjà dans v1)
-            "ASEC Mimosas":"ASEC Jaunes","Africa Sports":"Africa Stars",
-            "Stella Club":"Stella United","Sewé Sport":"Savane Sport",
-            "Wydad AC":"Widad Club","Raja CA":"Raja Athletic",
-            "AS FAR":"AS Fares","RS Berkane":"RS Barkania",
-            "FUS Rabat":"FUS Rabata","Mamelodi Sundowns":"Tshwane Sundowns",
-            "Orlando Pirates":"Orlando Raiders","Kaizer Chiefs":"Kaiser United",
-            "SuperSport Utd":"SuperSport FC","Cape Town City":"Cape City FC",
-            "Al Ahly":"El Ahli","Zamalek":"Zamalak",
-            "Pyramids FC":"Pyramids United","Espérance Tunis":"Espoir Tunis",
-            "Club Africain":"Club Africa","Étoile du Sahel":"Étoile Littorale",
-            "CS Sfaxien":"CS Sfaxia","CR Belouizdad":"CR Belcourt",
-            "MC Alger":"MC Algéria","USM Alger":"USM Algéria",
-            "Génération Foot":"Génération FC","Enyimba FC":"Enyimba United",
-            "Coton Sport":"Cotton FC","Canon Yaoundé":"Canon Yaoundé FC",
-            "AS Vita Club":"AS Vita FC","DC Motema Pembe":"DC Motema FC",
-            "TP Mazembe":"FC Mazembe",
+            "ASEC Mimosas":"Abidjan Lagune FC","Africa Sports":"Sassandra Pêcheurs",
+            "Stella Club":"San Pedro Marins","Sewé Sport":"Bondoukou Akan FC",
+            "Wydad AC":"Casablanca Corniche","Raja CA":"Atlas Rabat FC",
+            "AS FAR":"Fès Médina Club","RS Berkane":"Marrakech Ocre",
+            "FUS Rabat":"Tanger Détroit FC","Mamelodi Sundowns":"Soweto Kings",
+            "Orlando Pirates":"Joburg Gold Strikers","Kaizer Chiefs":"Pretoria Jacarandas",
+            "SuperSport Utd":"Durban Surf FC","Cape Town City":"Cape Table Mountain FC",
+            "Al Ahly":"Cairo Citadel FC","Zamalek":"Giza Sphinx SC",
+            "Pyramids FC":"Alexandria Pharos","Espérance Tunis":"Tunis Médina Club",
+            "Club Africain":"Carthage Athletic","Étoile du Sahel":"Sfax Oliviers",
+            "CS Sfaxien":"Sousse Corniche Club","CR Belouizdad":"Alger Casbah FC",
+            "MC Alger":"Oran Bahia Club","USM Alger":"Constantine Ponts FC",
+            "Génération Foot":"Dakar Corniche FC","Enyimba FC":"Lagos Lagoon United",
+            "Coton Sport":"Douala Wouri FC","Canon Yaoundé":"Yaoundé Sept Collines",
+            "AS Vita Club":"Lubumbashi Cuivre","DC Motema Pembe":"Matadi Port Athletic",
+            "TP Mazembe":"Kinshasa Fleuve FC",
             // Nouveaux renommages (v2)
-            "FC San Pédro":"FC San Pedro","RCA":"Racing CA","SOA":"SO Abidjan",
-            "Stade d'Abidjan":"Stade Abidjan FC","ES Bafing":"ES Bafinga","JCAT":"JCA Tiassalé",
-            "Maghreb de Fès":"Maghrib de Fès","Hassania Agadir":"Hassani Agadir",
-            "Ittihad Tanger":"Ittihad Tanjah","Moghreb Tétouan":"Maghrib Tétouan",
-            "JS Soualem":"JS Soualema","Mouloudia Oujda":"Mouloudia Oujdah",
-            "SCC Mohammédia":"SCC Mohammedia","RCA Zemamra":"RCA Zemamra FC",
-            "KAC Kénitra":"KAC Kenitra","Stellenbosch FC":"Stellenberg FC",
-            "Sekhukhune Utd":"Sekhukhune FC","Golden Arrows":"Golden Eagles",
-            "Royal AM":"Royal Athletic","Richards Bay":"Richards FC",
-            "Polokwane City":"Polokwane FC","Chippa United":"Chipa United",
-            "Moroka Swallows":"Moroka Birds","Cape Town Spurs":"Cape Spurs FC",
-            "Baroka FC":"Baroka United","Maritzburg Utd":"Maritzburg FC",
-            "Black Leopards":"Black Panthers","Jomo Cosmos":"Jomo United",
-            "AmaZulu":"AmaZulé","TS Galaxy":"TS Galaxy FC",
-            "Al Masry":"Al Masry FC","Future FC":"Future United",
-            "Ittihad Alex":"Ittihad Alexandria","Al Mokawloon":"Al Mokawalon",
-            "Tala'ea El Gaish":"Talaea El Jaish","National Bank":"National Bank FC",
-            "Pharco FC":"Pharco United","Ghazl El Mahalla":"Ghazal El Mahalla",
-            "US Monastir":"US Monastira","Stade Tunisien":"Stade Tunisois",
-            "US Ben Guerdane":"US Ben Guerdana","CA Bizertin":"CA Bizerta",
-            "EGS Gafsa":"EGS Gafsah","ES Métlaoui":"ES Metlawi",
-            "US Tataouine":"US Tataouina","JS Kairouan":"JS Kairouane",
-            "CS Hammam-Lif":"CS Hammam Lif","ES Zarzis":"ES Zarziz",
-            "Stade Gabèsien":"Stade Gabes FC","JS Kabylie":"JS Kabyli",
-            "ES Sétif":"ES Setifa","CS Constantine":"CS Constantina",
-            "JS Saoura":"JS Saoura FC","Paradou AC":"Paradou Athletic",
-            "ASO Chlef":"ASO Chlefa","NC Magra":"NC Magraa",
-            "USM Khenchela":"USM Khanshela","ES Ben Aknoun":"ES Ben Aknun",
-            "JS d'El Biar":"JS El Biar","RC Arbaâ":"RC Arbaa FC",
-            "NA Hussein Dey":"NA Hussein FC","JSM Béjaïa":"JSM Bejaia",
-            "USM El Harrach":"USM Harrach","Casa Sports":"Casa Athletic",
-            "Teungueth FC":"Teungeth FC","Dakar Sacré-Cœur":"Dakar Sacred Heart",
-            "Stade de Mbour":"Stade Mbour FC","Jamono Fatick":"Jamono FC",
-            "Ndiambour":"Ndiambour FC","NGB Niary Tally":"NGB Niare Taly",
-            "Port Autonome":"Port Athletic","Mbour Petite-Côte":"Mbour Côte FC",
-            "Remo Stars":"Remo United","Rivers United":"Rivers FC",
-            "Enugu Rangers":"Enugu FC","Shooting Stars":"Shooting FC",
-            "Plateau United":"Plateau FC","Kano Pillars":"Kano FC",
-            "Akwa United":"Akwa FC","Lobi Stars":"Lobi FC","Kwara United":"Kwara FC",
-            "Bendel Insurance":"Bendel FC","Sunshine Stars":"Sunshine FC",
-            "Katsina United":"Katsina FC","Niger Tornadoes":"Niger FC",
-            "Heartland FC":"Heartland United","Gombe United":"Gombe FC",
-            "Sporting Lagos":"Lagos Sporting","Bayelsa United":"Bayelsa FC",
-            "Abia Warriors":"Abia FC","Union Douala":"Union Douala FC",
-            "Colombe Sportive":"Colombe FC","PWD Bamenda":"PWD FC",
-            "Fauve Azur":"Fauve Azure","Yong Sports":"Yong Athletic",
-            "APEJES":"APEJES FC","UMS de Loum":"UMS Loum","Fovu de Baham":"Fovu Baham",
-            "Avion Academy":"Avion FC","Panthère du Ndé":"Panthère FC",
-            "Tonnerre Kalara":"Tonnerre FC","FC Lupopo":"FC Lupopoh",
-            "Maniema Union":"Maniema FC","AS Dauphins Noirs":"AS Dauphins FC",
-            "JS Kinshasa":"JS Kinsasha","Lubumbashi Sport":"Lubumbashi FC",
-            "FC Renaissance":"FC Renaissance United","Blessing FC":"Blessing United",
-            "Etoile du Kivu":"Étoile Kivu FC","Simba":"Simba FC","Bazano":"Bazano FC"
+            "FC San Pédro":"Cocody Éléphants","RCA":"Yopougon Athletic","SOA":"Treichville Sporting",
+            "Korhogo Balafon FC":"Stade Abidjan FC","ES Bafing":"Divo Cacao FC","JCAT":"Odienné Kôrô FC",
+            "Maghreb de Fès":"Agadir Souss Athletic","Hassania Agadir":"Meknès Impérial",
+            "Ittihad Tanger":"Kénitra Sebou","Moghreb Tétouan":"Safi Océan Club",
+            "JS Soualem":"Tétouan Colombe","Mouloudia Oujda":"El Jadida Mazagan FC",
+            "SCC Mohammédia":"Nador Rif Athletic","RCA Zemamra":"Khouribga Phosphate",
+            "KAC Kénitra":"Essaouira Alizés","Stellenbosch FC":"Gqeberha Bay United",
+            "Sekhukhune Utd":"Bloemfontein Roses","Golden Arrows":"Mbombela Lowveld",
+            "Royal AM":"East London Buffalo","Richards Bay":"Rustenburg Platinum",
+            "Polokwane City":"Tembisa Lions","Chippa United":"Khayelitsha Stars",
+            "Moroka Swallows":"Mthatha Kei United","Cape Town Spurs":"Pietermaritzburg Hills",
+            "Baroka FC":"Upington Kalahari","Maritzburg Utd":"George Garden Route",
+            "Black Leopards":"Potchefstroom Mooi","Jomo Cosmos":"Vereeniging Vaal FC",
+            "AmaZulu":"Polokwane Baobabs","TS Galaxy":"Kimberley Big Hole FC",
+            "Al Masry":"Port Said Canal Club","Future FC":"Suez Gulf SC",
+            "Ittihad Alex":"Mansoura Delta","Al Mokawloon":"Luxor Thebes FC",
+            "Asyut Sugarcane FC":"Talaea El Jaish","National Bank":"Zagazig Sharqia",
+            "Pharco FC":"Damietta Coast SC","Ghazl El Mahalla":"Kafr Sheikh Lotus",
+            "US Monastir":"Monastir Ribat FC","Stade Tunisien":"Bizerte Lac Club",
+            "US Ben Guerdane":"Gabès Oasis","CA Bizertin":"Gafsa Mines SC",
+            "EGS Gafsa":"Nabeul Jasmin","ES Métlaoui":"Tozeur Palmeraie",
+            "US Tataouine":"Béja Blé Club","JS Kairouan":"Zarzis Éponges FC",
+            "CS Hammam-Lif":"Kasserine Chaambi","ES Zarzis":"Hammamet Riviera",
+            "Stade Gabèsien":"Jendouba Kroumirie","JS Kabylie":"Annaba Seybouse",
+            "ES Sétif":"Tizi Djurdjura","CS Constantine":"Sétif Hauts Plateaux",
+            "JS Saoura":"Béjaïa Gouraya","Paradou AC":"Tlemcen Zianides",
+            "ASO Chlef":"Blida Roses FC","NC Magra":"Chlef Cheliff FC",
+            "USM Khenchela":"Béchar Erg FC","ES Ben Aknoun":"Tamanrasset Hoggar",
+            "Bel Abbès Mekerra FC":"JS El Biar","RC Arbaâ":"Ghardaïa Mzab",
+            "NA Hussein Dey":"Skikda Corniche","JSM Béjaïa":"Bordj Bibans",
+            "USM El Harrach":"Médéa Titteri","Casa Sports":"Rufisque Lébous",
+            "Teungueth FC":"Saint-Louis Fleuve","Dakar Sacré-Cœur":"Mbour Petite Côte",
+            "Stade de Mbour":"Louga Dunes FC","Jamono Fatick":"Tambacounda Niokolo",
+            "Ndiambour":"Fatick Sine","NGB Niary Tally":"Kédougou Or FC",
+            "Port Autonome":"Gorée Navigateurs","Mbour Petite-Côte":"Ngor Almadies",
+            "Remo Stars":"Abuja Capital FC","Rivers United":"Kano Emirs",
+            "Enugu Rangers":"Ibadan Oluyole FC","Shooting Stars":"Port Harcourt Oilers",
+            "Plateau United":"Enugu Coal City FC","Kano Pillars":"Aba Traders United",
+            "Akwa United":"Kaduna Crocodiles","Lobi Stars":"Jos Tin City FC","Kwara United":"Benin Bronze FC",
+            "Bendel Insurance":"Calabar Carnival","Sunshine Stars":"Ilorin Harmony",
+            "Katsina United":"Abeokuta Olumo FC","Niger Tornadoes":"Maiduguri Lake Chad",
+            "Heartland FC":"Uyo Ibibio FC","Gombe United":"Warri Delta Waves",
+            "Sporting Lagos":"Makurdi Food Basket","Bayelsa United":"Sokoto Caliphs",
+            "Abia Warriors":"Yola Adamawa Hills","Union Douala":"Garoua Bénoué",
+            "Colombe Sportive":"Bamenda Ring Road FC","PWD Bamenda":"Limbé Atlantic",
+            "Fauve Azur":"Kribi Chutes FC","Yong Sports":"Ngaoundéré Adamaoua",
+            "APEJES":"Ebolowa Cacao","UMS de Loum":"Edéa Sanaga","Fovu de Baham":"Kumba Lake FC",
+            "Avion Academy":"Foumban Sultanat","Panthère du Ndé":"Mbalmayo Nyong",
+            "Tonnerre Kalara":"Sangmélima Dja","FC Lupopo":"Kisangani Boyoma",
+            "Maniema Union":"Goma Volcans FC","AS Dauphins Noirs":"Mbuji-Mayi Diamants",
+            "JS Kinshasa":"Kananga Kasaï","Lubumbashi Sport":"Kolwezi Cobalt FC",
+            "FC Renaissance":"Kikwit Kwilu","Blessing FC":"Bunia Ituri",
+            "Etoile du Kivu":"Uvira Tanganyika","Simba":"Isiro Uele","Bazano":"Gemena Ubangi"
         };
         const shiftSurname = (name) => {
             const parts = name.trim().split(' ');
@@ -31790,10 +35284,10 @@ generateFreeAgents() {
         // IndexedDB (ajoutée au refactor SaveStore). On passe par SaveStore.clear() qui
         // efface le cache mémoire, localStorage ET IndexedDB en une seule opération.
         this.showConfirm(
-            "🚨 Attention !\n\nVous allez perdre toute votre progression.\nVoulez-vous vraiment recommencer à zéro ?",
+            "Attention !\n\nVous allez perdre toute votre progression.\nVoulez-vous vraiment recommencer à zéro ?",
             () => {
                 SaveStore.clear();
-                window.location.reload(); // Recharge la page web pour réinitialiser le jeu
+                SaveStore.flush().then(() => window.location.reload()); // Recharge la page web pour réinitialiser le jeu
             },
             { okLabel: 'Tout effacer', danger: true }
         );
@@ -32216,6 +35710,7 @@ generateFreeAgents() {
     potIsKnown(p) {
         if (!p) return false;
         if (p.isScouted) return true;
+        if (this.scouting && (this.scouting.know || {})[p.id] >= 75) return true;
         const id = p.id;
         return (this.userSquad || []).some(x => x.id === id)
             || (this.academy || []).some(x => x.id === id);
@@ -32246,7 +35741,7 @@ generateFreeAgents() {
     // on l'affiche tel quel plutôt que de perdre le message.
     messageText(m) {
         if (!m) return '';
-        if (m.i18n && m.i18n.key) return (m.i18n.prefix || '') + tf(m.i18n.key, m.i18n.vars);
+        if (m.i18n && m.i18n.key) return String(m.i18n.prefix || '').replace(/^[\u{1F000}-\u{1FAFF}\u{2190}-\u{27BF}\u{FE0F}\s]+/u, '') + tf(m.i18n.key, m.i18n.vars);
         return m.text || '';
     }
 
@@ -32287,65 +35782,32 @@ generateFreeAgents() {
             const effect   = staffEffect(type, shown);
             const affordable = this.budget >= cost;
 
-            // Étoiles = niveau, lisible d'un coup d'œil sans lire une ligne de texte.
-            const stars = Array.from({ length: 5 }, (_, i) =>
-                `<span class="${i < shown ? 'text-brand-500' : 'text-slate-700'}">★</span>`).join('');
-
-            // Sélecteur de niveau : 5 pastilles cliquables (désactivé si en poste).
-            const levelPicker = hiredLvl ? '' : `
-                <div class="flex gap-1 mb-3">
-                    ${STAFF_TIERS.map(t => `
-                        <button onclick="app.setStaffDraft('${type.id}', ${t.level})"
-                            class="flex-1 py-1.5 rounded-lg text-[10px] font-bold transition-all ${t.level === draft
-                                ? 'bg-brand-500 text-white'
-                                : 'bg-ui-900 text-slate-500 hover:text-white hover:bg-white/5'}">${t.level}</button>`).join('')}
-                </div>`;
-
+            // Carte compacte (retour joueur : trop de texte) : l'effet en gros chiffre,
+            // le niveau en 5 pastilles, le salaire dans le bouton.
+            const pips = STAFF_TIERS.map(tr => hiredLvl
+                ? `<i class="${tr.level <= shown ? 'on' : ''}"></i>`
+                : `<button type="button" class="${tr.level <= draft ? 'on' : ''}" onclick="app.setStaffDraft('${type.id}', ${tr.level})" aria-label="${t('Niveau')} ${tr.level}"></button>`).join('');
             return `
-                <div class="panel-glass rounded-2xl border ${hiredLvl ? 'border-brand-500/40' : 'border-white/5'} overflow-hidden flex flex-col">
-                    <!-- Portrait + identité -->
-                    <div class="flex items-center gap-3 p-4 pb-3">
-                        <div class="w-16 h-[72px] rounded-xl overflow-hidden bg-gradient-to-b from-white/10 to-transparent border border-white/10 shrink-0">
-                            ${managerPortraitSVG(cand.name, cand.suit, { variant: cand.variant, age: cand.age })}
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-1.5 text-slate-400 mb-0.5">
-                                ${icon(type.icon, 'w-3.5 h-3.5')}
-                                <span class="text-[10px] uppercase font-bold tracking-widest truncate">${t(type.name)}</span>
-                            </div>
-                            <p class="text-sm font-bold text-white truncate">${cand.name}</p>
-                            <div class="text-sm leading-none mt-1">${stars}</div>
-                            <p class="text-[10px] text-slate-500 mt-1">${t(tier.label)} &bull; ${cand.age} ${t('ans')}</p>
+                <div class="stf ${hiredLvl ? 'is-hired' : ''}">
+                    <div class="stf-top">
+                        <div class="stf-face">${managerPortraitSVG(cand.name, cand.suit, { variant: cand.variant, age: cand.age })}</div>
+                        <div class="stf-id">
+                            <small>${icon(type.icon, 'w-3 h-3')} ${t(type.name)}</small>
+                            <b>${cand.name}</b>
+                            <span>${t(tier.label)} · ${cand.age} ${t('ans')}</span>
                         </div>
                     </div>
-
-                    <!-- Effet : une barre, pas une phrase -->
-                    <div class="px-4 pb-3">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="text-[10px] uppercase font-bold text-slate-500 tracking-widest">${t(type.effect)}</span>
-                            <span class="font-teko text-xl text-white leading-none">${type.id === 'doctor' ? '−' : '+'}${effect}${type.unit}</span>
-                        </div>
-                        <div class="h-1.5 bg-ui-900 rounded-full overflow-hidden">
-                            <div class="h-full bg-brand-500 transition-all" style="width:${Math.min(100, tier.effectMult / 1.6 * 100)}%"></div>
-                        </div>
+                    <div class="stf-eff">
+                        <b>${type.id === 'doctor' ? '−' : '+'}${effect}${type.unit}</b>
+                        <small>${t(type.effect)}</small>
                     </div>
-
-                    <!-- Action -->
-                    <div class="mt-auto px-4 pb-4 pt-1 border-t border-white/5">
-                        ${levelPicker}
-                        <div class="flex items-center justify-between mb-2 text-[10px]">
-                            <span class="text-slate-500 uppercase font-bold tracking-widest">${t('Salaire')}</span>
-                            <span class="text-white font-bold">${formatMoney(salary)}/mois</span>
-                        </div>
-                        ${hiredLvl
-                            ? `<button onclick="app.fireStaff('${type.id}')" class="w-full py-2.5 badge-status badge-danger justify-center !rounded-lg">${t('Licencier')}</button>`
-                            : `<button onclick="app.hireStaff('${type.id}')" ${affordable ? '' : 'disabled'}
-                                 class="w-full py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-colors ${affordable
-                                    ? 'bg-brand-500 hover:bg-brand-400 text-white'
-                                    : 'bg-ui-900 text-slate-600 cursor-not-allowed'}">
-                                 ${affordable ? `Engager · ${formatMoney(cost)}` : `${formatMoney(cost)} ${t('requis')}`}
-                               </button>`}
-                    </div>
+                    <div class="stf-lvl">${pips}</div>
+                    ${hiredLvl
+                        ? `<div class="stf-act"><span class="stf-on">${icon('shield', 'w-3 h-3')} ${t('En poste')} · ${formatMoney(salary)}/${t('mois')}</span>
+                             <button type="button" class="stf-fire" onclick="app.fireStaff('${type.id}')">${t('Licencier')}</button></div>`
+                        : `<button type="button" class="stf-hire" onclick="app.hireStaff('${type.id}')" ${affordable ? '' : 'disabled'}>
+                             <b>${affordable ? t('Engager') : t('Budget insuffisant')} · ${formatMoney(cost)}</b><small>${formatMoney(salary)}/${t('mois')}</small>
+                           </button>`}
                 </div>`;
         }).join('');
     }
@@ -32407,8 +35869,8 @@ generateFreeAgents() {
                         <div class="text-[10px] ${potColor}">POT ${p.pot}</div>
                     </div>
                     ${team.isUser ? '' : `<div class="flex flex-col gap-1" onclick="event.stopPropagation()">
-                        <button onclick="app.askBuy('${p.id}')" class="px-2 py-1 text-[10px] font-bold uppercase rounded-lg bg-brand-500/20 text-brand-400 hover:bg-brand-500 hover:text-white transition-colors whitespace-nowrap">💰 Acheter</button>
-                        <button onclick="app.askLoan('${p.id}')" class="px-2 py-1 text-[10px] font-bold uppercase rounded-lg bg-sky-500/20 text-sky-400 hover:bg-sky-500 hover:text-white transition-colors whitespace-nowrap">🤝 Prêt</button>
+                        <button onclick="app.askBuy('${p.id}')" class="px-2 py-1 text-[10px] font-bold uppercase rounded-lg bg-brand-500/20 text-brand-400 hover:bg-brand-500 hover:text-white transition-colors whitespace-nowrap">${icon('coin','w-3 h-3')} Acheter</button>
+                        <button onclick="app.askLoan('${p.id}')" class="px-2 py-1 text-[10px] font-bold uppercase rounded-lg bg-sky-500/20 text-sky-400 hover:bg-sky-500 hover:text-white transition-colors whitespace-nowrap">${icon('handshake','w-3 h-3')} Prêt</button>
                     </div>`}
                 </div>
             </div>`;
@@ -32430,7 +35892,7 @@ generateFreeAgents() {
                     </div>
                     <div class="flex items-center gap-3 shrink-0">
                         <span id="modal-team-force" class="text-xs text-slate-400"></span>
-                        <button onclick="document.getElementById('team-squad-modal').classList.add('hidden')" class="text-slate-400 hover:text-white transition-colors text-xl">✕</button>
+                        <button onclick="document.getElementById('team-squad-modal').classList.add('hidden')" class="text-slate-400 hover:text-white transition-colors text-xl">${icon('close','w-4 h-4')}</button>
                     </div>
                 </div>
                 <div id="modal-squad-list" class="overflow-y-auto p-4 flex flex-col gap-2"></div>
@@ -32462,7 +35924,7 @@ generateFreeAgents() {
                     <div class="p-4 border-b border-white/5 flex flex-col gap-3">
                         <div class="flex items-center justify-between">
                             <h3 class="font-teko text-2xl text-white uppercase flex items-center gap-2">${icon('target', 'w-5 h-5')} ${t('Recherche')}</h3>
-                            <button onclick="document.getElementById('global-search-modal').classList.add('hidden')" class="text-slate-400 hover:text-white transition-colors text-xl">✕</button>
+                            <button onclick="document.getElementById('global-search-modal').classList.add('hidden')" class="text-slate-400 hover:text-white transition-colors text-xl">${icon('close','w-4 h-4')}</button>
                         </div>
                         <input id="gs-input" type="text" placeholder="${t("Nom d'un club ou d'un joueur...")}" oninput="app.runGlobalSearch()"
                             class="w-full bg-ui-900 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 outline-none focus:border-brand-500" autocomplete="off">
@@ -32556,28 +36018,28 @@ generateFreeAgents() {
         });
         const val = (f) => this._mktF[f];
 
-        const row = (field, opts) => `
-            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+        // Une seule ligne (retour joueur : l'en-tête mangeait l'écran avant les joueurs).
+        const row = (field, opts, ic) => `
+            <div class="mkf-grp">${ic ? `<span class="mkf-ic">${ic}</span>` : ''}
                 ${opts.map(([v, lbl, col]) => {
                     const on = String(val(field)) === String(v);
                     return `<button onclick="app.setMarketFilter('${field}','${v}')"
-                        class="shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wide transition-all ${on
+                        class="mkf-chip ${on
                             ? (col || 'bg-brand-500 text-white') : 'bg-ui-900 text-slate-500 hover:text-white'}">${lbl}</button>`;
                 }).join('')}
             </div>`;
 
         bar.innerHTML = `
-            <div class="panel-glass rounded-xl border border-white/5 p-3 mb-4 flex flex-col gap-2">
-                ${row('pos', [['ALL', t('Tous postes')],
+            <div class="mkf-bar no-scrollbar">
+                ${row('pos', [['ALL', t('Tous')],
                               ['GB', 'GB', 'bg-amber-500 text-white'],
                               ['DEF', 'DEF', 'bg-blue-500 text-white'],
                               ['MIL', 'MIL', 'bg-emerald-500 text-white'],
                               ['ATT', 'ATT', 'bg-rose-500 text-white']])}
-                ${row('price', [['999999999', t('Tous prix')], ['1000000', '≤ 1M'], ['5000000', '≤ 5M'], ['12000000', '≤ 12M']])}
-                ${row('ovr', [['0', t('Tout niveau')], ['70', '70+'], ['75', '75+'], ['80', '80+']])}
-                <button onclick="app.generateFreeAgents(); app.applyMarketFilters();"
-                    class="flex items-center justify-center gap-2 py-2 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500 hover:text-white text-[10px] font-bold uppercase tracking-widest transition-colors">
-                    ${icon('renew', 'w-3.5 h-3.5')} ${t('Rafraîchir les agents libres')}
+                ${row('price', [['999999999', t('Tous')], ['1000000', '≤ 1M'], ['5000000', '≤ 5M'], ['12000000', '≤ 12M']], icon('coin', 'w-3.5 h-3.5'))}
+                ${row('ovr', [['0', t('Tous')], ['70', '70+'], ['75', '75+'], ['80', '80+']], icon('medal', 'w-3.5 h-3.5'))}
+                <button type="button" class="mkf-refresh" onclick="app.generateFreeAgents(); app.applyMarketFilters();" title="${t('Rafraîchir les agents libres')}">
+                    ${icon('renew', 'w-3.5 h-3.5')}<span>${t('Agents libres')}</span>
                 </button>
             </div>
             <select id="filter-pos" class="hidden">${['ALL','GB','DEF','MIL','ATT'].map(v => `<option value="${v}" ${v === val('pos') ? 'selected' : ''}></option>`).join('')}</select>
@@ -32730,7 +36192,7 @@ generateFreeAgents() {
         const attrs = this.computeManagerAttributes();
         const stars = this.managerStarRating();
         const starsHTML = Array.from({ length: 5 }, (_, i) => i < stars
-            ? `<span class="text-yellow-400">★</span>` : `<span class="text-slate-700">★</span>`).join('');
+            ? `<span class="text-yellow-400">${icon('starFill','w-3.5 h-3.5')}</span>` : `<span class="text-slate-700">${icon('starFill','w-3.5 h-3.5')}</span>`).join('');
 
         const attrRow = (label, val, iconName) => `
             <div class="flex items-center gap-3">
@@ -32913,7 +36375,7 @@ generateFreeAgents() {
             <div class="panel-glass rounded-2xl p-5 border border-white/10 mb-4">
                 <div class="sec-head"><span>${t('Langue')}</span></div>
                 <div class="grid grid-cols-3 gap-2">
-                    ${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([code, label]) => `
+                    ${LANG_AVAILABLE.map(([code, label]) => `
                         <button onclick="app.setLanguage('${code}')"
                             class="py-2.5 rounded-xl text-xs font-bold transition-colors ${(this.lang || 'fr') === code
                                 ? 'bg-brand-500 text-white' : 'bg-ui-900 text-slate-400 hover:bg-white/5'}">
@@ -32974,6 +36436,14 @@ generateFreeAgents() {
                         </button>
                     </div>`;
                 })()}
+            </div>
+
+            <!-- CRÉDITS DES ANIMATIONS — la licence Creative Commons du pack japonais exige ce crédit. -->
+            <div class="panel-glass rounded-2xl p-5 mb-4">
+                <div class="sec-head"><span>${t('Crédits des animations')}</span></div>
+                <p class="text-[10px] text-slate-400 leading-relaxed">${t('Mouvements des joueurs captés sur de vrais athlètes :')}</p>
+                <p class="text-[10px] text-slate-500 leading-relaxed mt-1">This motion capture data is licensed by mocapdata.com, Eyes, JAPAN Co. Ltd. under the Creative Commons Attribution 2.1 Japan License (CC BY-SA 2.1 JP). http://mocapdata.com/</p>
+                <p class="text-[10px] text-slate-500 leading-relaxed mt-1">CMU Graphics Lab Motion Capture Database — mocap.cs.cmu.edu (NSF EIA-0196217). Mixamo — Adobe.</p>
             </div>
 
             <!-- SAUVEGARDE — la section manquait : le moteur de sauvegarde
@@ -33047,8 +36517,7 @@ generateFreeAgents() {
 
         this.showConfirm(
             `Rejoindre ${newClub.name} (${newLeague.name}) ?\n\n` +
-            `Vous quitterez ${this.userClubName}, qui repassera sous contrôle de l'IA avec son effectif actuel. ` +
-            `Votre staff et votre académie restent à l'ancien club — vous repartez de zéro sur ces points.`,
+            tf("Vous quitterez {club}, qui repassera sous contrôle de l'IA avec son effectif actuel. Votre staff et votre académie restent à l'ancien club — vous repartez de zéro sur ces points.", { club: this.userClubName }),
             () => {
                 const oldClub = this.getMyClub();
                 if (oldClub) {
@@ -33069,6 +36538,7 @@ generateFreeAgents() {
                 this.academy = [];
                 this.academyLevel = 1;
                 this.teamChemistry = 60;
+                this.stadiumBonus = 0; this.stadiumExpansions = 0; this.stadiumAskSeason = 0; this.sellOuts = 0;   // les tribunes construites restent à l'ancien club
                 this.userSquad.forEach(p => { p.gamesForClub = 20; p.benchStreak = 0; p.frustration = 0; p.egoStatus = 'ok'; p.wantsTransfer = false; });
 
                 this.manager.cv.push({ clubName: newClub.name, leagueId: m.leagueId, seasonStart: this.currentSeason || 1, seasonEnd: null });
@@ -33080,7 +36550,7 @@ generateFreeAgents() {
                 this.renderTacticsView();
                 this.renderMarket();
                 this.switchView('dashboard');
-                this.showNotification(`Bienvenue à ${newClub.name} !`);
+                this.showNotification(tf('Bienvenue à {club} !', { club: newClub.name }));
                 this.saveGame();
             },
             { okLabel: 'Signer', cancelLabel: 'Rester' }

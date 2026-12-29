@@ -11,6 +11,10 @@
 (function () {
     'use strict';
     const tr = (s) => { try { return typeof t === 'function' ? t(s) : s; } catch (e) { return s; } };
+    // Écran de chargement commun des cinématiques (intro, trophée, scènes de carrière) — style dans sm-shell.css
+    const smiLoad = (label) => `<div class="smi-load"><div class="smi-ld-tag">${tr('Cinématique')}</div><div class="smi-ld-mark">AECM<em>26</em></div>`
+        + `<div class="smi-ld-bar"><i></i></div><div class="smi-ld-txt">${tr(label || 'Préparation de la scène')}</div></div>`;
+    window.smiLoadHTML = smiLoad;
 
     function setLand() {
         const land = window.innerWidth > window.innerHeight && window.innerWidth >= 600;
@@ -28,7 +32,7 @@
         tactics: 'M21 3H3C2 3 1 4 1 5V19C1 20 2 21 3 21H21C22 21 23 20 23 19V5C23 4 22 3 21 3M21 19H3V5H21V19M7 11C5.9 11 5 11.9 5 13S5.9 15 7 15 9 14.1 9 13 8.1 11 7 11M11 7C9.9 7 9 7.9 9 9S9.9 11 11 11 13 10.1 13 9 12.1 7 11 7M15 11C13.9 11 13 11.9 13 13S13.9 15 15 15 17 14.1 17 13 16.1 11 15 11M19 7C17.9 7 17 7.9 17 9S17.9 11 19 11 21 10.1 21 9 20.1 7 19 7Z',
         squad: 'M21.9 7.4L16 3H8L2.1 7.4C1.6 7.8 1.4 8.5 1.7 9.1L3.6 13.5C3.8 14 4.5 14.2 5 13.9L8 11.8V20C8 20.6 8.4 21 9 21H15C15.6 21 16 20.6 16 20V11.8L19 13.9C19.5 14.3 20.2 14.1 20.4 13.5L22.3 9.1C22.6 8.5 22.4 7.8 21.9 7.4Z',
         training: 'M12,2L16,8H13V14H11V8H8L12,2M4,16H20V18H4V16M2,20H22V22H2V20Z',
-        market: 'M3,6H21V8H3V6M5,10H19L18,20H6L5,10M9,12V18H11V12H9M13,12V18H15V12H13M8,2H16V4H8V2Z',
+        market: 'M21,9L17,5V8H10V10H17V13M7,11L3,15L7,19V16H14V14H7V11Z',
         manager: 'M12 12C14.21 12 16 10.21 16 8C16 5.79 14.21 4 12 4C9.79 4 8 5.79 8 8C8 10.21 9.79 12 12 12M12 14C9.33 14 4 15.34 4 18V20H20V18C20 15.34 14.67 14 12 14Z',
         standings: 'M7,13H21V11H7M7,19H21V17H7M7,7H21V5H7M2,11H3.8L2,13.1V14H5V13H3.2L5,10.9V10H2M3,8H4V4H2V5H3M2,17H4V17.5H3V18.5H4V19H2V20H5V16H2V17Z',
         caf: 'M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4.5L14.4,6.2L13.5,9H10.5L9.6,6.2L12,4.5M6,8.5L8.5,9.5L9.3,12.3L7.5,14.6L4.6,14A7.6,7.6 0 0,1 6,8.5M18,8.5A7.6,7.6 0 0,1 19.4,14L16.5,14.6L14.7,12.3L15.5,9.5L18,8.5M10.4,14.5H13.6L15,17.6L12,19.5L9,17.6L10.4,14.5Z',
@@ -41,12 +45,23 @@
         settings: 'M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97L21.54,14.63C21.73,14.78 21.78,15.05 21.66,15.27L19.66,18.73C19.54,18.95 19.27,19.03 19.05,18.95L16.56,17.94C16.04,18.34 15.5,18.67 14.87,18.93L14.5,21.58C14.46,21.82 14.25,22 14,22H10C9.75,22 9.54,21.82 9.5,21.58L9.13,18.93C8.5,18.68 7.96,18.34 7.44,17.94L4.95,18.95C4.73,19.03 4.46,18.95 4.34,18.73L2.34,15.27C2.22,15.05 2.27,14.78 2.46,14.63L4.57,12.97L4.5,12L4.57,11L2.46,9.37C2.27,9.22 2.22,8.95 2.34,8.73L4.34,5.27C4.46,5.05 4.73,4.96 4.95,5.05L7.44,6.05C7.96,5.66 8.5,5.32 9.13,5.07L9.5,2.42C9.54,2.18 9.75,2 10,2H14C14.25,2 14.46,2.18 14.5,2.42L14.87,5.07C15.5,5.32 16.04,5.66 16.56,6.05L19.05,5.05C19.27,4.96 19.54,5.05 19.66,5.27L21.66,8.73C21.78,8.95 21.73,9.22 21.54,9.37L19.43,11L19.5,12L19.43,12.97Z',
         office: 'M10,2H14A2,2 0 0,1 16,4V6H20A2,2 0 0,1 22,8V19A2,2 0 0,1 20,21H4A2,2 0 0,1 2,19V8A2,2 0 0,1 4,6H8V4A2,2 0 0,1 10,2M14,6V4H10V6H14Z'
     };
-    // Sections, dans l'ordre des jeux de gestion : le club au quotidien, puis les compétitions, puis les installations.
+    // Retour testeur : « trop d'onglets » (15 entrées). Le menu passe à 6 RUBRIQUES ; la
+    // rubrique ouverte déroule ses sous-écrans juste en dessous. La Messagerie passe dans
+    // la barre du haut. GROUPS reste la liste des écrans et de leurs noms (titres de page).
+    const SECTIONS = [
+        ['home',  'Accueil',      'dashboard', ['dashboard']],
+        ['team',  'Équipe',       'squad',     ['squad', 'tactics', 'training', 'academy']],
+        ['mkt',   'Mercato',      'market',    ['market']],
+        ['comp',  'Compétitions', 'standings', ['standings', 'caf']],
+        ['club',  'Club',         'campus',    ['manager', 'campus', 'staff', 'legacy']],
+        ['store', 'Boutique',     'shop',      ['shop', 'awards']]
+    ];
+    const lastIn = {};
     const GROUPS = [
-        [['dashboard', 'Accueil'], ['inbox', 'Messagerie'], ['tactics', 'Tactique'], ['squad', 'Effectif'],
+        [['dashboard', 'Accueil'], ['shop', 'Boutique'], ['awards', 'Récompenses'], ['inbox', 'Messagerie'], ['tactics', 'Tactique'], ['squad', 'Effectif'],
          ['training', 'Entraînement'], ['market', 'Mercato'], ['manager', 'Manager']],
-        [['standings', 'Compétition'], ['caf', 'Coupes africaines'], ['awards', 'Palmarès'], ['legacy', 'Héritage']],
-        [['campus', 'Campus'], ['staff', 'Encadrement'], ['academy', 'Académie'], ['shop', 'Boutique']]
+        [['standings', 'Compétition'], ['caf', 'Coupes africaines'], ['legacy', 'Héritage']],
+        [['campus', 'Campus'], ['staff', 'Encadrement'], ['academy', 'Académie']]
     ];
     const svg = (d, cls) => `<svg class="${cls || 'sm-ico'}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
     const CHEV = '<svg class="sm-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -57,11 +72,10 @@
         aside.dataset.sm = '1';
         aside.classList.add('sm-side');
         let html = `<div class="sm-side-brand">${svg(P.awards, 'sm-ico')}<b>AECM<i>26</i></b></div><nav class="sm-side-nav" aria-label="${tr('Navigation principale')}">`;
-        GROUPS.forEach((g, gi) => {
-            if (gi) html += '<div class="sm-sep"></div>';
-            g.forEach(([id, label]) => {
-                html += `<button type="button" class="sm-item p-3" data-target="${id}" onclick="app.switchView('${id}')">${svg(P[id])}<span>${tr(label)}</span>${id === 'inbox' ? '<span class="sm-badge" id="sm-inbox-badge" hidden></span>' : ''}${CHEV}</button>`;
-            });
+        const nameOf = id => (GROUPS.flat().find(g => g[0] === id) || [id, id])[1];
+        SECTIONS.forEach(([sec, label, ic, views]) => {
+            html += `<button type="button" class="sm-item sm-sec p-3" data-sec="${sec}" onclick="window.AECMShell.openSection('${sec}')">${svg(P[ic])}<span>${tr(label)}</span>${sec === 'store' ? '<span class="sm-badge sm-offer" id="sm-shop-badge" hidden>%</span>' : ''}${views.length > 1 ? CHEV : ''}</button>`;
+            if (views.length > 1) html += `<div class="sm-subs" data-subs="${sec}">${views.map(v => `<button type="button" class="sm-sub" data-sub="${v}" onclick="app.switchView('${v}')">${tr(nameOf(v))}</button>`).join('')}</div>`;
         });
         html += `</nav><div class="sm-side-foot">
             <button type="button" onclick="app.switchView('settings')" title="${tr('Paramètres')}" data-target="settings">${svg(P.settings, '')}</button>
@@ -102,6 +116,8 @@
         box.className = 'sm-only'; box.style.cssText = 'align-items:center;gap:8px;align-self:stretch;flex:0 1 auto;min-width:0';
         box.innerHTML = `
             <button type="button" class="sm-search sm-only" onclick="app.openGlobalSearch && app.openGlobalSearch()"><span>${tr('Rechercher')}</span><i><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg></i></button>
+            <button type="button" class="sm-inboxbtn sm-only" onclick="app.switchView('inbox')" title="${tr('Messagerie')}" aria-label="${tr('Messagerie')}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V6a2 2 0 00-2-2zm0 4l-8 5-8-5V6l8 5 8-5z"/></svg><span class="sm-badge" id="sm-inbox-badge" hidden></span></button>
+            <button type="button" class="sm-shopbtn sm-only" onclick="app.switchView('shop')" title="${tr('Boutique')}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 7h-3.2A3 3 0 0012 3.5 3 3 0 007.2 7H4a1 1 0 00-1 1v3h18V8a1 1 0 00-1-1zM9.5 7a1.5 1.5 0 113 0v0h-3zm3 0a1.5 1.5 0 113 0h-3zM4 13v7a1 1 0 001 1h6v-8H4zm9 8h6a1 1 0 001-1v-7h-7v8z"/></svg><span>${tr('Boutique')}</span><i id="sm-shopbtn-dot" hidden></i></button>
             <div class="sm-pills sm-only">
               <button type="button" class="sm-pill sm-only" onclick="app.switchView('shop')" title="${tr('Crédits')}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f59e0b"/><path d="M9 9h6M9 12h6M9 15h6" stroke="#7c2d12" stroke-width="1.6"/></svg><span id="sm-credits">0</span><span class="sm-plus">+</span></button>
               <button type="button" class="sm-pill sm-only" onclick="app.switchView('shop')" title="${tr('Gemmes')}"><svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="#38bdf8"/><path d="M2 9h20M9 3l3 18 3-18" stroke="#0a0e17" stroke-width=".8" fill="none"/></svg><span id="sm-gems">0</span><span class="sm-plus">+</span></button>
@@ -177,7 +193,11 @@
         const vm = document.getElementById('view-match');
         setInMatch(!!vm && !vm.classList.contains('hidden-view'));
         // l'élément actif du menu suit la vue affichée
-        document.querySelectorAll('aside.sm-side .sm-item').forEach(b => b.classList.toggle('is-active', b.dataset.target === cur));
+        const secOf = SECTIONS.find(x => x[3].includes(cur));
+        if (secOf) lastIn[secOf[0]] = cur;
+        document.querySelectorAll('aside.sm-side .sm-sec').forEach(b => { const on = !!secOf && b.dataset.sec === secOf[0]; b.classList.toggle('is-active', on); b.classList.toggle('is-open', on); });
+        document.querySelectorAll('aside.sm-side .sm-subs').forEach(d => d.classList.toggle('is-open', !!secOf && d.dataset.subs === secOf[0]));
+        document.querySelectorAll('aside.sm-side .sm-sub').forEach(b => b.classList.toggle('is-on', b.dataset.sub === cur));
     }
 
     // ---- Match en paysage : rail d'actions, bandeau du direct --------------
@@ -368,11 +388,11 @@
             let w = null; try { w = a.windowStatus(); } catch (e) {}
             return [
                 kpi('Budget transferts', money(a.budget)),
-                w ? (w.open ? kpi('Mercato', tr('Ouvert'), `${w.name} · ${w.left} ${tr('j. restants')}`, 'good')
-                            : kpi('Mercato', tr('Fermé'), `${w.name} ${tr('dans')} ${w.wait} ${tr('j.')}`, 'warn')) : '',
-                kpi('Effectif', (a.userSquad || []).length, tr('joueurs')),
-                kpi('Liste de suivi', (a.shortlist || []).length, tr('joueurs suivis')),
-                kpi('Gemmes', a.gems || 0)
+                w ? (w.open ? kpi('Mercato', `${tr('Ouvert')} · ${w.left} ${tr('j.')}`, '', 'good')
+                            : kpi('Mercato', `${tr('Fermé')} · ${w.wait} ${tr('j.')}`, '', 'warn')) : '',
+                kpi('Effectif', `${(a.userSquad || []).length}/30`),
+                // FIX : a.shortlist est une fonction — sa « longueur » valait toujours 0
+                kpi('Liste de suivi', (typeof a.shortlist === 'function' ? a.shortlist() : (a.shortlist || [])).length)
             ];
         },
         training(a) {
@@ -404,6 +424,18 @@
                 kpi('Saison', a.currentSeason || 1)
             ];
         },
+        staff(a) {
+            let n = 0, total = 0, wages = 0;
+            try {
+                total = STAFF_TYPES.length;
+                (a.userStaff || []).forEach(id => { const ty = STAFF_TYPES.find(x => x.id === id); if (!ty) return; n++; wages += staffSalary(ty, a.staffLevel(id) || 1); });
+            } catch (e) {}
+            return [
+                kpi('Budget', money(a.budget)),
+                kpi('En poste', `${n}/${total || 5}`, '', n ? 'good' : ''),
+                kpi('Salaires du staff', money(wages), tr('/ mois'))
+            ];
+        },
         campus(a) {
             let st = null; try { st = a.stadiumOf(a.userClubName); } catch (e) {}
             return [
@@ -413,11 +445,13 @@
         }
     };
     const HUB_SKIP = new Set(['dashboard', 'match', 'tactics', 'squad', 'standings']);
+    // Titre injecté pour les écrans qui n'en ont pas (voir hubify, étape 0)
+    const PAGE_TITLE = { manager: 'Manager', awards: 'Récompenses', caf: 'Coupes africaines' };
     // Onglets de hub : [id, libellé, ids des blocs affichés]
     const TABS = {
         market: [['search', 'Recherche', ['market-filter-bar', 'market-grid']],
-                 ['packs', 'Packs de joueurs', ['market-packs-panel']],
                  ['loans', 'Prêts', ['loans-panel']],
+                 ['scout', 'Recrutement', ['scout-center-panel']],
                  ['feed', 'Transferts', ['transfer-feed-panel']]]
     };
     const hubTab = {};
@@ -427,6 +461,24 @@
         if (!root.classList.contains('land') || !window.app) return;
         const view = document.getElementById('view-' + cur);
         if (!view || view.classList.contains('hidden-view') || HUB_SKIP.has(cur)) return;
+        // 0. LISSAGE : un seul modèle de titre de page partout (icône orange + titre),
+        //    toujours AU-DESSUS des chiffres clés. Les écrans sans titre en reçoivent un.
+        const isOut = x => !x.closest('.panel-glass, .card, [class*="rounded-2xl"], [class*="rounded-xl"], .vt-tile, .stf, .sm-hero');
+        let ptitle = [...view.querySelectorAll('.sm-ptitle')].find(x => x.offsetParent !== null) || [...view.querySelectorAll('h2, h3')].find(x => isOut(x) && !x.classList.contains('sm-ptitle') && x.offsetParent !== null);
+        if (!ptitle && PAGE_TITLE[cur]) {
+            const row = document.createElement('div'); row.className = 'sm-ptitle-row';
+            ptitle = document.createElement('h3'); ptitle.textContent = tr(PAGE_TITLE[cur]);
+            row.appendChild(ptitle); view.insertBefore(row, view.firstChild);
+        }
+        if (ptitle && !ptitle.classList.contains('sm-ptitle')) {
+            ptitle.classList.add('sm-ptitle');
+            const old = ptitle.querySelector('svg'); if (old) old.remove();
+            const prev = ptitle.previousElementSibling; if (prev && prev.tagName === 'svg') prev.remove();
+            // même nom que dans le menu (ex. « Staff technique » → « Encadrement »)
+            const nav = GROUPS.flat().find(g => g[0] === cur);
+            if (nav) ptitle.textContent = tr(nav[1]);
+            if (P[cur]) ptitle.insertAdjacentHTML('afterbegin', svg(P[cur], 'sm-ptitle-ic'));
+        }
         // 1. tuiles de chiffres clés, juste sous le titre de l'écran
         const make = HERO[cur];
         if (make) {
@@ -435,7 +487,7 @@
             if (!hero) {
                 hero = document.createElement('div'); hero.className = 'sm-hero sm-kpis';
                 // juste sous la ligne de titre de l'écran (h3), quelle que soit sa profondeur
-                const h = [...view.querySelectorAll('h3')].find(x => !x.closest('.panel-glass, .card, [class*="rounded-2xl"], [class*="rounded-xl"]'));
+                const h = view.querySelector('.sm-ptitle') || [...view.querySelectorAll('h2, h3')].find(x => !x.closest('.panel-glass, .card, [class*="rounded-2xl"], [class*="rounded-xl"]'));
                 // on remonte jusqu'à la ligne d'en-tête entière (bloc bas, hors panneau)
                 let anchor = h || null;
                 while (anchor && anchor.parentElement && anchor.parentElement !== view && anchor.parentElement.offsetHeight < 90 && !isPanel(anchor.parentElement)) anchor = anchor.parentElement;
@@ -443,6 +495,15 @@
                 else view.insertBefore(hero, view.firstChild);
             }
             if (hero.innerHTML !== html) hero.innerHTML = html;
+            // Mercato : le chiffre « Liste de suivi » ouvre la liste
+            if (cur === 'market' && !hero._follow) {
+                hero._follow = true;
+                hero.addEventListener('click', e => {
+                    const k = e.target.closest('.sm-kpi'); if (!k) return;
+                    const lab = (k.querySelector('span') || {}).textContent || '';
+                    if (lab === tr('Liste de suivi') && window.app && app.openShortlist) app.openShortlist();
+                });
+            }
         }
         // 1 bis. hub à onglets (une section à la fois, comme les hubs des jeux de football)
         const tabs = TABS[cur];
@@ -500,9 +561,14 @@
             if (typeof a.startSimulationSequence === 'function') a.startSimulationSequence();
         },
         sync, back: goBack, subCard, goalCard: showGoalCard,
+        // Rubrique du menu : rouvre le dernier sous-écran consulté (ou le premier)
+        openSection(sec) { const S = SECTIONS.find(x => x[0] === sec); if (!S || !window.app) return; app.switchView(lastIn[sec] && S[3].includes(lastIn[sec]) ? lastIn[sec] : S[3][0]); },
+        hubTab(view, tab) { hubTab[view] = tab; try { hubify(); } catch (e) {} },
         // Paramètres : cinématique de lancement
         toggleIntro() { try { localStorage.setItem('AECM_INTRO', localStorage.getItem('AECM_INTRO') === '0' ? '1' : '0'); } catch (e) {} },
-        replayIntro() { try { sessionStorage.removeItem('AECM_INTRO_DONE'); localStorage.removeItem('AECM_INTRO'); } catch (e) {} playIntro(); }
+        replayIntro() { try { sessionStorage.removeItem('AECM_INTRO_DONE'); localStorage.removeItem('AECM_INTRO'); } catch (e) {} playIntro(); },
+        // Titre remporté : la cinématique du trophée passe dès que le joueur a quitté le match
+        trophy(d) { if (d) trophyQ.push(d); }
     };
 
     // ---- Cinématique de lancement (une fois par ouverture de l'application) ----
@@ -538,7 +604,7 @@
                 const ment = { offensive: 'On attaque ! Tout le monde vers l\'avant !', defensive: 'On reste bas, on ferme les espaces !', balanced: 'Restez compacts, gardez vos distances !' };
                 const pres = { all: 'Pressez partout, ne les laissez pas respirer !', half: 'On presse à partir du rond central !', area: 'Laissez-les venir, on attend devant la surface !' };
                 const sty = { possession: 'Gardez le ballon, faites-le tourner !', direct: 'Vite vers l\'avant, cherchez la profondeur !', counter: 'On récupère et on part en contre !' };
-                coach = [ment[ut.mentality] || ment.balanced, pres[ut.pressing] || pres.half, sty[ut.style] || sty.possession];
+                coach = [ment[ut.mentality] || ment.balanced, pres[ut.pressing] || pres.half, sty[ut.style] || sty.possession].map(tr);
                 coachName = a.managerName || a.coachName || '';
             }
         } catch (e) { sim = null; }
@@ -559,36 +625,39 @@
             <div class="smi-stage"></div>
             <div class="smi-flash"></div>
             <div class="smi-bar is-top"></div><div class="smi-bar is-bot"></div>
-            <div class="smi-load"><i></i></div>
+            ${smiLoad('Le stade se prépare')}
             <div class="smi-cap smi-stadium">
                 <i class="smi-st-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5C6.5 5 2 6.8 2 9v6c0 2.2 4.5 4 10 4s10-1.8 10-4V9c0-2.2-4.5-4-10-4zm0 2c4.4 0 7.6 1.3 7.9 2-.3.7-3.5 2-7.9 2S4.4 9.7 4.1 9c.3-.7 3.5-2 7.9-2zM4 11.6c.6.3 1.3.6 2 .8V16c-1.3-.4-2-.9-2-1zm4 1.3c.6.1 1.3.2 2 .2V17l-2-.3zm4 .3c.7 0 1.4-.1 2-.2v4l-2 .1zm4-.6c.7-.2 1.4-.5 2-.8V15c0 .2-.7.6-2 1z"/></svg></i>
                 <div class="smi-st-txt">
-                    <b>${esc(d.stadium || 'Soir de match')}</b>
-                    <span>${d.capacity ? esc(Number(d.capacity).toLocaleString('fr-FR')) + ' places · ' : ''}${esc(d.comp || 'Ce soir')}</span>
+                    <b>${esc(d.stadium || tr('Soir de match'))}</b>
+                    <span>${d.capacity ? esc(Number(d.capacity).toLocaleString('fr-FR')) + ' ' + tr('places') + ' · ' : ''}${esc(d.comp || tr('Ce soir'))}</span>
                 </div>
             </div>
             <div class="smi-cap smi-teams">
-                <div class="smi-team"><span class="smi-crest">${crest(d.home)}</span><b>${esc(d.home || 'Votre club')}</b></div>
+                <div class="smi-team"><span class="smi-crest">${crest(d.home)}</span><b>${esc(d.home || tr('Votre club'))}</b></div>
                 <div class="smi-vs"><b>VS</b>${d.comp ? `<small>${esc(d.comp)}</small>` : ''}</div>
-                <div class="smi-team is-away"><b>${esc(d.away || 'Adversaire')}</b><span class="smi-crest">${crest(d.away)}</span></div>
+                <div class="smi-team is-away"><b>${esc(d.away || tr('Adversaire'))}</b><span class="smi-crest">${crest(d.away)}</span></div>
             </div>
             <div class="smi-black"></div>
-            <div class="smi-cap smi-coach"><small>${esc(d.coachName ? 'Coach ' + d.coachName : 'L\'entraîneur')}</small><b></b></div>
-            <div class="smi-cap smi-goal"><b>But !</b><span></span></div>
-            <div class="smi-cap smi-slow">Ralenti</div>
+            <div class="smi-cap smi-coach"><small>${esc(d.coachName ? 'Coach ' + d.coachName : tr("L'entraîneur"))}</small><b></b></div>
+            <div class="smi-cap smi-goal"><b>${tr('But !')}</b><span></span></div>
+            <div class="smi-cap smi-slow">${tr('Ralenti')}</div>
             <div class="smi-logo">
                 <div class="smi-mark">AECM<em>26</em></div>
                 <div class="smi-sweep"></div>
                 <div class="smi-tag">African Elite Clubs Manager</div>
             </div>
             <div class="smi-tap">Touchez pour jouer</div>
-            <button type="button" class="smi-skip">Passer <span>›</span></button>`;
+            <button type="button" class="smi-skip">Passer <span>›</span></button>
+            <button type="button" class="smi-never">${tr('Ne plus afficher')}</button>`;
         document.body.appendChild(ov);
         document.documentElement.classList.add('sm-intro-on');
         const stage = ov.querySelector('.smi-stage');
         let canTap = false;
         const close = () => { ov.classList.add('is-out'); document.documentElement.classList.remove('sm-intro-on'); setTimeout(() => ov.remove(), 700); };
         ov.querySelector('.smi-skip').onclick = e => { e.stopPropagation(); Match3D.introSkip(); };
+        // désactive la cinématique pour les prochains lancements (réactivable dans les Réglages)
+        ov.querySelector('.smi-never').onclick = e => { e.stopPropagation(); try { localStorage.setItem('AECM_INTRO', '0'); } catch (err) {} Match3D.introSkip(); };
         ov.addEventListener('click', () => { if (canTap) Match3D.introSkip(); });
         const onCue = (n, x) => {
             if (n === 'start') ov.classList.add('is-run');
@@ -610,10 +679,61 @@
         if (!ok) close();                       // pas de WebGL / chargement impossible : on passe directement au jeu
     }
 
+    // ---- Cinématique du trophée ----
+    const trophyQ = [];
+    setInterval(() => {
+        if (!trophyQ.length || document.getElementById('sm-intro') || document.documentElement.classList.contains('in-match')) return;
+        playTrophy(trophyQ.shift());
+    }, 800);
+    async function playTrophy(d) {
+        if (!window.Match3D || !Match3D.trophy) return;
+        const a = window.app || {};
+        let st = { name: '', capacity: 12000 };
+        try { if (a.userClubName && a.stadiumOf) st = a.stadiumOf(a.userClubName) || st; } catch (e) {}
+        const big = d.kind === 'wc' ? tr('Champions du monde !') : d.kind === 'league' || d.kind === 'can' ? tr('Champions !') : tr('Vainqueurs !');
+        const ov = document.createElement('div');
+        ov.id = 'sm-intro'; ov.className = 'is-trophy';
+        ov.innerHTML = `
+            <div class="smi-stage"></div>
+            <div class="smi-flash"></div>
+            <div class="smi-bar is-top"></div><div class="smi-bar is-bot"></div>
+            ${smiLoad('Préparation de la cérémonie')}
+            <div class="smi-cap smi-stadium"><small>${esc(d.title || '')}</small><b>${esc(d.club || '')}</b><span>${esc(tr('Saison'))} ${esc(String(d.season || 1))}</span></div>
+            <div class="smi-cap smt-title">
+                <span class="smi-crest">${crest(d.club)}</span>
+                <b>${esc(big)}</b><i></i>
+                <span>${esc(d.title || '')}</span>
+                <small>${esc(d.club || '')} · ${esc(tr('Saison'))} ${esc(String(d.season || 1))}</small>
+            </div>
+            <div class="smi-tap">${tr('Touchez pour continuer')}</div>
+            <button type="button" class="smi-skip">${tr('Passer')} <span>›</span></button>`;
+        document.body.appendChild(ov);
+        document.documentElement.classList.add('sm-intro-on');
+        let canTap = false;
+        const close = () => { ov.classList.add('is-out'); document.documentElement.classList.remove('sm-intro-on'); setTimeout(() => ov.remove(), 700); };
+        ov.querySelector('.smi-skip').onclick = e => { e.stopPropagation(); Match3D.introSkip(); };
+        ov.addEventListener('click', () => { if (canTap) Match3D.introSkip(); });
+        const flash = (cls) => { ov.classList.remove('is-flash', 'is-lift'); void ov.offsetWidth; ov.classList.add(cls); };
+        const onCue = (n) => {
+            if (n === 'start') ov.classList.add('is-run');
+            else if (n === 'light') flash('is-flash');
+            else if (n === 'stadium') ov.classList.add('cap-stadium');
+            else if (n === 'hold') ov.classList.remove('cap-stadium');
+            else if (n === 'lift') flash('is-lift');
+            else if (n === 'title') ov.classList.add('cap-title');
+            else if (n === 'tap') { canTap = true; ov.classList.add('cap-tap'); }
+            else if (n === 'end') close();
+        };
+        const ok = await Match3D.trophy(ov.querySelector('.smi-stage'), { home: d.club || a.userClubName, kind: d.kind, stadium: st.name, capacity: st.capacity, onCue }).catch(() => false);
+        if (!ok) close();
+    }
+
     function boot() {
         buildSide(); buildHeader(); buildMatchHud();
         // la cinématique attend que la partie soit chargée (nom du club, prochain match)
-        { let n = 0; const id = setInterval(() => { n++; const a = window.app; if ((a && a.userClubName && a.fixtures && a.fixtures.length) || n > 25) { clearInterval(id); playIntro(); } }, 120); }
+        // Tout premier lancement (aucune carrière) : pas de cinématique, on va droit au contrat pour
+        // ne pas faire attendre le chargement 3D aux nouveaux joueurs. Elle passe dès la 2e ouverture.
+        { let n = 0; const id = setInterval(() => { n++; const a = window.app; const ready = a && a.userClubName && a.fixtures && a.fixtures.length; if (ready || n > 60) { clearInterval(id); if (ready) playIntro(); } }, 120); }
         watchMain(); queueHub();
         if (!hookApp()) { const id = setInterval(() => { if (hookApp()) { clearInterval(id); sync(); } }, 200); }
         sync();

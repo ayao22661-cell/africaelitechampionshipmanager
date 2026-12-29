@@ -11,7 +11,7 @@ window.I18N_FR = {
     'nav.market': 'Mercato',
     'nav.staff': 'Encadrement',
     'nav.standings': 'Compétition',
-    'nav.awards': 'Palmarès',
+    'nav.awards': 'Récompenses',
     'nav.shop': 'Boutique',
     'nav.campus': 'Campus',
     'nav.home_mobile': 'Accueil',

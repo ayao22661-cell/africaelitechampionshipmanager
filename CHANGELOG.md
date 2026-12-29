@@ -1,3 +1,445 @@
+# Partager le jeu — version 1.0.55 (code 55) (29/12/2026)
+
+- **Pastille « Partager le jeu »** (partage26.js, nouveau) : toujours visible sur l'accueil, en bas à droite, avec le bonus du jour.
+- **Écran de partage** : image au nom du club (écusson, score ou titre), puis WhatsApp, Facebook, Instagram, TikTok ou une autre appli (GameShare.kt ; sélecteur Android si l'appli est absente).
+- **Bonus** : une journée de sponsor dans le budget (sponsorAmount(1), 150 K€ minimum), une fois par jour, dès qu'une appli est choisie. Lié au partage, jamais à une installation ni à un avis.
+- La une du journal et un titre remporté ouvrent le même écran avec leur propre image ; un titre ne le propose pas le jour où l'avis Google est demandé.
+- Liens étiquetés par réseau (utm_source) pour compter les installations dans la Play Console.
+- **Pub entre les matchs** (entracte26.js, AdsManager) : une tous les 2 matchs (joués ou passés), en quittant l'écran des notes, ou après 10 minutes de jeu sans pub, au retour à l'accueil ou après une journée simulée ; la première au 5e match au plus tôt. Jamais pour le VIP ou l'Édition Manager, ni juste après une vidéo bonus. Hors connexion : rien.
+- **Le jeu se rouvre où on l'a quitté** (reprise26.js) : même écran, avant-match et compositions compris, sans intro si l'absence dure moins de 12 h.
+- **Match interrompu** : il reprend à la même minute (score, onze, cartons, énergie, tactique). Le chrono s'arrête quand l'appli passe en arrière-plan.
+- **Page relancée pour rien** (AndroidManifest) : changer la taille du texte ou de l'affichage, la langue du téléphone ou brancher un clavier ne recharge plus le jeu.
+- **Droits TV** : un match joué connecté du coup d'envoi jusqu'au bouton « Continuer » rapporte une demi-journée de sponsor et 10 crédits, 3 fois par jour. Lié à la connexion, jamais à une pub. Rappel une fois par jour sur l'accueil quand le joueur est hors connexion.
+- Textes traduits dans les 10 langues.
+
+# Début plus court, sauvegarde sûre et déblocages — version 1.0.54 (code 54) (26/12/2026)
+
+- **Début de partie plus court** (tuto26.js) : 4 fenêtres avant le premier ballon au lieu de 8. L'effectif, le onze et « Jouez votre premier match » sont présentés après l'amical ; « pas de joystick » est dit pendant le match.
+- **Match amical de 30 minutes de jeu** au lieu de 90 (environ 3 minutes réelles), prolongé jusqu'à 44 minutes si le joueur ne mène pas.
+- **Championnat présélectionné selon le pays** (app.js, detectHomeLeague) : fuseau horaire du téléphone, puis région de la langue, puis langue. Avant : Côte d'Ivoire pour tous.
+- **Vidéos récompensées au bon moment** (ads26.js, nouveau) : sur l'écran des notes d'après-match (budget + crédits) et quand le budget manque (prime de sponsor). Mêmes montants, mêmes limites par jour, toujours volontaires.
+- **Joueurs qui s'envolaient** (match3d.js) : hauteur du bassin remise au repos pour les animations qui n'en ont pas ; le défenseur face au porteur n'utilise plus l'animation de tacle glissé.
+- **Sauvegarde sûre** (app.js, SaveStore) : deux copies datées écrites à tour de rôle (la précédente reste intacte), la plus récente est lue au lancement ; si les deux manquent, le dernier point de restauration est repris. Avant, une seule copie : appli fermée au mauvais moment, le jeu pouvait repartir d'une vieille copie. Sauvegarde aussi au passage en arrière-plan. Les sauvegardes actuelles sont reprises telles quelles.
+- **Bouton Retour d'Android** (fluide26.js, MainActivity) : ferme la fenêtre ouverte ou revient à l'écran d'avant ; il faisait sortir du jeu.
+- **Une fenêtre à la fois après un match** : résultat d'abord, puis palier, presse, bilan du mois, offre de sélection, fin de saison.
+- **Titulaire blessé, suspendu ou en sélection** : remplacé avant les compositions (il jouait quand même), avec un message.
+- **Vente d'un joueur en Europe** : le joueur vendu restait dans la sauvegarde alors que l'argent était encaissé ; l'effectif enregistré est désormais toujours celui de l'écran.
+- **Départ d'un titulaire** (vente, contrat, clause) : les autres gardent leur poste, un remplaçant du même poste prend la place ; avant, toute la liste se décalait. Plus aucun gardien disponible : la direction en recrute un.
+- Messages « Il vous manque … crédits / gemmes » et bouton « Démarrer la saison suivante » traduits dans toutes les langues.
+- « Ne plus afficher » coupe vraiment la presse et les interviews ; « Passer » est pris en compte pendant le chargement 3D ; la fin de saison montre toujours le bouton de la saison suivante ; la page du jeu se relance si Android l'arrête.
+- **Vidéos récompensées plus souvent prêtes** (AdsManager, ads26.js) : rechargées avant une heure (au-delà, Google ne paie pas), demandées de nouveau si le jeu a été lancé sans internet, boutons activés dès que la vidéo arrive. Aucun emplacement ajouté.
+- Accueil : le texte de l'offre flash n'est plus écrasé par son bouton.
+- Chrono : « FIN » du match précédent ne s'affiche plus au coup d'envoi.
+
+# Moins d'attente et match amical guidé — version 1.0.53 (code 53) (18/12/2026)
+
+- **Photos à la place de la 3D** (photos26.js) : l'intro au lancement, la présentation des recrues, le vestiaire (causerie, entretien, visite), la conférence de presse et les interviews, le tirage au sort et le bureau de l'onglet Manager affichent une photo fixe (img/photos26, 6 fichiers WebP, 205 Ko au total, tirés des mêmes scènes avec un club neutre AECM). Plus de chargement 3D : textes, réponses, « Passer » et « Ne plus afficher » inchangés. Restent en 3D : trophée, récompenses, gala, jubilé, sélection nationale, packs et roue, entrée des joueurs.
+- **Match amical guidé** (tuto26.js) : nouvelle carrière seulement, une fois par téléphone. Après le parcours d'accueil, l'adjoint règle un 4-3-3 offensif en jeu direct, étape par étape, puis un amical se joue en vrai contre le club le plus faible de la ligue (vitesse Normale). Conseils pendant le match (pas de joystick, changements possibles). La partie est sauvegardée avant le coup d'envoi et restaurée après : budget, forme, stats, moral et calendrier ne bougent pas, seule la tactique apprise reste. Victoire garantie (executeShot : l'adversaire ne marque qu'avec deux buts de retard, occasion offerte après la 70e sans avance).
+- **Avis** : après la victoire de l'amical, la fenêtre officielle Google « Noter le jeu » peut s'ouvrir (AECMReview.askSoon, mêmes limites : 3 demandes maximum, 21 jours d'écart).
+- **Équilibre** (le joueur gagnait trop souvent) : la mentalité offensive donne aussi +6 % à l'adversaire en contre et +8 % au xG de ses frappes (avant : +10 % sans contrepartie) ; le bonus défensif des coachs IA (defMod) s'applique enfin. (Un bonus capitaine + adjoint pour l'IA a été essayé puis retiré : avec lui, un club à 84 ne gagnait plus que 32 % de ses matchs.)
+- **Passer le match** (skip26.js) : bouton en haut à gauche pendant le match (écran horizontal). Même moteur en accéléré (une minute ≈ 60 ms, délais du match raccourcis d'autant), pelouse et 3D arrêtées, pas de causerie. Poids du dé du moteur physique (action 0,24, corner 0,18…) et xG des frappes × 0,8 pour garder autant d'occasions et de buts qu'un match regardé. Changements automatiques à la 60e, 70e et 78e (joueur le plus fatigué sous 70 d'énergie). Mesure finale, club à 84 contre les 19 équipes de sa ligue en aller-retour (38 matchs passés) : 23 V, 7 N, 8 D (61 %), 76 points, 64 buts marqués pour 41 encaissés.
+- **Deux carrières** (slots26.js, SaveStore) : deux emplacements de sauvegarde. La carrière 1 garde les clés d'origine (AECM_Save, AECM_Snapshots : aucune migration, rien ne bouge pour les joueurs actuels), la carrière 2 a les siennes (AECM_Save_2, AECM_Snapshots_2). Réglages > Sauvegarde affiche les deux (écusson, club, saison, date) avec « Jouer » ou « Nouvelle carrière ». Au lancement, si les deux sont occupées, on choisit sa carrière. Pendant la création d'un club dans l'emplacement libre, un bouton « ‹ Reprendre (club) » ramène à l'autre carrière. Changer d'emplacement sauvegarde puis recharge la page ; « Effacer ma partie » n'efface que la carrière active. Résumé de chaque carrière dans localStorage AECM_SlotMeta_1/2.
+- **Stabilité 3D du match** (match3d.js) : si le téléphone coupe la 3D en plein match (contexte WebGL perdu, manque de mémoire graphique), le match se termine en 2D au lieu de tout recharger pendant le jeu (rechargement qui pouvait faire planter le jeu) ; la 3D est reconstruite au match suivant, avant le coup d'envoi — ou tout de suite si le joueur touche le bouton 2D/3D (le chrono attend pendant le rechargement). Le chargement de la 3D n'est plus coupé après 45 s fixes : le chrono attend tant que le chargement avance (40 s sans progrès ou 3 min au total, puis repli 2D), au lieu de lancer le match et de voir la 3D surgir en plein jeu.
+- **Traductions** : textes de l'amical en anglais, espagnol, portugais, allemand, italien, arabe, ourdou, japonais et coréen.
+
+# Musiques — version 1.0.52 (code 52) (15/12/2026)
+
+- **Musique** : 10 nouveaux morceaux de Skyggelose (16 au total), en AAC 96 kbps. Pour tous les joueurs, chaque session commence par Berber Arena, puis Carthage Pulse, Pharaohs of the Pitch et Layali Al-Sharq ; le reste suit en ordre aléatoire.
+# Langue du téléphone — version 1.0.51 (code 51) (12/12/2026)
+
+- **Langue de départ** : une nouvelle partie prend la première langue du téléphone que le jeu gère (liste complète des langues du téléphone, dans l'ordre de préférence). Si aucune n'est gérée (swahili, bengali, haoussa, zoulou, portugais…), le jeu s'ouvre en anglais au lieu du français. Les joueurs de Tanzanie, du Kenya, du Nigeria, d'Afrique du Sud et du Bangladesh ouvraient le jeu en français et le désinstallaient. Un choix de langue déjà fait est conservé.
+- **Anciennes sauvegardes** : au chargement, si le joueur n'a jamais choisi sa langue (rien dans aecm_lang), la partie suit la langue du téléphone. Les joueurs restés en français par défaut passent dans leur langue dès la mise à jour.
+- **Rappels du coach** : 23 rappels au lieu de 5. J+1 à J+7 : deux par jour (midi et le soir) ; J+8 à J+14 : un par jour ; puis J+21 et J+30. Nouveaux messages (recruteur, entraînement, presse, classement, conseil, récompense du jour, académie) en français, anglais, arabe, portugais et espagnol. Les rappels sont reprogrammés après un redémarrage du téléphone ou une mise à jour (ReminderBootReceiver). L'autorisation est demandée après le premier match ou après 2 minutes de jeu.
+- **Création de carrière en 3 étapes** : l'écran « Nouveau Contrat » trop chargé est découpé. Étape 1 : choix de la langue, toutes les langues du jeu en gros boutons (celle du téléphone déjà sélectionnée, titre dans la langue choisie). Étape 2 : nom et allure du coach. Étape 3 : ligue, club et signature. Barre de progression et flèche retour ; sens inversé en arabe et en ourdou.
+- **Portugais** : le fichier lang-pt.js (traduction terminée mais jamais assemblée) est ajouté. Le portugais apparaît dans le choix de langue dès l'écran « Nouveau Contrat » et les téléphones en portugais (Brésil, Angola, Mozambique) ouvrent le jeu en portugais. 99 % des textes traduits ; les autres s'affichent en anglais.
+
+# Représentation et clarté — version 1.0.50 (code 50) (12/12/2026)
+
+- **Teints de peau selon la nationalité** : visages 2D, joueurs 3D (la peau est repeinte dans la texture), public (pays du club à domicile) et coach. Afrique du Nord et Égypte en teints clairs et olive, Soudan et Mauritanie en teints intermédiaires. Le bouton « Visage » de la création de carrière fait aussi varier le teint.
+- **Explications au toucher** (tips26.js) : environ 150 explications ne s'affichaient qu'au survol de la souris, donc jamais sur téléphone. Toucher un texte ou une statistique ouvre une bulle d'aide ; appui long sur un bouton.
+- **Écran Entraînement** : textes réécrits (thèmes nommés, badge de points expliqué, automatismes d'un nouveau système qui démarrent à 50, légende dans l'Effectif). Disposition inchangée.
+- **Icônes** : emoji et symboles texte remplacés par des icônes SVG (prêts, indemnité, salaire, étoiles, fermer, valider, likes, CAF, musique). Les emoji en double devant les commentaires de match, notifications, alertes et actualités sont retirés.
+- **Avis** : la fenêtre d'avis Google s'ouvre aussi après un titre ; nouvelle rubrique « Noter le jeu » dans les Paramètres.
+- **Premier lancement** : un nouveau joueur arrive directement sur le formulaire « Nouveau Contrat », sans cinématique ni chargement 3D.
+- **Icône** : nouvelle icône (coach de dos devant le tableau tactique, bandeau AECM 26).
+
+# Corrections — version 1.0.49 (code 49) (08/12/2026)
+
+- **Pressing** : plus personne ne presse ni ne tacle dans les six mètres ; quand le gardien a le ballon (sortie de but, ballon capté), les adversaires attendent hors de la surface. Fini les ballons volés au gardien et les buts tout faits qui en sortaient. La consigne « Presser leur gardien » vise les relances courtes, à la limite de la surface.
+
+# Match 3D vivant — version 1.0.45 (code 45) (03/12/2026)
+
+- **Langues** : le jeu parle maintenant plusieurs langues (Paramètres).
+- **Moteur physique du match** (modèle FGA) : l'équipe en possession progresse jusqu'à la surface selon les consignes du coach (style, mentalité, ligne, pressing, couloir, rôles) ; l'équipe qui mérite gagne (note, attributs, part de hasard), pas un style.
+- **Chutes** : on ne tombe plus que sur un tacle glissé. Le tacleur glisse vraiment vers le porteur (le clip était figé sur place : « il tombe seul »).
+- **Gardiens** : la frappe arrêtée arrive sur le gardien, qui capte le ballon et le garde jusqu'à la relance ; doubles arrêts.
+- **Conduite de balle** : le ballon roule devant le porteur, une touche toutes les deux ou trois foulées.
+- **Dribbles visibles** : roulette, crochet, feinte, petit pont et sombrero selon la note de dribble ; le ballon passe vraiment entre les jambes ou par-dessus le défenseur ; slalom pour les dribbleurs d'exception.
+- **Façons de marquer** : face-à-face (piqué ou plat du pied), centre (tête ou volée), retourné, frappe enroulée, frappe lourde, une-deux.
+- **Actions** : poteau et barre transversale, sauvetage sur la ligne, duels aériens.
+- **Coups francs directs** : la faute attend que l'attaquant soit à 20-31 m du but ; de face, le tireur frappe 8 fois sur 10.
+- **Nouvelle bibliothèque anim_extra** (Mixamo) : salto, roue, glissades, samba, prière, poings levés ; déception, contestation, applaudissements ; blessé plié de douleur ; vrai échauffement des remplaçants. Allégée pour les petits téléphones (418 Ko).
+- **Écran noir** : un fondu au noir resté bloqué rend l'image après 3,5 s.
+
+# Décors partout — version 1.0.40 (code 41) (15/11/2026)
+
+Plus aucun fond noir vide dans les scènes 3D. Personnages inchangés, aucun fichier ajouté.
+
+- **Décor de salle commun** (remise de prix, tirage de coupe, révélation de cartes, fiche 3D du joueur) : mur des partenaires au fond, murs latéraux avec bande LED orange, colonnes LED, rampe de spots avec halos et faisceaux de lumière, plafond, sol carrelé brillant.
+- **Remise de prix et tirage** : cadre autour de l'écran géant. **Cartes** : socle rond avec liseré orange.
+- **Bureau du coach** : boiseries, parquet, bureau en bois, bibliothèque remplie, plante, cadres photo, spots au plafond, murs latéraux et vue de nuit sur le stade éclairé et la ville.
+- **Salle des trophées** : mur habillé (tissu aux couleurs du club, boiseries, cadres), plafond et spots.
+- **Vestiaire** : mur du coach décoré (devise du club, horloge, fanion, calendrier, boiseries), murs latéraux carrelés avec bande du club et serviettes.
+- **Stade** : drapeaux aux couleurs des deux clubs qui s'agitent dans les tribunes.
+- Correction : plus d'erreur quand l'écusson se charge après la fermeture d'une scène.
+
+# Décors détaillés — version 1.0.39 (code 40) (15/11/2026)
+
+Inspiré des captures de référence, aux couleurs d'AECM. Les personnages 3D ne changent pas ; aucun fichier ajouté (tout est dessiné par le code).
+
+- **Vestiaire** : casiers ouverts en bois, un maillot suspendu par joueur (nom et numéro), plaque nominative au-dessus, bande aux couleurs du club, sol carrelé, spots au plafond, banc en bois.
+- **Mur des partenaires** (salle de presse, présentation des recrues) : vrais logos de sponsors avec icônes, écusson du club et AECM 26 en quinconce, reflet de lumière.
+- **Public en 3D** : journalistes et spectateurs des scènes en vraies silhouettes (épaules, cou, tête, cheveux, tenues variées) sur leurs chaises, au lieu de blocs.
+- **Salle de presse** : estrade avec liseré orange.
+- **Entraînement** : mannequins orange devant le but, piquets de slalom, ballons, mini-buts et l'entraîneur en survêtement.
+- **Stade** : panneaux publicitaires avec de vrais logos (plus nets), sièges aux couleurs du club bien visibles.
+- **Une du journal** : bandeau « VICTOIRE ! / MATCH NUL / DÉFAITE » et réactions des supporters et du conseil.
+
+# Rythme de carrière — version 1.0.38 (code 39) (15/11/2026)
+
+- **Avant le coup d'envoi** : quand quelque chose d'important attend (titulaires indisponibles ou fatigués, contrats, objectif du conseil en retard, entraînement pas revu…), le bouton « Lancer le match » ouvre d'abord un point avec ce qui reste à régler et les objectifs (conseil + hebdo). Une fois par journée : un deuxième appui lance le match.
+- **Pastille orange** sur « Lancer le match » tant qu'il reste des choses importantes à régler.
+- **Entraînement à suivre** : s'il n'est pas revu pendant 4 journées, un rappel apparaît.
+- **La une du journal** après chaque match (titre selon le résultat, homme du match), avec un bouton pour partager le gros titre.
+- **Bandeau d'actualités** qui défile sur le tableau de bord, et **transitions** entre les écrans.
+
+# Rappels du coach et nouveautés — version 1.0.36 (code 37) (23/10/2026)
+
+- **Rappels du coach, à la Duolingo** : quand tu quittes le jeu, il programme quelques rappels sur le téléphone, au ton qui monte : ton prochain adversaire (le lendemain), ton adjoint (J+2), le président qui s'impatiente (J+3), les supporters qui te réclament (J+7), ton bureau qui t'attend (J+14). Tout est local, sans serveur ; ils s'annulent dès que tu reviens.
+- **Série de jours** : chaque jour où tu joues au moins un match compte. Le rappel du lendemain te prévient pour ne pas la casser.
+- **Autorisation demandée au bon moment** : après ton premier match, jamais au premier lancement. Réglages dans Paramètres › Rappels (activer/couper, 12 h, 19 h ou 21 h, série et record).
+- **Fenêtre « Nouveautés »** : au premier lancement après une mise à jour, le jeu montre ce qui a changé. Rien à la toute première installation.
+
+# Compteur du mercato — version 1.0.35 (code 36) (19/10/2026)
+
+- **Le mercato n'affiche plus « encore -31 journée(s) »** pendant l'intersaison : le compteur compte maintenant les semaines d'intersaison restantes plus les journées d'ouverture du mercato d'été. Simple erreur d'affichage : l'ouverture du mercato et les transferts fonctionnaient déjà normalement.
+
+# Pieds bien posés sur la pelouse — version 1.0.34 (code 35) (19/10/2026)
+
+- **Fini la course sur la pointe des pieds** : le squelette des gestes japonais (dribbles, feintes, passes, jongles) n'a pas d'orteils, et son pied pointait vers le sol. La direction du pied est maintenant reconstruite à partir de la rotation de la cheville.
+- **Fini les pieds sous la pelouse ou au-dessus** : les nouvelles courses, sprints, arrêts et feintes n'avaient pas de mouvement vertical du bassin, si bien que les pieds flottaient jusqu'à 19 cm ou s'enfonçaient pendant les fondus. Chaque animation abaisse maintenant le corps de la bonne hauteur, mesurée sur ses appuis et vérifiée en match.
+
+# Logos animés au démarrage — version 1.0.33 (code 34) (18/10/2026)
+
+- **Kweni Studio** : le K entre en tournant, un reflet orange le balaie, « KWENI » se dévoile de gauche à droite, puis « STUDIO » et « présente ».
+- **AECM 26** : le contour du blason se dessine, le blason s'allume, « AECM » puis « 26 » apparaissent, un reflet le traverse et la devise se resserre.
+- Animations en CSS pur : elles restent fluides pendant le chargement du jeu, même sur un téléphone modeste. Environ 5,5 s, une touche passe.
+
+# Logos au démarrage — version 1.0.32 (code 33) (18/10/2026)
+
+- **Écran de démarrage** : « Kweni Studio présente », puis le logo AECM 26, pendant que le jeu se charge (au lieu d'un écran noir). Une fois par lancement ; une touche le passe.
+- **Icône du jeu corrigée** : elle affichait « AEMC » au lieu de « AECM » (icône de l'application et icône du navigateur).
+
+# Bande originale de Skyggelose — version 1.0.31 (code 32) (18/10/2026)
+
+- **La bande originale officielle du jeu**, composée par Skyggelose : Pop Fusion, Nuts Vibes, Nuts Vibes II, Skyggepella, Afrobest, Afrotambour.
+- Lecture aléatoire avec fondu enchaîné dans les menus, et un petit bandeau « en écoute » au début de chaque morceau.
+- La musique s'efface pendant le match pour laisser place à la foule, et se met en pause quand le jeu passe en arrière-plan.
+- **Paramètres → Musique** : activer ou couper, volume, morceau suivant, et lien vers la page Spotify de l'artiste.
+- Fichiers compressés (AAC 96 kbps) : 14 Mo pour les six morceaux.
+
+# Gants du gardien vert — version 1.0.30 (code 31) (18/10/2026)
+
+- **Le gardien en vert porte enfin des gants** (gris foncé, comme le gardien violet). Il jouait mains nues.
+
+# Fin des messages en argot — version 1.0.29 (code 30) (18/10/2026)
+
+- **Retrait des messages de supporters en argot** (nouchi, wolof, camfranglais, pidgin, lingala, darija…) après les matchs. Les messages déjà publiés disparaissent aussi des anciennes sauvegardes.
+
+# Le ballon réagit aux pieds — version 1.0.28 (code 29) (18/10/2026)
+
+- **Le ballon n'est plus collé au sol pendant les gestes** : pendant une conduite serrée, une feinte, une talonnade, un jongle ou un contrôle, il a sa propre physique (gravité, rebond, roulement) et rebondit sur le membre qui le touche (pointe, cou-de-pied, talon, genou, tête), d'après la position réelle du corps animé.
+- Quand le joueur lève le pied sous le ballon, il le soulève (jongles jusqu'à 1,3 m au plus) ; la talonnade le fait passer devant lui.
+- Une aide discrète ramène le ballon dans les pieds entre deux touches : il ne s'échappe jamais à plus de 1,6 m du porteur.
+
+# Vrais dribbles de footballeur — version 1.0.27 (code 28) (18/10/2026)
+
+- **56 gestes captés sur un vrai footballeur japonais** (pack libre de mocapdata.com, Eyes JAPAN) : la recherche a couvert le français, l'anglais, l'espagnol, le portugais, l'italien, l'allemand, le japonais, le chinois et le coréen.
+- **Conduite de balle serrée** : à faible allure, le porteur enchaîne de vraies touches de balle (24 séquences différentes), puis passe au dribble en course quand il accélère.
+- **Face à un défenseur** : feintes de corps captées sur le joueur japonais, crochets, et parfois une talonnade.
+- **Passes intérieur et extérieur du pied, contrôles orientés, frappes après dribble ou après contrôle, volées, tête**, feinte de course sur penalty, coup franc, jongles pendant les arrêts de jeu.
+- **Crédits** : nouvelle rubrique « Crédits des animations » dans les Paramètres (exigée par la licence Creative Commons).
+
+# Vraies actions de jeu : courses, dribbles, feintes — version 1.0.26 (code 27) (18/10/2026)
+
+- **73 nouvelles animations captées sur de vrais joueurs** (Mixamo et la base libre de l'université Carnegie Mellon), gratuites et autorisées dans un jeu vendu.
+- **Changements de vitesse** : au-delà du trot, les joueurs passent à une vraie course puis à un sprint (bras, foulée et buste de sprinteur), chacun avec sa propre foulée. Coup de frein brutal : arrêt net.
+- **Le porteur conduit le ballon** balle au pied. Sur un crochet ou face à un défenseur, il tente une feinte de corps, un crochet court ou une roulette.
+- **Demi-tours en pleine course**, contrôle de la poitrine, piqué en course, nouvelles frappes, porteur qui trébuche sur un tacle, nouvelles célébrations.
+- Bibliothèque légère (1,1 Mo), chargée avec le match.
+
+# Gestes réels uniquement, célébrations partout — version 1.0.25 (code 26) (18/10/2026)
+
+- **Fin des poses fabriquées** (applaudissements, bras levés, mains sur la tête) dont les bras traversaient le corps. Partout, on utilise désormais les animations existantes : gestes de joie, de dépit, de colère, hochements de tête (banc, vestiaire, cinématique du trophée, jubilé, statue de la salle des trophées). Seule la position assise reste.
+- **Plus d'animations violentes** : le joueur expulsé ne se bat plus (il conteste d'un geste de dépit), la victime d'un tacle et le blessé font une vraie chute de football puis se relèvent.
+- **Les buts se fêtent partout** : le buteur ne reste plus là où il a frappé. Il court au poteau de corner, devant ses supporters derrière le but, vers la caméra ou vers son banc (ou glisse sur place), ses coéquipiers le rejoignent, et il lance sa célébration une fois arrivé.
+
+# Correctif : le match bloqué après une scène 3D — version 1.0.24 (code 25) (17/10/2026)
+
+- **Mi-temps** : après la causerie dans le vestiaire 3D, le match restait bloqué. La suite du jeu repartait 0,2 s après la fin de la scène, alors que la 3D ne rendait l'état du match qu'au bout de 0,45 s : le match reprenait sur la scène du vestiaire, encore en place.
+- **Même défaut ailleurs, corrigé partout** : soirée de gala avant le coup d'envoi (le match démarrait sur la scène de gala), conférence de presse et interviews, présentation des recrues, gala des trophées, joueur du mois, entraînement, jubilé, tirage, packs, résumé de la sélection. La suite attend désormais que la scène ait tout rendu.
+- **Sécurité en plus** : si une scène 3D s'ouvre alors que la 3D du match tourne encore, elle la met en pause puis la relance.
+
+# Courses plus fluides — version 1.0.23 (code 24) (17/10/2026)
+
+- **Même pas en changeant de direction** : en passant d'une course avant à une diagonale, une course arrière ou un pas chassé, la nouvelle animation reprend au même appui (phase du pied mesurée sur chaque clip). Avant, elle repartait d'un instant au hasard et les pieds « sautaient ».
+- **Petits pas aux faibles vitesses** : un joueur qui se replace lentement raccourcit sa foulée au lieu de jouer une course au ralenti dont les pieds glissaient sur la pelouse (aucune animation de marche n'existe dans les bibliothèques).
+- Fondus de transition un peu plus longs entre les allures.
+
+# Numéros de maillot — version 1.0.22 (code 23) (17/10/2026)
+
+- Chaque joueur a un numéro unique dans son club (1 à 99), attribué selon le poste : gardien titulaire 1, défenseurs 2 à 5, milieux 6, 8, 10, attaquants 9, 11, 7… Tous les clubs sont numérotés, les carrières en cours aussi.
+- **Visible partout** : dans l'effectif, sur la fiche du joueur, dans les compositions d'avant-match, sur les pions du terrain 2D, et **dans le dos des joueurs en 3D** (blanc sur maillot foncé, foncé sur maillot clair ; il suit l'inclinaison du buste).
+- **Changer de numéro** : depuis la fiche d'un de vos joueurs ; si le numéro est déjà porté, les deux joueurs échangent.
+- Le maillot de la recrue présentée et les maillots retirés de la salle des trophées portent le vrai numéro.
+
+# La carrière en 3D — version 1.0.21 (code 22) (17/10/2026)
+
+Onze moments passent en 3D. Aucun fichier en plus : mêmes modèles, animations et stade que le match. Chaque scène se charge à l'affichage puis libère tout ; « Passer » et « Ne plus afficher » partout, et les fenêtres classiques restent en secours.
+- **Présentation des recrues** : la recrue (achat, prêt, promotion de l'académie) pose devant le mur des partenaires avec le maillot du club à son nom, sous les flashs.
+- **Vestiaire** : causerie de mi-temps et entretiens individuels joués dans le vestiaire (casiers aux couleurs du club, tableau tactique) : le coach parle avec ses gestes, les joueurs réagissent. La visite du vestiaire montre le moral du groupe.
+- **Gala des trophées** : chaque lauréat traverse l'estrade et brandit son trophée devant le public et l'écran géant.
+- **Joueur du mois** (nouveau) : la meilleure moyenne de notes de votre effectif sur le mois, sur la même estrade, avant le bilan financier. Petit bonus de moral.
+- **Fiche joueur** : bouton « 3D » pour voir le joueur dans son maillot, qu'on fait tourner au doigt.
+- **Entraînement** : bouton « Voir la séance en 3D » : frappes au but avec le gardien, circulation de balle ou sprints selon le thème du jour.
+- **Jubilé** : haie d'honneur des coéquipiers, la légende salue le stade, feux d'artifice.
+- **Tirage au sort** des coupes : boules tirées des deux urnes, écussons, tableau des affiches.
+- **Bureau du manager** : votre coach en 3D dans son bureau (baie vitrée sur le stade, fanion, trophées gagnés sur l'étagère).
+- **Packs et roue** : les cartes se retournent une à une en 3D.
+- **Matchs de la sélection** : résumé 3D des buts et des occasions, avec le score qui défile.
+
+# Presse et interviews en 3D, soirées de gala — version 1.0.20 (code 21) (17/10/2026)
+
+- **Interviews et conférences de presse en 3D après chaque match** (remplacent les fenêtres classiques) : le coach au pupitre devant le mur des partenaires du club, ou le joueur interviewé dans son maillot face au micro, les journalistes de dos, les flashs. La question s'affiche, vous choisissez votre réponse, puis la caméra passe en gros plan pendant que le coach (ou le joueur) parle avec le geste qui va avec. Mêmes questions et mêmes effets qu'avant.
+- **Grands matchs** : derby (deux clubs de la même ville, ou rival historique), bête noire, choc au sommet, demi-finale, finale, soirée CAF.
+  - **La veille, conférence de presse** : la question dépend du match, trois réponses — respect (le groupe reste concentré), provoquer (moral en hausse, mais une défaite coûte des supporters et la confiance du conseil), mettre la pression sur l'arbitre (les supporters aiment, une défaite vaut une amende de la ligue).
+  - **Avant le coup d'envoi, la soirée de gala** : vue du stade avec le tifo et les fumigènes, les deux équipes alignées au rond central, travelling sur les visages, les hommes clés, puis le titre (« DERBY D'ABIDJAN », « FINALE »…) avec le bilan des confrontations.
+- Boutons « Passer » et « Ne plus afficher » partout.
+
+# Clubs 100 % inventés et vrai mode clair — version 1.0.19 (code 20) (17/10/2026)
+
+- **Plus aucun nom de club réel** : les 400 clubs des 20 championnats portent des noms inventés (une ville ou un quartier + un surnom local : Abidjan Lagune FC, Casablanca Corniche, Soweto Kings, Cairo Citadel FC…). Les rumeurs du mercato citent aussi ces clubs. Les carrières en cours sont converties automatiquement au chargement (classements, calendrier, historique, messages).
+- **Mode clair complet** : avant, il ne couvrait que les éléments de base ; l'habillage du jeu et les écrans dessinés par le code restaient sombres. Désormais tout passe en clair (fonds, textes, cartes, fenêtres, badges), aux couleurs de la charte, l'orange et les couleurs d'état restant identiques. Les cinématiques et la salle des trophées restent sombres.
+
+# Mondial, binationaux, salle des trophées, tifos et légendes — version 1.0.18 (code 19) (17/10/2026)
+
+- **Coupe du monde** (avec la sélection) : éliminatoires de la zone Afrique pendant les fenêtres internationales des saisons impaires (poule de 5, 4 journées, le premier est qualifié), puis le Mondial à la fin des saisons 3, 7, 11… : 32 nations, 8 poules, puis huitièmes, quarts, demies et finale, avec votre plan de jeu. Nouvel onglet « Mondial » dans la sélection. Titre mondial = cinématique du trophée (coupe à globe).
+- **Binationaux** : nouvel onglet dans la sélection. Des joueurs nés en Europe peuvent choisir votre pays ou leur pays de naissance. Un geste par joueur et par journée : l'appeler, lui promettre du temps de jeu (à tenir : convoquez-le), rencontrer sa famille (25 k). À 75 d'intérêt, il choisit votre sélection ; trop tiède, l'autre fédération le prend.
+- **Salle des trophées en 3D** (Palmarès › Salle des trophées) : chaque titre sur son socle éclairé, avec une coupe différente par compétition, les maillots retirés au mur et les statues en bronze des légendes. Glisser ou ‹ › pour passer d'une vitrine à l'autre.
+- **Supporters dans leur langue** : après chaque match, des messages en nouchi, wolof, camfranglais, pidgin, lingala, darija… selon le pays du championnat.
+- **Tifo des ultras** : pour les grands matchs à domicile (derbys, coupes, CAF), choisissez le tifo dans le rapport d'avant-match (écusson géant, couleurs du club, message, étoiles des titres). Il couvre la tribune principale au coup d'envoi et se relève à chaque but. Il est aussi visible dans le stade 3D du Campus.
+- **Hommage aux légendes** : quand un joueur avec au moins 4 saisons au club raccroche, jubilé (recette), maillot retiré et/ou statue (coût), exposés dans la salle des trophées.
+
+# Le capitaine tient vraiment la coupe — version 1.0.17 (code 18) (16/10/2026)
+
+- Retour : « le trophée flotte en l'air ». Les bras du capitaine sont maintenant calculés pour que ses mains tombent exactement sur la coupe : une main sur chaque anse, à hauteur de poitrine (visage visible), puis les deux mains sous le socle quand il la brandit au-dessus de sa tête. La coupe suit ses mains à chaque image.
+
+# Cinématique des trophées — version 1.0.16 (code 17) (16/10/2026)
+
+- **Chaque titre remporté a sa cinématique 3D** : championnat, Coupe nationale, Supercoupe, Coupe de la Confédération, Ligue Elite Africaine et CAN avec la sélection. Elle se lance dès que vous quittez le match.
+- Stade de nuit, projecteurs qui s'allument, drone qui plonge vers un grand podium où se tient toute l'équipe. Le capitaine tient la coupe, puis la soulève au-dessus de sa tête : flash, confettis aux couleurs du club, feux d'artifice, le stade bondit. Les coéquipiers sautent, dansent ou applaudissent, l'entraîneur exulte, puis la grue s'élève sur « Champions ! » ou « Vainqueurs ! », avec le nom du trophée et la saison.
+- Bouton « Passer », ou touchez l'écran à la fin pour continuer.
+
+# Buts, ralentis et entraîneurs vivants — version 1.0.15 (code 16) (16/10/2026)
+
+- **Ralenti réparé** : il montrait la fin de la célébration au lieu de l'action, et finissait sur un ballon figé en l'air. La séquence enregistrée reste désormais figée dès que le ballon entre, jusqu'au début du ralenti : il montre les 5 dernières secondes avant le but (au lieu de 4).
+- **Enregistrer un but** : bouton « Enregistrer le but » pendant le ralenti. Le ralenti repart du début et il est filmé avec un bandeau AECM 26 (équipes, score, minute). Sur Android 10 et plus, la vidéo part directement dans la galerie (Films › AECM 26), prête à partager ; avant Android 10, un sélecteur de fichiers s'ouvre.
+- **Entraîneurs vivants** : 19 nouveaux gestes (parler, montrer, valider de la tête, s'énerver, faire un geste de dépit, soupirer de soulagement, changer d'appui…). Au bord du terrain : consignes régulières, tête secouée après une occasion ratée, soulagement après une occasion adverse, joie puis consignes après un but, colère ou dépit puis recadrage après un but encaissé.
+- **Célébration plus longue** : la réalisation des buts dure désormais 4 à 9 s selon le match, avec plus de temps sur les deux entraîneurs.
+- **Cinématique d'avant-match** : joueurs en modèles détaillés (comme en match), l'entraîneur parle et montre pendant ses consignes, exulte au but. Nouveau bouton « Ne plus afficher » directement dans la cinématique (réactivable dans les Réglages).
+
+# Ralentis fidèles — version 1.0.14 (code 15) (13/10/2026)
+
+Retour : « les ralentis des buts sur corner, tête, reprise de volée sont différents au ralenti ».
+- Le ralenti ne retenait qu'« il y a eu un tir » et rejouait toujours la même frappe du pied : une tête, une reprise de volée ou un ciseau devenaient une frappe banale, le centre du corner, les contrôles et le plongeon du gardien disparaissaient.
+- Désormais, chaque geste joué en direct (centre, tête, volée, ciseau, contrôle, tacle, plongeon, regard vers le but…) est enregistré avec son instant et rejoué à l'identique, au ralenti.
+- Les gestes durent le bon temps au ralenti (ils ne sont plus coupés au milieu).
+
+# Plans rapprochés sur les buts — version 1.0.13 (code 14) (13/10/2026)
+
+Entre le but et le ralenti, la 3D réalise désormais la célébration comme à la télévision (bandes noires cinéma, coupes franches, lent travelling circulaire), avec un montage qui dépend du match :
+- **But « normal »** : gros plan sur le buteur qui célèbre (le public en arrière-plan), puis son entraîneur qui exulte devant le banc.
+- **But décisif** (égalisation ou but qui donne l'avantage après la 60e, tout but après la 80e) : plan plus long sur le buteur, plan large quand les coéquipiers le rejoignent, l'entraîneur qui exulte, puis l'entraîneur adverse, mains sur la tête.
+- **Large avance** (3 buts d'écart ou plus) : un simple plan court sur le buteur — c'est la routine.
+- **But encaissé par votre équipe** : le buteur adverse, puis votre entraîneur dépité.
+- Le ralenti suit la réalisation et montre toujours l'action du but (la célébration n'est pas enregistrée dans le ralenti). Pas de plans rapprochés pendant les tirs au but.
+
+# Agrandissement du stade verrouillé — version 1.0.12 (code 13) (13/10/2026)
+
+Retour : « on peut demander autant de fois qu'on veut au conseil d'agrandir le stade, c'est un vrai cheat code ». Un grand club à guichets fermés pouvait redemander tous les 3 matchs : +4 000 places gratuites à chaque fois, sans fin.
+- **3 agrandissements au plus** par club (+12 000 places), **plafond de 60 000 places**.
+- **Un seul par saison** (les travaux prennent du temps).
+- **Le club paie sa part** : 500 k€, puis 900 k€, puis 1,4 M€, pris sur le budget.
+- **De plus en plus exigeant** : 65 / 72 / 80 de confiance et 3 / 6 / 10 guichets fermés.
+- Changer de club : les tribunes construites restent à l'ancien stade (elles suivaient l'entraîneur).
+- Anciennes sauvegardes : les agrandissements déjà obtenus sont comptés.
+
+# Version 1.0.11 (code 12) (12/10/2026)
+
+- Nouvelle version pour la Play Console (aucun changement de contenu par rapport à 1.0.10).
+
+# Public réaliste — version 1.0.10 (code 11) (12/10/2026)
+
+- **Spectateurs dessinés** : chaque supporter est une vraie silhouette (épaules, cou, tête ombrée, cheveux ou casquette), au lieu d'un rectangle de couleur surmonté d'un rond.
+- **Tenues crédibles** : surtout les couleurs du club, puis des tons neutres (blanc, noir, gris, jean…) — fini les « confettis » de couleurs vives tirées au hasard.
+- **Vie dans les tribunes** : spectateurs debout, bras levés, écharpes tendues ; un bloc d'ultras debout, aux couleurs du club, derrière sa banderole (tribunes bien remplies).
+- **Profondeur** : les rangs de devant masquent le bas des corps derrière eux ; sièges vides visibles selon l'affluence ; léger grain.
+- Même coût en mémoire qu'avant (textures de même taille), dessinées une seule fois au chargement du stade.
+
+# Gameplay 3D plus vivant — version 1.0.9 (code 10) (12/10/2026)
+
+Retour : « le gameplay en 3D est trop archaïque » (ballon, mouvements, actions).
+- **Trajectoires du ballon** (moteur, aussi visible en 2D) : une passe au sol part vite puis ralentit en roulant ; un ballon long est freiné par l'air, monte plus haut (jusqu'à ~6 m) et retombe plus raide ; les frappes ont de l'effet (courbe brossée ou extérieur du pied), les coups francs sont bien enroulés. Mêmes durées et mêmes points d'arrivée qu'avant : le résultat des actions ne change pas.
+- **Le ballon ne change plus de direction en l'air sans contact** (retour testeur) : il visait le pied du receveur recalculé à chaque image et le suivait comme un missile ; une interception le faisait aller au point de coupe puis repartir vers le défenseur ; un receveur venu au-devant voyait le ballon le dépasser puis revenir. Désormais : visée figée au départ (là où le joueur sera à l'arrivée), correction douce et progressive, interception directe vers le défenseur, passe reçue dès que le ballon touche le joueur. Mesuré sur 24 matchs simulés : ~24 virages en vol par lot de 8 matchs avant, ~1 après.
+- **Rebonds** : un ballon qui retombe sans être contrôlé rebondit (amorti) au lieu de se coller au sol.
+- **Nouveau ballon** : vrai motif à 12 pentagones et 20 hexagones avec coutures, sphère plus fine, reflet ; ombre douce qui s'élargit et pâlit quand il monte ; légère traînée derrière les frappes.
+- **Conduite de balle** : le porteur pousse le ballon devant lui puis le rattrape (une touche tous les ~2,4 m) au lieu de l'avoir collé au pied.
+- **Sprint** : foulée allongée (jambes et bras) au lieu d'un trot accéléré — fini les petits pas qui glissent.
+- **Virages** : le joueur s'incline vers l'intérieur quand il change de direction en courant.
+- **Animations** : les 76 animations sont toutes branchées ; la seconde « placement de la défense » du gardien (gk_directing_2), réservée jusqu'ici à la cinématique, sert aussi en match.
+
+# Nouveaux visages 2D — version 1.0.7 (code 8) (12/10/2026)
+
+Retour : « le graphisme des personnages n'est pas trop ça ». Le générateur de visages (cartes joueurs, effectif, match, staff, manager) est refait, toujours en dessin vectoriel léger et toujours identique pour un même joueur :
+- **Volume** : teint en dégradé, joues et mâchoire ombrées, cou dans l'ombre du menton, oreilles détaillées.
+- **Vrais traits** : yeux en amande avec iris, paupières et reflet ; sourcils dessinés ; nez avec arête et narines ; lèvres en deux tons ; expression (sourire, neutre, sérieux).
+- **Teint et cheveux selon le pays** : Afrique du Nord (Maroc, Algérie, Tunisie, Égypte, Libye) vs Afrique subsaharienne, avec traits adaptés.
+- **14 coiffures** : rasé, dégradé, high-top, afro, twists, dreads, tresses, waves, crête, chauve, bouclés, chignon, raie sur le côté, plaqués… et 5 barbes (trois jours, moustache, bouc, pleine, collier).
+- **Âge** : rides du front et sillons, cheveux gris, calvitie chez les plus de 33 ans.
+- Rares accessoires (bandeau, boucle d'oreille) — jamais sur les portraits en costume du manager.
+- **Correctif « visages tout noirs »** : chaque portrait a désormais ses propres dégradés. Quand le même joueur était aussi affiché dans un écran masqué, la peau n'était plus peinte et il ne restait que les traits sur fond sombre.
+- **Teints plus lisibles** : les peaux les plus foncées sont éclaircies, avec reflets sur les pommettes et le contour du visage ; barbes pleines moins opaques.
+- **Petits portraits cadrés serré** (listes, compo, match) : tête et col seulement, le visage est ~30 % plus grand. Les grandes cartes et le manager gardent le buste.
+
+# Menu allégé — version 1.0.6 (code 7) (12/10/2026)
+
+Retour du premier testeur : « interface surchargée, trop d'onglets ».
+- **Menu de gauche : 6 rubriques au lieu de 15** — Accueil, Équipe (Effectif, Tactique, Entraînement, Académie), Mercato, Compétitions (Classement, Coupes africaines), Club (Manager, Campus, Encadrement, Héritage), Boutique (Boutique, Récompenses). La rubrique ouverte déroule ses sous-écrans juste en dessous (point orange sur l'écran affiché) et rouvre le dernier sous-écran consulté. Tout tient sur un écran, sans défiler.
+- **Messagerie** : déplacée dans la barre du haut (icône enveloppe avec le nombre de messages).
+- **Boutique** : 2 onglets au lieu de 3 — « Boutique » et « Personnaliser » (stades, maillots, tenues, célébrations, badges).
+- **Mercato** : 4 onglets au lieu de 5 — les packs de joueurs passent dans la Boutique (ils s'achètent en gemmes).
+
+# Version 1.0.5 (code 6) (11/10/2026)
+
+- Code de version 5 déjà utilisé dans la Play Console : passage en 1.0.5 (code 6).
+- Android : le cache de la WebView est vidé à chaque installation ou mise à jour, et les fichiers du jeu sont servis sans cache, pour ne plus jamais afficher d'anciens textes ou traductions après une mise à jour (la sauvegarde n'est pas touchée).
+- Traduction des libellés composés commençant par un drapeau (« 🇨🇮 Côte d'Ivoire · Titulaire »).
+
+# Traduction : recherche dans tout le code (11/10/2026)
+
+- **Analyse de tout le code** (app.js, sm-shell.js, match3d.js, index.html, commentaires exclus) pour trouver chaque texte français visible par le joueur.
+- **Phrases avec un nom ou un chiffre** (environ 70 : notifications, alertes, messages de la boîte de réception, prêts, ventes, célébrations de but, campus, boutique, fin de saison CAF, changement de club…) : elles étaient écrites en dur, donc impossibles à traduire. Elles passent maintenant par le système de traduction, avec leur version anglaise et arabe.
+- **Phrases fixes** ajoutées au dictionnaire : dialogues des joueurs, consignes criées depuis le banc dans la cinématique, messages de saison (D2, coupes), contrats, vestiaire, alerte de remise à zéro, **noms de pays** (Senegal, Morocco, Egypt, South Africa…).
+- **Bouton « Retour »** : il était traduit « Leg 2 » (match retour) en anglais. Il devient « Back ».
+- Bilan : **1 254 phrases** traduisibles, **0 manquante** en anglais et en arabe. Restent en français, volontairement : noms de clubs, de stades et de joueurs, messages techniques de la console et du diagnostic.
+
+# Liste de suivi et traductions (11/10/2026)
+
+- **Liste de suivi** : le chiffre de l'en-tête du Mercato affichait toujours **0** (il lisait la fonction au lieu de la liste). Corrigé. Et la liste n'était **affichée nulle part** : elle a maintenant son filtre **« ★ Suivis (n) »** dans Mercato › Recrutement, et toucher le chiffre « Liste de suivi » l'ouvre directement. Les joueurs suivis portent une étoile orange dans les rapports.
+- **Fiche d'un joueur d'un autre club** : boutons **☆ Suivre / Rapport / Acheter** en haut de la fiche. Les rôles d'effectif (« Cadre indiscutable », « Titulaire »…) n'apparaissent plus que pour vos propres joueurs.
+- **Traductions** : contrôle automatique de toutes les phrases du jeu (1 175) : **172 traductions ajoutées** en anglais et en arabe (menu, Entraînement, Héritage, Mercato, Encadrement, fiche joueur, remplacements, analyse de match, coupes africaines…). Il ne manque plus aucune clé.
+- **Mélanges de langues** corrigés (« Week équilibrée », « Season par saison ») : les traductions automatiques « Semaine… / Saison… / Jour… » ne s'appliquent plus que devant un nombre.
+- **Dates** dans la langue du joueur (« Sat 15 Aug », « السبت، ١٥ أغسطس ») au lieu de toujours en français.
+
+# Version 1.0.4 (code 5) (10/10/2026)
+
+- Code de version 4 déjà utilisé dans la Play Console : passage en 1.0.4 (code 5) pour l'envoi. Contenu identique à la 1.0.3 (boutique utile, affluence, vitrines, lissage).
+
+# Lissage : tous les écrans au même niveau de finition (10/10/2026)
+
+Relevé fait écran par écran au format paysage du téléphone, puis corrigé une seule fois dans le shell (sm-shell.js / sm-shell.css) pour que la règle vaille partout :
+- **Titre de page unique** : même style partout (icône orange du menu + titre Teko 24 px), même nom que dans le menu (« Staff technique » → « Encadrement », « Mercato & détection » → « Mercato »), **toujours au-dessus** du bandeau de chiffres, et **à la même hauteur sur les 11 écrans** (mesuré). Les écrans qui n'avaient pas de titre en reçoivent un (Manager, Récompenses, Coupes africaines) ; l'Héritage retrouve le sien au-dessus du bandeau du club ; les sous-titres explicatifs collés au titre sont supprimés.
+- **Titres de section unifiés** : il y en avait 6 styles (Teko 18, 19, 24, 30, 36 px, Inter 11 px gris) ; il n'en reste qu'un (Teko 18 px blanc, majuscules).
+- **Boutons d'action** : un seul style de texte (majuscules, 11 px, gras) au lieu de deux familles (anciens écrans en majuscules, nouveaux en minuscules). Bouton d'amélioration du Campus : flèche + prix pour tenir sur une ligne.
+- **Encadrement** : reçoit le même bandeau de chiffres que les autres écrans (budget, staff en poste, salaires du staff) à la place du bloc « Fonds dispos » isolé.
+- **Manager** : le nom du coach n'est plus tronqué en très gros caractères.
+- Contrôle : aucune bordure visible hors lignes du terrain, aucun texte long restant hors Paramètres.
+
+# Mercato, Campus et Encadrement : moins de texte, plus de visuel (10/10/2026)
+
+- **Campus** : les installations deviennent des tuiles (icône, niveau en 5 pastilles, gain du prochain niveau en gros chiffre : « +2 500 places », « +8 K€ par match », jauge d'entretien, bouton budget + bouton gemmes). Le long paragraphe d'explication est supprimé (description en infobulle). Installations et Prospection prennent toute la largeur, 3 tuiles par ligne.
+- **Encadrement** : cartes compactes, 3 par ligne : l'effet en gros chiffre orange, le niveau en 5 pastilles cliquables, le salaire intégré au bouton « Engager ». L'écran tient presque sans défiler.
+- **Mercato** : en-tête réduit à 4 chiffres courts (« Ouvert · 3 j. », « 22/30 »), filtres sur **une seule ligne** (postes, prix, niveau, agents libres) : les joueurs apparaissent tout de suite. **Packs de joueurs** en tuiles (visages, fourchette de note en gros, prix en gemmes et en euros) ; les probabilités de poste restent affichées avant l'achat, en pastilles colorées (règle Google Play).
+
+# Boutique en vitrine : des tuiles au lieu des phrases (10/10/2026)
+
+- L'onglet principal de la Boutique est redessiné comme une vitrine de jeu mobile : chaque article est une **tuile** (grande icône, chiffre, prix), rangée par rayon : **Offres du jour** (flash, bienvenue, VIP), **Gratuit** (vidéos + roue), **Services du club**, **Gemmes**, **Crédits**, **Achats définitifs**.
+- Les paragraphes d'explication sont supprimés (ils restent dans le « ? » et en infobulle). Les plafonds par saison sont des petites barres, les lots de la roue sont des icônes avec leur pourcentage (toujours affichés avant le tour, règle Google Play).
+- Mention de reconduction automatique conservée sous le VIP (règle Google Play). Aucune bordure, couleurs de la charte uniquement.
+
+# Affluence : les stades se remplissent enfin (10/10/2026)
+
+- **Bug** : le nombre de spectateurs partait d'un socle fixe (2 000 + niveau du club × 150) sans rapport avec la taille du stade. Résultat : l'ASEC (33 500 places) ne dépassait jamais **37 %**, même leader avec un public en fusion.
+- **Nouvelle formule** : le socle est une part de la capacité (45 à 75 % selon le rang du club dans son championnat), puis classement, forme, ferveur, prix des places et soirée continentale font varier le taux. Repères mesurés :
+  - gros club leader, public en fusion : **100 %** (guichets fermés) ;
+  - gros club leader, public satisfait : **96 %** ;
+  - milieu de tableau, public satisfait : **63 %** ; soir de coupe d'Afrique : **82 %** ;
+  - petit club en crise : **28 %**.
+- Billetterie de l'ASEC : environ **269 K€** par match à domicile au lieu de 92 K€ (salaires : 363 K€ par journée), donc les finances restent tendues.
+- **Stade 3D** : il affiche le même remplissage que la billetterie (votre stade) ou un taux calculé de la même façon (stades adverses), au lieu d'une formule à part.
+
+# Boutique utile : les vidéos rapportent de l'argent au club, crédits et gemmes achètent de vrais services — version 1.0.3 (code 4) (10/10/2026)
+
+- **Vidéos bonus = argent du club** : nouvelle vidéo « Prime de sponsor » (3 par jour) qui verse **une journée de salaires** au budget du club (au moins 150 K€). Le débrief d'après-match verse aussi une demi-journée de salaires en plus des 50 crédits. Avant, les vidéos ne donnaient que des crédits : personne n'avait de raison de cliquer.
+- **Nouveaux services en crédits** (onglet Boutique, juste sous les vidéos, section « Services du club ») :
+  - **Contrat de sponsor** (700 crédits) : deux journées de salaires au budget, 2 fois par saison ;
+  - **Rapport de recrutement** (350 crédits) : vraies notes des 3 joueurs les plus intéressants du marché ;
+  - **Journée de détection** (400 crédits) : un jeune de plus à l'académie (même niveau que l'académie), 3 fois par saison.
+- **Nouveau service en gemmes** : **Grand partenaire** (120 gemmes) : six journées de salaires au budget, 1 fois par saison.
+- **Correctif** : « Révéler un joueur » (crédits, vidéo, roue) ne dévoilait plus rien depuis le nouveau système de recrutement (fourchettes de notes). Il dévoile maintenant la vraie note du joueur le plus intéressant du marché.
+- Les services étaient rangés dans l'onglet Manager, mélangés aux tenues : ils sont maintenant dans l'onglet principal.
+- **Prix et quantités Google Play inchangés** (fiches produits intactes). Le tutoriel « Deux monnaies » explique le nouveau rôle des crédits et des gemmes.
+
+# Sauvegarde : export et import de la carrière dans un fichier, sur Android — version 1.0.2 (code 3) (10/10/2026)
+
+- Les boutons **Paramètres › Sauvegarde › Exporter ma carrière / Importer un fichier** existaient, mais ne faisaient rien dans l'appli Android : une WebView ne sait ni télécharger un fichier ni en ouvrir un. Ils ouvrent maintenant le **sélecteur de fichiers d'Android** : le joueur choisit où ranger le fichier (Téléchargements, Google Drive…) et où le reprendre.
+- Le fichier (`AECM_<club>_S<saison>_J<journée>.json`) survit à une désinstallation et permet de changer de téléphone. L'import vérifie que c'est bien une carrière et demande confirmation avant de remplacer la partie.
+- Natif : `MainActivity.exportSave / importSave`, pont `AndroidBridge.exportSave / importSave / takeImportedSave`, réponses dans `window.AECMSave`.
+
+# Boutique : vrais prix Google Play et offre flash publiable — version 1.0.1 (code 2) (10/10/2026)
+
+- **Prix réels** : le jeu affichait des prix en euros écrits en dur, alors que Google Play facture le prix fixé dans la Play Console, dans la monnaie du joueur (FCFA, dirham, naira…). Au démarrage, la partie Android envoie maintenant les vrais prix au jeu, qui les affiche partout : crédits, gemmes, packs de joueurs, Édition Manager, pass de saison, offre de bienvenue, abonnement VIP (y compris dans la mention de reconduction automatique), offre flash et son prix barré (recalculé dans la même monnaie). Sans connexion à Google Play, les prix indicatifs en euros restent affichés.
+- **Offre flash** : elle change chaque jour (0,99 € à 4,49 €), or un produit Play n'a qu'un seul prix. Elle passe sur 4 produits distincts (`flash_1` à `flash_4`), un par offre ; toujours un seul achat par jour.
+- Liste exacte des produits à créer : `store/produits-play-console.md`.
+- Version portée à **1.0.1 (code 2)** pour pouvoir être envoyée après la 1.0.
+
+# Menu nettoyé, Boutique mise en avant (10/10/2026)
+
+- **Icône du Mercato** : c'était une poubelle. Remplacée par des flèches d'échange.
+- **Doublons supprimés** :
+  - la barre d'onglets en haut des écrans (ex. « Joueurs / Entraînement / Académie », « Championnat / Continental ») répétait des entrées déjà présentes dans le menu de gauche : elle est retirée en paysage ;
+  - l'entrée « Palmarès » du menu ne contenait pas le palmarès (bonus quotidien, objectifs de la semaine, onze de la journée, pass de saison) et doublonnait l'onglet Palmarès d'Héritage : elle s'appelle désormais **Récompenses** ; le palmarès reste dans Héritage.
+- **Boutique mise en avant** (principal levier de monétisation) :
+  - remontée en **2e position** du menu, juste sous l'Accueil, avec Récompenses juste à côté (pass de saison) ;
+  - **bouton Boutique orange** dans la barre du haut, à côté des monnaies ;
+  - **pastille « % »** dans le menu et point jaune sur le bouton tant que l'offre flash du jour n'est pas prise ;
+  - **bandeau de l'offre flash** en haut de l'Accueil (gemmes + crédits, prix barré, « Voir la boutique »), masquable pour la journée.
+
+# Recrutement approfondi, façon FM / SM (10/10/2026)
+
+**Avant** : un bouton « Recruteur (500 K€) » faisait apparaître 2 joueurs au hasard ; « Superviser » révélait tout instantanément ; le rapport donnait 2 points forts et 2 faibles.
+
+**Maintenant : Mercato › Recrutement (Centre de recrutement)**
+- **Connaissance des joueurs (0-100 %)** : on voit un joueur tel que vos recruteurs le connaissent. Sous 75 %, sa note, ses attributs et son potentiel sont des **fourchettes** (ex. 77–83) : on peut se tromper et signer une déception. Base : 30 % pour votre championnat, 8 % ailleurs ; votre effectif est connu à 100 %. La connaissance s'efface lentement si on ne suit plus un joueur.
+- **Missions de recrutement** : zone (votre championnat, Afrique du Nord, de l'Ouest, centrale, australe et de l'Est, tout le continent), poste, âge maximum, valeur maximum, durée (2, 4 ou 8 journées). Coût selon la zone et la durée. Chaque journée, la mission rapporte de nouveaux profils (1 à 3 selon le niveau du Recruteur Chef) parmi **tous les joueurs des championnats africains**, pas seulement la liste des transferts. Message dans la messagerie à la fin de la mission.
+- **Le Recruteur Chef compte** : 1 mission à la fois sans lui, jusqu'à 3 avec un recruteur d'élite ; rapports plus nombreux et connaissance qui monte plus vite.
+- **Rapports notés de A à E** selon ce que le joueur apporterait à **votre** effectif (titulaire, rotation, espoir à faire grandir, remplaçant), avec valeur estimée et barre de connaissance ; filtres Tous / Notés A-B / Jeunes.
+- **Rapport complet** : note, potentiel, valeur estimée, comparaison avec votre titulaire au poste, attributs en barres d'incertitude, points forts et faibles, caractère révélé à partir de 60 % de connaissance ; boutons Négocier, Faire suivre, Liste de suivi.
+- **Faire suivre / Superviser** : un recruteur va observer le joueur, rapport détaillé après la journée suivante (+35 % de connaissance ou plus).
+- **Liste du Mercato** : les joueurs mal connus affichent une fourchette de note au lieu d'un « ? », et leur carte ouvre le rapport de recrutement.
+
+**Corrigé** : un joueur signé par négociation restait aussi dans son ancien club (doublon). Il quitte maintenant son club, qui encaisse l'indemnité et recompose son onze.
+
 # Tirs au but : tout le monde tire vers le même but (10/10/2026)
 
 - Pendant la séance, les deux équipes tirent maintenant vers **le même but**, comme en vrai (avant : chaque équipe tirait vers son propre but d'attaque, à l'opposé l'un de l'autre).
