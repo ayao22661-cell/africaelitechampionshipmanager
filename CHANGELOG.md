@@ -1,3 +1,50 @@
+# Tous les écrans en images — version 1.0.59 (code 59) (31/12/2026)
+
+La 1.0.58 n'a pas été publiée : son contenu est dans la 1.0.59.
+
+- **Trophées et Gala** (awardStageHtml, awardRaceHtml, .ts-*) : cinq trophées côte à côte avec leur tenant et leur prime, Top 5 Ballon d'Or en affiches, buteurs par championnat en vignettes. La fenêtre du Gala, dont le tableau s'affichait en vrac, est réparée.
+- **Compétitions** : meilleurs buteurs et passeurs en affiches, dans l'onglet Bilan seulement (ils se répétaient sous les trois onglets) ; calendrier en vignettes d'écussons, prochain adversaire en grand ; résultats sur deux colonnes.
+- **Pass de saison** : lots dessinés (crédits, maillot, tenue). **Carrière du manager** : route des paliers. **Vétérans**, **Agence de recrutement** (posterCard), **Paramètres**, **Boutique**, **Campus**, **Entraînement**, **Mercato** : textes retirés, images à la place.
+- « Comparer » affichait les attributs en anglais : corrigé.
+
+# Héritage lisible et onze en affiche — version 1.0.58 (code 58) (30/12/2026)
+
+- **Onze de la journée** (app.js, .tw-* dans sm-shell.css) : affiche de gala, 11 cartes (visage 2D, maillot et écusson du club, note, meilleur joueur en or) et le coach de la journée.
+- **Écran Héritage** refait pour le téléphone (.lgx-*) : bandeau du club sur une ligne, vitrine pleine largeur, une ligne par saison, un tableau de records à la fois (buteurs, passeurs, matchs), vétérans en cartes, distinctions deux par ligne.
+- **Noter le jeu** : carte en haut de l'accueil, rubrique remontée dans les paramètres.
+- « Enregistrer le but » n'est plus caché derrière les boutons de droite en match.
+- **Traductions** : 26 à 37 textes par langue (es, pt, ur, de, it, ja, ko) étaient rangés dans la table des motifs et s'affichaient en anglais ; remis dans le dictionnaire. 37 textes manquants ajoutés (es, pt).
+
+# Le jeu en relief — version 1.0.57 (code 57) (30/12/2026)
+
+- **Objets en relief 3D** (relief26.js, img/r3) : trophées, ballons, écussons, maillots, gants, gemmes, crédits, cadeaux, roue, icônes et boutons. Les onglets de navigation restent plats, volontairement.
+- **Visages 3D des coachs** (portraits26.js, match3d.js) : votre coach, le staff et les adversaires photographiés depuis le modèle 3D, avec peau, coiffure et barbe ; coiffures replacées sur tous les modèles. En attendant la photo : silhouette neutre. Changer un visage = augmenter VER. Les joueurs restent dessinés en 2D (photos 3D essayées puis retirées). Coiffures bouclées et afro : volume lisse, sans billes.
+- **Le coach du joueur partout** : bureau, banc, presse, vestiaire, signature, garde-robe.
+- **Packs en 3D** (packStage) : sachet qui se déchire, recrues en maillot du club, carte. Sans 3D : image du pack.
+- **Roue** : elle tourne, puis le lot sort en objet.
+- **Écrans en images** : entraînement, consignes, mercato, négociation, recrutement, boutique, récompenses, messages, Campus, bureau du club, coupes africaines.
+- **Match** : fil en images avec visages, panneaux revus, bas de l'écran visible sur téléphone, célébration de fin de match.
+- **Célébrations vendues** : absentes du jeu tant qu'elles ne sont pas achetées.
+- **Vrais sons** (audio/sfx) à la place des bruits générés par code.
+- **Note Play Store** (review26.js, invite26.js) : fenêtre après une victoire (dès la 3e, 3 fois au plus, 10 jours d'écart) et carte sur l'accueil. Texte neutre, aucune récompense.
+- Textes traduits dans les 10 langues.
+
+# Créer son club, partage et vidéos bonus — version 1.0.56 (code 56) (29/12/2026)
+
+- **Créer son propre club** (club26.js, nouveau) : à l'étape 3 de « Nouveau contrat », nom, sigle, stade, couleurs, écusson, maillot et niveau de départ (petit, solide, grand). Le club prend la place du plus faible de la ligue : 20 clubs, calendrier et divisions inchangés. Identité rangée dans la sauvegarde (ext26.myClub), lue par clubCrestSVG, clubKit et stadiumNameFor. Noms déjà pris refusés.
+- **Stades variés** (match3d.js, stadiumPlan) : une vingtaine d'architectures au lieu de 2 (ovale avec piste, fer à cheval, tribunes séparées, cuvettes, arche…), avec toits, façades et mâts propres à chaque club. Même poids en match qu'avant.
+- **Visite du stade et histoire** (visite26.js, nouveau) : vue d'ensemble, entrée, tribune, virage, but, banc, rond central ; depuis l'effectif d'un club, le rapport d'avant-match et le Campus. Tous les champions de chaque ligue année par année depuis sa création (inventée), prolongés par la carrière.
+- **Extérieur du stade** : entrée au nom du club, guichets, car, supporters, palmiers, maisons, rue. Dans la visite seulement.
+- **Match 3D plus fluide** (objectif 30 i/s minimum) : le terrain 2D caché sous la 3D n'est plus mis à jour (il faisait recalculer toute la page à chaque image, 6 ms sur 14) ; personnages hors champ ni dessinés ni animés ; silhouette allégée au loin (251 000 → 87 000 triangles) ; bancs animés une image sur deux ; sous 28 i/s, la définition baisse d'un quart. Mesure PC : 34 → 20,5 ms par image.
+- **Éditeur facultatif** (pack26.js, nouveau ; Réglages › Éditeur) : le joueur renomme ligues, clubs, stades et joueurs, change couleurs et écussons avec les dessins du jeu. Les noms changent dans toute la carrière et dans les nouvelles parties ; « Noms d'origine » remet tout comme avant.
+- **Pack en fichier** : envoi par l'appli choisie (AndroidBridge.sharePack), import depuis un fichier, contrôlé et nettoyé. Aucun serveur, aucune image, aucun pack fourni par le jeu.
+- **Invitation à partager** (invite26.js, nouveau) : après une victoire, « Fais grandir la communauté », dès le 5e match, tous les 4 jours au plus ; 21 jours de pause après 3 refus, 10 jours après un partage, jamais le jour où l'avis Google est demandé.
+- **Vidéos bonus au bon moment** : une fenêtre quand la caisse du club est basse (moins de 2 journées de salaires), un petit bandeau après 3 matchs dans la journée sans bonus, et les crédits bonus proposés quand il en manque (ads26.js). Seulement si la vidéo est prête ; jamais pour le VIP ou l'Édition Manager.
+- Une seule de ces fenêtres par jour en tout.
+- **Rappels du téléphone** (notify26.js, Reminders.kt) : un midi sur quatre pour les primes de sponsor, un sur quatre pour le partage, à la place du message habituel (toujours deux rappels par jour au plus). Toucher le rappel ouvre directement la bonne fenêtre.
+- Fenêtre « Nouveautés » : la phrase sur la pub entre les matchs est retirée (la pub elle-même ne change pas).
+- Textes traduits dans les 10 langues.
+
 # Partager le jeu — version 1.0.55 (code 55) (29/12/2026)
 
 - **Pastille « Partager le jeu »** (partage26.js, nouveau) : toujours visible sur l'accueil, en bas à droite, avec le bonus du jour.

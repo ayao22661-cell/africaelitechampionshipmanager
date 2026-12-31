@@ -81,6 +81,12 @@
         return ['firm', 'clap'];
     };
     // une fenêtre de discussion (boutons) jouée dans le vestiaire 3D ; clickAtEnd : l'effet attend la fin de la scène
+    function two(b) {      // titre et explication séparés quand la fenêtre d'origine les distingue
+        const h = b.querySelector('b, strong'), cl = x => String(x || '').trim().replace(/\s+/g, ' ');
+        if (!h) return `<b>${esc(cl(b.textContent))}</b>`;
+        const title = cl(h.textContent), rest = cl(b.textContent).replace(title, '').trim();
+        return `<b>${esc(title)}</b>${rest ? `<span>${esc(rest)}</span>` : ''}`;
+    }
     function lockerFrom(a, modal, opts) {
         if (!modal || !on('locker') || !can3D()) return false;
         const btns = Array.from(modal.querySelectorAll(opts.buttons)).filter(b => b.offsetParent !== null || true);
@@ -89,13 +95,13 @@
         const L = layer('locker', 'is-press is-s26', `
             <div class="x26p-tag"><b>${esc(opts.tag)}</b><span>${esc(opts.sub || '')}</span></div>
             <div class="x26p-q"><small>${esc(opts.who || '')}</small><p>${esc(opts.question || '')}</p>
-                <div class="x26p-a">${btns.map((b, i) => `<button type="button" data-i="${i}"><b>${esc(b.textContent.trim().replace(/\s+/g, ' '))}</b></button>`).join('')}</div></div>
+                <div class="x26p-a">${btns.map((b, i) => `<button type="button" data-i="${i}">${two(b)}</button>`).join('')}</div></div>
             <div class="x26p-quote"><span class="smi-crest">${crest(a.userClubName)}</span><p></p></div>`);
         let chosen = null;
         L.ov.querySelectorAll('.x26p-a button').forEach(b => b.onclick = e => {
             e.stopPropagation(); if (chosen) return;
             chosen = btns[+b.getAttribute('data-i')];
-            const label = chosen.textContent.trim().replace(/\s+/g, ' '), [g, r] = gestureOf(label);
+            const label = ((chosen.querySelector('b, strong') || chosen).textContent || '').trim().replace(/\s+/g, ' '), [g, r] = gestureOf(chosen.textContent);
             L.q('.x26p-quote p').textContent = '« ' + label + ' »';
             L.ov.classList.remove('cap-q'); L.ov.classList.add('cap-quote');
             if (!opts.clickAtEnd) { try { chosen.click(); } catch (x) {} }
@@ -217,7 +223,8 @@
         _train.apply(this, arguments);
         const el = document.getElementById('view-training');
         if (!el || el.querySelector('.s26-trainbtn') || !window.Match3D) return;
-        el.insertAdjacentHTML('afterbegin', `<button type="button" class="x26-roombtn s26-trainbtn" onclick="app.watchTraining()">${icon('target', 'w-5 h-5')}<span><b>${t('Voir la séance en 3D')}</b><small>${t("Le centre d'entraînement, selon le thème du jour")}</small></span><i>›</i></button>`);
+        const top = el.querySelector('.tn-top');
+        if (top) top.insertAdjacentHTML('beforeend', `<button type="button" class="s26-trainbtn" onclick="app.watchTraining()"><i></i><b>${t('Voir en 3D')}</b></button>`);
     };
     G.watchTraining = function () {
         if (!can3D()) return;
@@ -265,8 +272,8 @@
         let box = el.querySelector('.s26-office');
         if (!box) { el.insertAdjacentHTML('afterbegin', `<div class="s26-office"><span>${t('Votre bureau')}</span></div>`); box = el.querySelector('.s26-office'); }
         const style = (this.manager && this.manager.avatarStyle) || 'navy';
-        const suit = /olive|gris/.test(style) ? 'survet' : 'costume';
-        const key = suit + '|' + this.trophyList().length;
+        const suit = 'costume';
+        const key = style + '|' + this.trophyList().length;
         if (box._k === key && box.querySelector('canvas')) return;
         box._k = key;
         const kinds = this.trophyList().map(o => o.kind);
@@ -276,14 +283,7 @@
     // ═══ 10. PACKS ET ROUE ═══
     // Les packs de joueurs n'ont plus de scène 3D : trois dos de carte identiques
     // dans le stade, sans suspense (retour testeur : « assez plate »). L'ouverture
-    // « walkout » d'app.js (openPackRevealModal) la remplace. La roue garde la sienne.
-    const _wheel = G.openWheelResultModal;
-    G.openWheelResultModal = function (reward, wasFree) {
-        const args = arguments;
-        if (!reward || !on('packs') || !can3D()) return _wheel.apply(this, args);
-        const L = layer('packs', 'is-s26', '');
-        run(L, Match3D.cardReveal, { cards: [{ title: t(reward.label || ''), sub: wasFree ? t('Tour gratuit du jour') : t('Roue de la Fortune'), tier: 'prize' }] }, () => _wheel.apply(this, args));
-    };
+    // « walkout » d'app.js (openPackRevealModal) la remplace ; la roue tourne aussi dans app.js.
 
     // ═══ 11. RÉSUMÉ 3D DES MATCHS DE LA SÉLECTION ═══
     G.ntHighlights = function (res, next) {
@@ -345,7 +345,7 @@
 #sm-intro .s26-score b{font-family:Teko,sans-serif;font-size:26px;line-height:1;padding:0 8px;border-radius:6px;background:#f97316;color:#fff}
 #sm-intro .s26-score em{font-style:normal;font-size:11px;color:#cbd5e1;min-width:40px}
 .s26-office{position:relative;height:220px;margin-bottom:12px;border-radius:16px;overflow:hidden;background:#0a0e17}
-.s26-office>span{position:absolute;left:12px;top:10px;z-index:2;font:800 10px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#fb923c;pointer-events:none}
+.s26-office>span{position:absolute;right:14px;bottom:10px;padding:4px 10px;border-radius:8px;background:rgba(10,14,23,.72);z-index:2;font:800 10px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#fb923c;pointer-events:none}
 .s26-3dbtn{margin-inline-start:auto;flex:none;z-index:5;padding:5px 11px;border:0;border-radius:999px;background:rgba(10,14,23,.75);color:#f97316;font:800 11px Inter,sans-serif}
 .s26-3dbtn.is-on{background:#f97316;color:#fff}
 .s26-3dbox{position:fixed;z-index:200;border-radius:0 0 16px 16px;overflow:hidden;background:#0a0e17}`;

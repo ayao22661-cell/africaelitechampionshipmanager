@@ -25,7 +25,7 @@
 .sl26-cr{width:30px;height:34px;flex:none;display:flex}
 .sl26-cr svg{width:100%;height:100%}
 .sl26-num{width:30px;height:34px;flex:none;display:flex;align-items:center;justify-content:center;font-family:Teko,sans-serif;font-size:24px;color:#64748b;background:#111827;border-radius:8px}
-.sl26-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sl26-row{flex-wrap:wrap}.sl26-id{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:2px}
 .sl26-id small{font-size:9px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#fb923c}
 .sl26-id b{font-family:Teko,sans-serif;font-weight:600;font-size:19px;line-height:1;color:#fff;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sl26-id span{font-size:10px;color:#94a3b8}
@@ -45,7 +45,7 @@
         const head = tfm('Carrière {n}', { n });
         const info = has && m ? `<b>${esc(m.club)}</b><span>${esc(tfm('Saison {s}', { s: m.season || 1 }))} · ${esc(when(m.t))}</span>`
             : has ? `<b>${esc(tr('Carrière en cours'))}</b><span></span>`
-            : `<b>${esc(tr('Emplacement libre'))}</b><span>${esc(tr('Commencez un nouveau club ici, sans toucher à l’autre carrière'))}</span>`;
+            : `<b>${esc(tr('Emplacement libre'))}</b>`;
         let act;
         if (inPicker) act = `<button type="button" class="sl26-go" onclick="app.switchSlot(${n}, true)">${has ? tr('Jouer') : tr('Nouvelle carrière')}</button>`;
         else if (on) act = `<span class="sl26-tag">${tr('En cours')}</span>`;

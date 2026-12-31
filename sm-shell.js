@@ -66,6 +66,7 @@
     const svg = (d, cls) => `<svg class="${cls || 'sm-ico'}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
     const CHEV = '<svg class="sm-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+    let shownSec = null;
     function buildSide() {
         const aside = document.querySelector('body > aside, aside.hidden.lg\\:flex') || document.querySelector('aside');
         if (!aside || aside.dataset.sm) return;
@@ -198,6 +199,14 @@
         document.querySelectorAll('aside.sm-side .sm-sec').forEach(b => { const on = !!secOf && b.dataset.sec === secOf[0]; b.classList.toggle('is-active', on); b.classList.toggle('is-open', on); });
         document.querySelectorAll('aside.sm-side .sm-subs').forEach(d => d.classList.toggle('is-open', !!secOf && d.dataset.subs === secOf[0]));
         document.querySelectorAll('aside.sm-side .sm-sub').forEach(b => b.classList.toggle('is-on', b.dataset.sub === cur));
+        // le sous-menu qui vient de s'ouvrir reste visible (écrans bas)
+        if (secOf && shownSec !== cur) {
+            shownSec = cur;
+            setTimeout(() => { const d = document.querySelector('aside.sm-side .sm-subs.is-open') || document.querySelector('aside.sm-side .sm-sec.is-active'), n = d && d.closest('nav'); if (!n) return;
+                const a = d.previousElementSibling && d.classList.contains('sm-subs') ? d.previousElementSibling : d, top = a.offsetTop - n.offsetTop, bot = d.offsetTop + d.offsetHeight - n.offsetTop;
+                const y = bot > n.scrollTop + n.clientHeight ? Math.min(top - 4, bot - n.clientHeight + 6) : top < n.scrollTop ? top - 4 : -1;
+                if (y >= 0) n.scrollTo({ top: y, behavior: 'smooth' }); }, 420);
+        }
     }
 
     // ---- Match en paysage : rail d'actions, bandeau du direct --------------
@@ -381,7 +390,10 @@
     //   • longues explications repliées sur une ligne (un toucher les déplie).
     // =====================================================================
     const money = v => { try { return formatMoney(v || 0); } catch (e) { return String(v || 0); } };
-    const kpi = (label, val, sub, tone) => `<div class="sm-kpi${tone ? ' is-' + tone : ''}"><span>${esc(tr(label))}</span><b>${esc(val)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
+    // chaque chiffre clé a son objet (images de img/r3) : on le reconnaît avant de lire
+    const KIC = { 'Budget transferts': 'cash', 'Budget': 'cash', 'Salaires du staff': 'cash', 'Gemmes': 'gem1', 'Effectif': 'kit', 'En poste': 'clip', 'Liste de suivi': 'scout', 'Mercato': 'clock', 'Forme moyenne': 'bolt',
+        'Moral moyen': 'heart', 'Note moyenne': 'star', 'Blessés': 'medic', 'Jeunes': 'cap', 'Meilleur potentiel': 'star', 'Âge moyen': 'clock', 'Points de carrière': 'medal', 'Réputation': 'crown', 'Confiance du conseil': 'shield', 'Saison': 'cup', 'Stade': 'ball' };
+    const kpi = (label, val, sub, tone) => `<div class="sm-kpi${tone ? ' is-' + tone : ''}">${KIC[label] ? `<i class="kpi-ic" style="background-image:url(img/r3/${KIC[label]}.webp)"></i>` : ''}<span>${esc(tr(label))}</span><b>${esc(val)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
     const avgOf = (arr, f) => arr.length ? arr.reduce((s, x) => s + (f(x) || 0), 0) / arr.length : 0;
     const HERO = {
         market(a) {
@@ -477,7 +489,9 @@
             // même nom que dans le menu (ex. « Staff technique » → « Encadrement »)
             const nav = GROUPS.flat().find(g => g[0] === cur);
             if (nav) ptitle.textContent = tr(nav[1]);
-            if (P[cur]) ptitle.insertAdjacentHTML('afterbegin', svg(P[cur], 'sm-ptitle-ic'));
+            const T3 = { training: 'boot', academy: 'cap', market: 'cash', manager: 'clip', campus: 'shield', staff: 'mega', coaches: 'star', legacy: 'medal', awards: 'crown', shop: 'coin3', settings: 'wheel', caf: 'caf', standings: 'cup', squad: 'kit', tactics: 'target' };
+            if (T3[cur]) ptitle.insertAdjacentHTML('afterbegin', `<i class="pt-3d" style="background-image:url(img/r3/${T3[cur]}.webp)"></i>`);
+            else if (P[cur]) ptitle.insertAdjacentHTML('afterbegin', svg(P[cur], 'sm-ptitle-ic'));
         }
         // 1. tuiles de chiffres clés, juste sous le titre de l'écran
         const make = HERO[cur];

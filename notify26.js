@@ -148,7 +148,7 @@
         const noon = cfg.hour === 12 ? 17 : 12;
         const at = (d, h) => { const x = new Date(base); x.setDate(x.getDate() + d); x.setHours(h, Math.floor(Math.random() * 20), 0, 0); return x.getTime(); };
         const ok = m => c.opp || !/\{opp\}/.test(m[m.length - 1]) && !/\{opp\}/.test(m[m.length - 2]);
-        const push = (d, h, title, text) => out.push({ at: at(d, h), title: fill(title, c), text: fill(text, c) });
+        const push = (d, h, title, text, go) => out.push({ at: at(d, h), title: fill(title, c), text: fill(text, c), go: go || '' });
         const byDay = {};
         for (const m of L.slice(2)) byDay[m[0]] = m;
         // jour 1 au soir : la série s'il y en a une, sinon le prochain adversaire
@@ -156,7 +156,10 @@
         let k = 0;
         const mid = () => M[(k++) % M.length];
         for (let d = 1; d <= 14; d++) {
-            if (d <= 7) { const m = mid(); push(d, noon, m[0], m[1]); }
+            if (d <= 7) {
+                const i = window.AECMInvite && AECMInvite.midday(at(d, noon));   // bonus ou partage, à la place du message habituel (invite26.js)
+                if (i) push(d, noon, i.title, i.text, i.go); else { const m = mid(); push(d, noon, m[0], m[1]); }
+            }
             let e = d === 1 ? first : byDay[d];
             if (!e || !ok(e)) { const m = mid(); e = [d, m[0], m[1]]; }
             push(d, cfg.hour, e[1], e[2]);
@@ -217,7 +220,7 @@
         const btn = 'flex:1;padding:8px 0;border-radius:8px;font-size:10px;font-weight:700;border:0;';
         const n = liveStreak();
         return `<div class="panel-glass rounded-2xl p-5 mb-4" id="x26-notify-panel">
-            <div class="sec-head"><span>${t('Rappels')}</span></div>
+            <div class="sec-head"><span>${R3.art('clock', 'w-6 h-6')} ${t('Rappels')}</span></div>
             <div class="flex items-center gap-3 mb-3">
                 <button type="button" onclick="AECMNotifyUI.toggle()" class="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center transition-colors ${cfg.on ? 'bg-brand-500/15 text-brand-400' : 'bg-ui-900 text-slate-600'}" aria-label="${t('Rappels')}">
                     <svg viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>

@@ -109,7 +109,7 @@
         const np = api.nowPlaying();
         const btn = 'flex-1 py-2 rounded-lg text-[10px] font-bold transition-all ';
         return `<div class="panel-glass rounded-2xl p-5 mb-4" id="x26-music-panel">
-            <div class="sec-head"><span>${t('Musique')}</span></div>
+            <div class="sec-head"><span>${R3.art('heart', 'w-6 h-6')} ${t('Musique')}</span></div>
             <div class="flex items-center gap-3 mb-3">
                 <button type="button" onclick="AECMMusic.toggle()" aria-label="${t('Musique')}" class="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center transition-colors ${cfg.on ? 'bg-brand-500/15 text-brand-400' : 'bg-ui-900 text-slate-600'}">
                     <svg viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>

@@ -110,7 +110,11 @@
     // Ce décodeur est créé une seule fois pour toute la session : s'il est créé sans ce réglage
     // (cinématique de lancement), Babylon va le chercher sur son serveur Internet ; sans réseau,
     // l'échec restait en mémoire et la 3D des matchs ne démarrait plus (« [object Event] »).
+    // Photos des portraits (arrière-plan) : toute scène qui démarre les interrompt aussitôt et reprend la main.
+    const SHOT = { on: false, end: null, lent: 0 };
+    function stopShots() { const f = SHOT.end; SHOT.end = null; if (f) f(); }
     async function ensureBabylon() {
+        if (!SHOT.on) stopShots();
         if (!window.BABYLON_AECM) await loadScript(VENDOR + 'babylon-aecm.js');
         const B = window.BABYLON_AECM;
         const url = VENDOR + 'meshopt_decoder.js';
@@ -247,7 +251,7 @@
         c.fillStyle = '#fff';
         (cont.meshes || []).forEach(m => {
             if (!m.getTotalVertices || !m.getTotalVertices()) return;
-            const pos = m.getVerticesData('position'), uv = m.getVerticesData('uv'), idx = m.getIndices();
+            const pos = m.getVerticesData('position'), uv = m.getVerticesData('uv'), idx = fullIndices(m);
             if (!pos || !uv || !idx) return;
             // axe vertical : Y (norme glTF). Pas « la plus grande étendue » : en pose bras écartés,
             // l'envergure de certains modèles dépasse leur taille.
@@ -323,16 +327,21 @@
         const c = cv.getContext('2d', { willReadFrequently: true });
         const tris = [];                                  // hauteur relative de chaque triangle
         const tuv = [];                                   // coins du triangle dans la texture (px)
+        const txy = [];                                   // …et sur le corps : écart à l'axe et hauteur, en part de la taille
         (cont.meshes || []).forEach(m => {
             if (!m.getTotalVertices || !m.getTotalVertices()) return;
-            const pos = m.getVerticesData('position'), uv = m.getVerticesData('uv'), idx = m.getIndices();
+            const pos = m.getVerticesData('position'), uv = m.getVerticesData('uv'), idx = fullIndices(m);
             if (!pos || !uv || !idx) return;
             let h0 = 1e9, h1 = -1e9;
             for (let i = 1; i < pos.length; i += 3) { const v = pos[i]; if (v < h0) h0 = v; if (v > h1) h1 = v; }
             const hs = (h1 - h0) || 1;
+            // axe des épaules : le plus large des deux axes horizontaux
+            const ext = k => { let a = 1e9, b = -1e9; for (let i = k; i < pos.length; i += 3) { if (pos[i] < a) a = pos[i]; if (pos[i] > b) b = pos[i]; } return [a, b]; };
+            const e0 = ext(0), e2 = ext(2), ax = e0[1] - e0[0] >= e2[1] - e2[0] ? 0 : 2, mid = ax ? (e2[0] + e2[1]) / 2 : (e0[0] + e0[1]) / 2;
             for (let t = 0; t < idx.length; t += 3) {
                 const a = idx[t], b = idx[t + 1], d = idx[t + 2];
                 const id = tris.length + 1;
+                [a, b, d].forEach(v => txy.push((pos[v * 3 + ax] - mid) / hs, (pos[v * 3 + 1] - h0) / hs));
                 tris.push(((pos[a * 3 + 1] + pos[b * 3 + 1] + pos[d * 3 + 1]) / 3 - h0) / hs);
                 tuv.push(uv[a * 2] * W, uv[a * 2 + 1] * H, uv[b * 2] * W, uv[b * 2 + 1] * H, uv[d * 2] * W, uv[d * 2 + 1] * H);
                 c.fillStyle = 'rgb(' + ((id >> 16) & 255) + ',' + ((id >> 8) & 255) + ',' + (id & 255) + ')';
@@ -342,7 +351,7 @@
             }
         });
         const px = c.getImageData(0, 0, W, H).data, n = W * H, T = tris.length;
-        const ids = new Int32Array(n);
+        const ids = new Int32Array(n), px8 = new Int8Array(n), py8 = new Uint8Array(n);   // position de chaque point du tissu sur le corps
         const tot = new Uint32Array(T + 1), kit = new Uint32Array(T + 1), dark = new Uint32Array(T + 1);
         for (let i = 0, p = 0; i < n; i++, p += 4) {
             if (px[p + 3] < 250) continue;                 // bord anti-crénelé : ignoré pour le comptage
@@ -358,7 +367,10 @@
                 const l0 = ((y1 - y2) * (X - x2) + (x2 - x1) * (Y - y2)) / den;
                 const l1 = ((y2 - y0) * (X - x2) + (x0 - x2) * (Y - y2)) / den;
                 const tol = 1.2 / Math.sqrt(Math.abs(den));       // ≈ un pixel de marge
-                if (l0 < -tol || l1 < -tol || 1 - l0 - l1 < -tol) continue;
+                const l2 = 1 - l0 - l1;
+                if (l0 < -tol || l1 < -tol || l2 < -tol) continue;
+                px8[i] = Math.max(-127, Math.min(127, (txy[q] * l0 + txy[q + 2] * l1 + txy[q + 4] * l2) * 400));
+                py8[i] = Math.max(0, Math.min(255, (txy[q + 1] * l0 + txy[q + 3] * l1 + txy[q + 5] * l2) * 255));
             }
             ids[i] = id; tot[id]++;
             const r = data[p] / 255, g = data[p + 1] / 255, b = data[p + 2] / 255;
@@ -388,7 +400,7 @@
             }
             m = m2;
         }
-        return (S.kitMasks[ck] = { zone: m, ids });
+        return (S.kitMasks[ck] = { zone: m, ids, px8, py8 });
     }
 
     // Bords des îlots : les pixels hors triangle (marges, bords anti-crénelés) prennent la couleur de
@@ -421,6 +433,29 @@
 
     // Repeint une zone (1 maillot, 2 short) en gardant un ombrage ADOUCI du fichier : les plis restent
     // lisibles mais ne font plus de taches sombres (surtout sur un maillot clair).
+    // Motif du maillot (rayures, écharpe, chevron…) projeté sur le torse : les points de la couleur
+    // d'accent passent en zone 3, puis se peignent comme le reste (l'ombrage du tissu est gardé).
+    const PAT3 = {
+        stripes: (x, h) => Math.abs(x) < 0.125 && (((x + 0.5) / 0.0335) | 0) % 2 === 0,
+        hoops: (x, h) => Math.abs(x) < 0.125 && ((h / 0.036) | 0) % 2 === 0,
+        halves: (x) => x > 0,
+        sash: (x, h) => Math.abs(x) < 0.125 && Math.abs(h - 0.68 - x * 1.25) < 0.036,
+        sleeves: (x) => Math.abs(x) >= 0.115,
+        chevron: (x, h) => Math.abs(x) < 0.125 && Math.abs(h - 0.685 - Math.abs(x) * 0.7) < 0.026
+    };
+    function patternZone(masks, name) {
+        const f = PAT3[name]; if (!f || !masks.px8) return masks.zone;
+        const z = masks.zone.slice();
+        for (let i = 0; i < z.length; i++) {
+            if (z[i] !== 1) continue;
+            const h = masks.py8[i] / 255; if (h < SHORTS_BAND[1] + 0.02) continue;      // les chaussettes restent unies
+            if (f(masks.px8[i] / 400, h)) z[i] = 3;
+        }
+        return z;
+    }
+    function kitPat(club, away) {
+        try { const k = clubKit(club, away); return PAT3[k.pattern] && k.accent && k.accent !== k.base ? k.pattern + k.accent : ''; } catch (e) { return ''; }
+    }
     function paintZone(data, mask, zone, target) {
         let sum = 0, cnt = 0;
         for (let i = 0, p = 0; i < mask.length; i++, p += 4) {
@@ -482,10 +517,207 @@
     function clubBand(club) {
         try { const lid = window.app && app.clubLeagueId ? app.clubLeagueId(club) : ''; return NORTH_NAT.has(lid) ? 2 : MID_NAT.has(lid) ? 1 : 0; } catch (e) { return 0; }
     }
-    // votre coach : le teint choisi à la création (bouton « Visage »), sinon le pays de votre club
-    function userCoachBand() {
-        try { const m = window.app && app.manager; if (m && m.skinBand != null) return m.skinBand; } catch (e) {}
-        return clubBand(window.app && app.userClubName);
+    // ---- VOTRE COACH : le visage et la tenue choisis -------------------------
+    // Retour de Yao (30 déc. 2026) : « la peau et le visage du coach ne changent pas selon ce qu'on a choisi ».
+    // La fiche du visage (window.coachLook : teint exact, coiffure, couleur des cheveux, barbe) est la même
+    // que celle du portrait : la peau et la barbe sont peintes dans la texture, la coiffure est posée en volume.
+    let coachTry = null;                                  // { look, suit } : essai (garde-robe, portraits)
+    const isCoach = k => k === 'staff:coach_costume' || k === 'staff:coach_survet';
+    function coachSpec(club) {                            // sans club : votre coach
+        if (coachTry) return coachTry;
+        try { return window.coachLook ? window.coachLook(club) : null; } catch (e) { return null; }
+    }
+    function suitSpec(modelKey, spec) {
+        if (modelKey !== 'staff:coach_costume' || !spec) return '';
+        try { const k = spec.suit || 'navy', d = k !== 'navy' && MANAGER_SUITS[k]; return d ? 'suit' + d.suit + d.suitDark : ''; } catch (e) { return ''; }
+    }
+    const rgbOf = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+    // position (en part de la taille) de chaque point de la texture situé sur la tête
+    function headMap(modelKey, W, H) {
+        S.headMaps = S.headMaps || {}; const ck = modelKey + W; if (S.headMaps[ck]) return S.headMaps[ck];
+        const out = { i: [], x: [], y: [], z: [] }, seen = new Uint8Array(W * H);
+        (S.containers[modelKey].meshes || []).forEach(m => {
+            if (!m.getTotalVertices || !m.getTotalVertices()) return;
+            const pos = m.getVerticesData('position'), uv = m.getVerticesData('uv'), ix = fullIndices(m);
+            let lo = 1e9, hi = -1e9; for (let k = 1; k < pos.length; k += 3) { lo = Math.min(lo, pos[k]); hi = Math.max(hi, pos[k]); }
+            const hs = hi - lo, P = v => [pos[v * 3] / hs, (pos[v * 3 + 1] - lo) / hs, pos[v * 3 + 2] / hs];
+            for (let t = 0; t < ix.length; t += 3) {
+                const v = [ix[t], ix[t + 1], ix[t + 2]], q = v.map(P);
+                if (q.some(a => a[1] < 0.845 || Math.abs(a[0]) > 0.075)) continue;
+                const u = v.map(k => [uv[k * 2] * W, uv[k * 2 + 1] * H]);
+                const den = (u[1][1] - u[2][1]) * (u[0][0] - u[2][0]) + (u[2][0] - u[1][0]) * (u[0][1] - u[2][1]); if (Math.abs(den) < 1e-9) continue;
+                const tol = 1.2 / Math.sqrt(Math.abs(den));
+                const x0 = Math.max(0, Math.floor(Math.min(u[0][0], u[1][0], u[2][0])) - 1), x1 = Math.min(W - 1, Math.ceil(Math.max(u[0][0], u[1][0], u[2][0])) + 1);
+                const y0 = Math.max(0, Math.floor(Math.min(u[0][1], u[1][1], u[2][1])) - 1), y1 = Math.min(H - 1, Math.ceil(Math.max(u[0][1], u[1][1], u[2][1])) + 1);
+                for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) {
+                    const l0 = ((u[1][1] - u[2][1]) * (X + 0.5 - u[2][0]) + (u[2][0] - u[1][0]) * (Y + 0.5 - u[2][1])) / den;
+                    const l1 = ((u[2][1] - u[0][1]) * (X + 0.5 - u[2][0]) + (u[0][0] - u[2][0]) * (Y + 0.5 - u[2][1])) / den, l2 = 1 - l0 - l1;
+                    if (l0 < -tol || l1 < -tol || l2 < -tol) continue;
+                    const n = Y * W + X; if (seen[n]) continue; seen[n] = 1;
+                    out.i.push(n); ['x', 'y', 'z'].forEach((c, k) => out[c].push(q[0][k] * l0 + q[1][k] * l1 + q[2][k] * l2));
+                }
+            }
+        });
+        let x0 = 9, x1 = -9, z0 = 9, z1 = -9; out.i.forEach((_, k) => { const y = out.y[k]; if (y < 0.93 || y > 0.975) return; x0 = Math.min(x0, out.x[k]); x1 = Math.max(x1, out.x[k]); z0 = Math.min(z0, out.z[k]); z1 = Math.max(z1, out.z[k]); });
+        out.box = [(x0 + x1) / 2, (x1 - x0) / 0.114, (z0 + z1) / 2 + 0.0015, (z1 - z0) / 0.131];   // tête du coach = 1 : les autres têtes recalent la coiffure
+        return S.headMaps[ck] = out;
+    }
+    function paintLook(data, W, H, modelKey, L, zone) {
+        const skin = rgbOf(L.skin).map((v, c, a) => v * (0.88 - 0.2 * Math.max(0, a[0] - 130) / 125) * [1, 0.98, 0.93][c]), hair = rgbOf(hairTone(L.hair)), M = headMap(modelKey, W, H), n = W * H;
+        const lumAt = p => 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+        const ok = new Uint8Array(n); let sum = 0, cnt = 0;
+        for (let i = 0, p = 0; i < n; i++, p += 4) if (!(zone && zone[i]) && isSkinPx(data[p], data[p + 1], data[p + 2])) { ok[i] = 1; sum += lumAt(p); cnt++; }
+        const mean = sum / (cnt || 1), put = (p, c, k) => { data[p] = Math.min(255, c[0] * k); data[p + 1] = Math.min(255, c[1] * k); data[p + 2] = Math.min(255, c[2] * k); };
+        const isHair = new Uint8Array(M.i.length);
+        M.i.forEach((i, k) => { const p = i * 4, y = M.y[k], z = M.z[k]; if (hairSpot(M.x[k], y, z) && (!ok[i] || lumAt(p) < 62)) { isHair[k] = 1; ok[i] = 0; } else if (!ok[i] && y < 0.9 && z < 0.02 && BRAIDS.test(L.style) && lumAt(p) < 90) isHair[k] = 1; });
+        for (let i = 0, p = 0; i < n; i++, p += 4) if (ok[i]) put(p, skin, Math.max(0.55, Math.min(1.25, lumAt(p) / mean)));
+        // barbe d'origine du modèle : effacée, la sienne est peinte ensuite
+        M.i.forEach((i, k) => { const p = i * 4, y = M.y[k]; if (!ok[i] && !isHair[k] && y < 0.9 && M.z[k] > 0.004 && !(Math.abs(M.x[k]) < 0.0165 && y > 0.8745 && y < 0.8855) && lumAt(p) < 95) { ok[i] = 1; put(p, skin, 0.92); } });
+        const bald = L.style === 'bald', thin = L.style === 'balding', beard = L.beard;
+        M.i.forEach((i, k) => {
+            const p = i * 4, x = Math.abs(M.x[k]), y = M.y[k], z = M.z[k];
+            if (isHair[k]) {
+                if (bald || (thin && y > 0.952)) return put(p, skin, 1);
+                const side = lumAt(p) > 70 || (L.style === 'frohawk' && x > 0.012);   // côtés rasés
+                if (L.style === 'cornrows' && Math.abs(((M.x[k] * 1000 + 500) % 14) - 7) < 1.6) return put(p, skin, 0.85);
+                if (side && /buzz|fade|hightop|frohawk/.test(L.style)) return put(p, [0, 1, 2].map(c => hair[c] * 0.55 + skin[c] * 0.4), 1);
+                return put(p, hair, Math.max(0.85, Math.min(1.12, lumAt(p) / 45)));
+            }
+            if (!ok[i] || !beard || z < 0.004) return;
+            const lips = x < 0.0165 && y > 0.8745 && y < 0.8855;
+            const mous = x < 0.019 && y >= 0.8855 && y < 0.8915, chin = x < 0.0155 && y < 0.8735 && y > 0.85, jaw = y < 0.878 + Math.max(0, x - 0.022) * 1.1 && y > 0.85;
+            let a = 0;
+            if (beard === 1) a = jaw || mous ? 0.3 : 0;
+            else if (beard === 2) a = mous ? 0.85 : 0;
+            else if (beard === 3) a = mous || chin ? 0.85 : 0;
+            else if (beard === 4) a = jaw || mous ? 0.72 : 0;
+            else a = jaw || mous ? 0.92 : 0;
+            if (a && !lips) for (let c = 0; c < 3; c++) data[p + c] = data[p + c] * (1 - a) + hair[c] * a;
+        });
+    }
+    const hairTone = h => '#' + rgbOf(h).map(v => Math.round(v * (v > 90 ? 0.72 : 1)).toString(16).padStart(2, '0')).join('');   // cheveux gris : sinon presque blancs sous les lampes
+    function gBall(g, cx, cy, cz, rx, ry, rz, seg) {
+        const n = seg || 10, r = Math.max(5, n >> 1), pt = (a, b) => { const t = a / r * Math.PI, f = b / n * Math.PI * 2; return [cx + Math.sin(t) * Math.cos(f) * rx, cy + Math.cos(t) * ry, cz + Math.sin(t) * Math.sin(f) * rz]; };
+        const base = g.p.length / 3;
+        for (let a = 0; a <= r; a++) for (let b = 0; b <= n; b++) { g.p.push(...pt(a, b)); g.uv.push(0, 0); }
+        for (let a = 0; a < r; a++) for (let b = 0; b < n; b++) { const q = base + a * (n + 1) + b; g.i.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); }
+    }
+    // Retour de Yao (30 déc. 2026) : « les cheveux sont très mal placés ». La coiffure ne vient plus d'une forme posée
+    // sur la tête : elle POUSSE du crâne du modèle (ses propres triangles, là où ses cheveux sont peints), et tient à
+    // l'os par la matrice de liaison du fichier. Elle suit donc exactement la ligne des cheveux, dans toutes les poses.
+    async function scalpOf(key) {
+        S.scalps = S.scalps || {}; if (S.scalps[key]) return S.scalps[key];
+        const N = 512, bmp = await baseColorBitmap(S.glbBytes[key]), cv = document.createElement('canvas'); cv.width = cv.height = N;
+        const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(bmp, 0, 0, N, N); const D = c.getImageData(0, 0, N, N).data;
+        const m = (S.containers[key].meshes || []).find(x => x.getTotalVertices && x.getTotalVertices());
+        const pos = m.getVerticesData('position'), uv = m.getVerticesData('uv'), ix = fullIndices(m);
+        let lo = 1e9, hi = -1e9; for (let k = 1; k < pos.length; k += 3) { lo = Math.min(lo, pos[k]); hi = Math.max(hi, pos[k]); }
+        const hs = hi - lo, V = [], hair = [], weld = new Map(), of = v => {
+            const x = pos[v * 3] / hs, y = (pos[v * 3 + 1] - lo) / hs, z = pos[v * 3 + 2] / hs, k = [x, y, z].map(a => Math.round(a * 1500)).join();
+            const X = Math.min(N - 1, Math.max(0, Math.round(uv[v * 2] * N - 0.5))), Y = Math.min(N - 1, Math.max(0, Math.round(uv[v * 2 + 1] * N - 0.5))), p = (Y * N + X) * 4;
+            let w = weld.get(k); if (w == null) { w = V.length; weld.set(k, w); V.push([x, y, z]); hair.push(0); }
+            if (hairSpot(x, y, z) && !(isSkinPx(D[p], D[p + 1], D[p + 2]) && 0.299 * D[p] + 0.587 * D[p + 1] + 0.114 * D[p + 2] > 62)) hair[w]++;
+            return w;
+        };
+        const all = []; for (let t = 0; t < ix.length; t += 3) { if ((pos[ix[t] * 3 + 1] - lo) / hs < 0.86) continue; const q = [of(ix[t]), of(ix[t + 1]), of(ix[t + 2])]; if (new Set(q).size === 3) { q.o = [ix[t], ix[t + 1], ix[t + 2]]; all.push(q); } }
+        const T = all.filter(q => { const n = q.filter(w => hair[w]).length, v = q.map(w => V[w]), y = Math.min(...v.map(a => a[1])), z = Math.max(...v.map(a => a[2])); if (y < 0.95 && z > 0.024) return false; return n === 3 || (n === 2 && z < -0.005 && y > 0.9); });
+        T.forEach(q => q.forEach(w => { hair[w] = 1; }));
+        const inT = new Set(T.flat()), ring = new Map(), near = new Map(), Tset = new Set(T);
+        all.forEach(q => { const h = q.filter(w => inT.has(w)).length; if (h && !Tset.has(q)) q.forEach(w => { if (inT.has(w)) ring.set(w, 0); }); });
+        T.forEach(q => q.forEach(w => { if (!near.has(w)) near.set(w, new Set()); q.forEach(u => near.get(w).add(u)); }));
+        let front = [...ring.keys()]; for (let r = 1; front.length; r++) { const nx = []; front.forEach(w => (near.get(w) || []).forEach(u => { if (!ring.has(u)) { ring.set(u, r); nx.push(u); } })); front = nx; }
+        let z0 = 9, z1 = -9; V.forEach(v => { if (v[1] > 0.94 && v[1] < 0.98) { z0 = Math.min(z0, v[2]); z1 = Math.max(z1, v[2]); } });
+        // un point de la texture au milieu des cheveux : couleur des boucles
+        const mid = q => { const v = q.map(w => V[w]); return Math.abs(v[0][0] + v[1][0] + v[2][0]) / 3 + (0.995 - (v[0][1] + v[1][1] + v[2][1]) / 3) * 0.6 + Math.abs((v[0][2] + v[1][2] + v[2][2]) / 3) * 0.3; };
+        const deep = T.slice().sort((a, b) => mid(a) - mid(b))[0];   // sommet du crâne
+        const dot = deep ? [0, 1].map(k => (uv[deep.o[0] * 2 + k] + uv[deep.o[1] * 2 + k] + uv[deep.o[2] * 2 + k]) / 3) : [0, 0];
+        return S.scalps[key] = { V, T, uv, dot, ring, cz: (z0 + z1) / 2, hs, lo };
+    }
+    // zone possible des cheveux : tout le crâne sauf le visage (sourcils, yeux)
+    const hairSpot = (x, y, z) => y > 0.885 && !(z > 0.026 && y < 0.947) && !(y < 0.905 && z > 0.005) && !(Math.abs(x) > 0.049 && y < 0.93 && z > -0.03);
+    function hairGeo(style, sc) {
+        const g = geo(); if (!sc || /^(bald|balding|buzz|fade|waves|cornrows|dreads|twists)$/.test(style)) return g;   // coupes rases et tresses : peintes, ou déjà dans le modèle
+        const C = [0, 0.935, sc.cz], used = [...new Set(sc.T.flat())], id = new Map(), out = [];
+        const grow = { afro: 0.017, curly: 0.0125, wavy: 0.0095, slick: 0.0055, sidepart: 0.0075, topknot: 0.004, hightop: 0.006, frohawk: 0 }[style] || 0.004;
+        used.forEach(w => {
+            const v = sc.V[w], d = [v[0] - C[0], v[1] - C[1], v[2] - C[2]], L = Math.hypot(...d) || 1, r = sc.ring.has(w) ? sc.ring.get(w) : 3;
+            let h = grow * Math.min(1, 0.12 + r * 0.44);
+            if (style === 'afro') h *= Math.max(0.3, Math.min(1, 0.3 + (v[1] - 0.9) * 14));      // bas de la coupe rentré : sinon elle s'évase comme un casque
+            if (style === 'sidepart') h *= v[0] > -0.012 ? 1.25 : 0.55;
+            if (style === 'slick') h *= v[2] > sc.cz ? 1.15 : 0.8;
+            if (style === 'frohawk') h = Math.max(0, 1 - Math.abs(v[0]) / 0.02) * 0.024 * Math.min(1, r * 0.5);
+            const p = [v[0] + d[0] / L * h, v[1] + d[1] / L * h, v[2] + d[2] / L * h];
+            if (style === 'hightop' && v[1] > 0.966) { p[0] = v[0] * 1.06; p[2] = sc.cz + (v[2] - sc.cz) * 1.04; p[1] = v[1] + (1.026 - v[1]) * Math.min(1, r * 0.5 + 0.15); }
+            id.set(w, out.length); out.push(p);
+        });
+        // sommets du fichier (leur place dans la texture est gardée) ; g.w : sommets soudés, pour un ombrage sans couture
+        const at = new Map(); g.w = [];
+        sc.T.forEach(q => { if (style === 'frohawk' && !q.some(w => Math.abs(sc.V[w][0]) < 0.02)) return;
+            q.o.forEach((v, k) => { if (!at.has(v)) { at.set(v, g.p.length / 3); g.p.push(...out[id.get(q[k])]); g.uv.push(sc.dot[0], sc.dot[1]); g.w.push(q[k]); } g.i.push(at.get(v)); }); });
+        // sens des triangles du fichier (il change d'un modèle à l'autre) : les boucles prennent le même
+        const out3 = (a, b, c) => { const P = k => [g.p[k * 3], g.p[k * 3 + 1], g.p[k * 3 + 2]], [A, B2, D] = [P(a), P(b), P(c)], u = B2.map((v, k) => v - A[k]), v2 = D.map((v, k) => v - A[k]); return (u[1] * v2[2] - u[2] * v2[1]) * (A[0] - C[0]) + (u[2] * v2[0] - u[0] * v2[2]) * (A[1] - C[1]) + (u[0] * v2[1] - u[1] * v2[0]) * (A[2] - C[2]); };
+        let way = 0; for (let k = 0; k < g.i.length; k += 3) way += Math.sign(out3(g.i[k], g.i[k + 1], g.i[k + 2]));
+        g.way = way < 0 ? -1 : 1; const i0 = g.i.length;
+        if (style === 'topknot') gBall(g, 0, 1.012, sc.cz - 0.02, 0.02, 0.019, 0.02, 12);
+        if (g.way > 0) for (let k = i0; k < g.i.length; k += 3) { const a = g.i[k]; g.i[k] = g.i[k + 1]; g.i[k + 1] = a; }
+        for (let k = g.w.length; k < g.p.length / 3; k++) { g.uv[k * 2] = sc.dot[0]; g.uv[k * 2 + 1] = sc.dot[1]; }
+        return g;
+    }
+    // part de la taille → repère du fichier du modèle
+    const toFile = (g, sc) => { for (let k = 0; k < g.p.length; k += 3) { g.p[k] *= sc.hs; g.p[k + 1] = g.p[k + 1] * sc.hs + sc.lo; g.p[k + 2] *= sc.hs; } return g; };
+    function hang(P, bone, mesh) {                        // accroche rigide : la liaison d'origine de l'os
+        const B = S.B, sk = (P.meshes.find(m => m.skeleton) || {}).skeleton, b = sk && sk.bones.find(x => x.name === 'mixamorig:' + bone), node = P.bones.get('mixamorig:' + bone);
+        if (!mesh) return; if (!b || !node) { mesh.dispose(); return; }
+        const s = new B.Vector3(), q = new B.Quaternion(), t = new B.Vector3();
+        b.getAbsoluteInverseBindMatrix().decompose(s, q, t); mesh.parent = node; mesh.scaling = s; mesh.rotationQuaternion = q; mesh.position = t; mesh.alwaysSelectAsActiveMesh = true;
+        P.extra.push(mesh);
+    }
+    function clothMat(name, hex, em) {
+        const B = S.B, c = B.Color3.FromHexString(hex), m = new B.StandardMaterial(name, S.scene);
+        m.diffuseColor = c; m.emissiveColor = c.scale(em); m.specularColor = new B.Color3(0.08, 0.08, 0.08); m.backFaceCulling = false; m.twoSidedLighting = true; return m;
+    }
+    // même matériau que le corps : la coiffure prend exactement la couleur et la lumière des cheveux peints
+    function putHair(P, L, sc, mat) {
+        const g = hairGeo(L.style, sc); if (!g.i.length) return;
+        const w = g.w, m = faceNormals(toMesh('coHair', toFile(g, sc), mat, true)), n = m.getVerticesData('normal'), sum = new Map();
+        const body = P.meshes.find(x => x.skeleton);
+        w.forEach((k, v) => { const a = sum.get(k) || [0, 0, 0]; for (let c = 0; c < 3; c++) a[c] += n[v * 3 + c]; sum.set(k, a); });
+        w.forEach((k, v) => { const a = sum.get(k); for (let c = 0; c < 3; c++) n[v * 3 + c] = a[c]; });
+        for (let k = 0; k < n.length; k += 3) { const l = (Math.hypot(n[k], n[k + 1], n[k + 2]) || 1) * g.way; n[k] /= l; n[k + 1] /= l; n[k + 2] /= l; }
+        m.setVerticesData('normal', n, false); if (body) { m.overrideMaterialSideOrientation = body.overrideMaterialSideOrientation; m.sideOrientation = body.sideOrientation; }
+        m._share = true; hang(P, 'Head', m);
+    }
+    const shed = P => { (P.extra || []).forEach(m => { try { m.dispose(false, !m._share); } catch (e) {} }); P.extra = []; };
+    async function dressCoach(P, spec) {
+        const scene = S.scene, turn = P.turn = (P.turn || 0) + 1;
+        if (!spec || !S.glbBytes[P.model]) return;
+        const L = spec.look, d = P.model === 'staff:coach_costume' && MANAGER_SUITS[spec.suit || 'navy'];
+        try {
+            const sc = await scalpOf(P.model); if (S.scene !== scene || P.turn !== turn) return;
+            const r = await teamMaterial(P.model, null, null, 0, suitSpec(P.model, spec), L); if (S.scene !== scene || P.turn !== turn) return;
+            P.meshes.forEach(m => { if (!m.isDisposed()) m.material = r.mat; });
+            shed(P); if (L) putHair(P, L, sc, r.mat);
+            if (d && d.tie) {
+                const g = geo(), R = [[0.829, 0.012, 0.055], [0.819, 0.0075, 0.06], [0.816, 0.008, 0.062], [0.735, 0.017, 0.087], [0.722, 0.002, 0.09]];
+                for (let k = 0; k < 4; k++) { const [y0, w0, a0] = R[k], [y1, w1, a1] = R[k + 1]; gQuad(g, [-w0, y0, a0], [0, y0, a0 + 0.005], [0, y1, a1 + 0.005], [-w1, y1, a1]); gQuad(g, [0, y0, a0 + 0.005], [w0, y0, a0], [w1, y1, a1], [0, y1, a1 + 0.005]); }
+                hang(P, 'Spine2', faceNormals(toMesh('coTie', toFile(g, sc), clothMat('coTieM', d.tie, 0.3), true)));
+            }
+        } catch (e) { console.warn('[3D] coach', e); }
+    }
+    // deux modèles ont des tresses dans leur maillage : réservés aux joueurs qui en portent
+    const BRAIDS = /dreads|twists/, headModel = (L, n) => (BRAIDS.test(L.style) ? ['perso_03', 'joueur_bleu'] : ['perso_05', 'perso_07'])[n % 2];
+    function paintSuit(data, spec, head) {                // head : points de la tête, jamais teints (cheveux gris)
+        const [, a, b] = spec.split('#'), rgb = h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)), J = rgb(a), P = rgb(b);
+        const skip = new Uint8Array(data.length / 4); if (head) head.i.forEach(i => { skip[i] = 1; });
+        for (let p = 0; p < data.length; p += 4) {
+            if (skip[p >> 2]) continue;
+            const r = data[p], g = data[p + 1], bl = data[p + 2], lum = 0.299 * r + 0.587 * g + 0.114 * bl;
+            const hi = Math.max(r, g, bl), lo = Math.min(r, g, bl);
+            const navy = bl === hi && hi - lo > 14 && lum < 80, grey = !navy && hi - lo < 10 && lum > 39 && lum < 96;
+            if (!navy && !grey) continue;
+            const T = navy ? J : P, k = Math.max(0.6, Math.min(1.25, 1 + (lum / (navy ? 40 : 77) - 1) * 0.55));
+            data[p] = Math.min(255, T[0] * k); data[p + 1] = Math.min(255, T[1] * k); data[p + 2] = Math.min(255, T[2] * k);
+        }
     }
     // nuance du joueur occupant la silhouette (side, i) : sa nationalité, sinon le pays du club
     function playerBand(side, i, club) {
@@ -509,13 +741,13 @@
 
     // Matériau d'un modèle pour une équipe (mis en cache). hex = maillot (null : tenue d'origine),
     // shorts = short (optionnel), band = teint de peau (0 : d'origine).
-    function teamMaterial(modelKey, hex, shorts, band) {
-        const key = modelKey + '|' + hex + '|' + (shorts || '') + '|s' + (band || 0);
-        if (!S.matCache.has(key)) S.matCache.set(key, buildTeamMaterial(modelKey, hex, key, shorts, band || 0));
+    function teamMaterial(modelKey, hex, shorts, band, pat, look) {
+        const key = modelKey + '|' + hex + '|' + (shorts || '') + '|s' + (band || 0) + '|' + (pat || '') + (look ? '|' + look.sig : '');
+        if (!S.matCache.has(key)) S.matCache.set(key, buildTeamMaterial(modelKey, hex, key, shorts, band || 0, pat, look));
         return S.matCache.get(key);       // promesse partagée : un seul calcul par (modèle, couleurs, teint)
     }
 
-    async function buildTeamMaterial(modelKey, hex, key, shorts, band) {
+    async function buildTeamMaterial(modelKey, hex, key, shorts, band, pat, look) {
         const B = S.B, cont = S.containers[modelKey];
         const base = cont.materials[0];
         const bmp = await baseColorBitmap(S.glbBytes[modelKey]);
@@ -529,11 +761,15 @@
         if (KIT_MASK[modelKey]) { try { masks = kitMasks(modelKey, im.data, cv.width, cv.height); } catch (e) { console.warn('[3D] masque', e); } }
         if (!hex) {                                       // tenue d'origine (gardiens, staff) : peau seule
             paintSkin(im.data, masks && masks.zone, band);
+            if (look) paintLook(im.data, cv.width, cv.height, modelKey, look, masks && masks.zone);
+            if (pat) paintSuit(im.data, pat, headMap(modelKey, cv.width, cv.height));
             if (masks) padIslands(im.data, masks.ids, cv.width, cv.height);
         } else if (masks) {
             paintZone(im.data, masks.zone, 2, kitRgb(shorts || hex));
-            paintZone(im.data, masks.zone, 1, kitRgb(hex));
-            paintSkin(im.data, masks.zone, band);
+            const pz = pat ? patternZone(masks, pat.split('#')[0]) : masks.zone;
+            if (pat) paintZone(im.data, pz, 3, kitRgb('#' + pat.split('#')[1]));
+            paintZone(im.data, pz, 1, kitRgb(hex));
+            if (look) paintLook(im.data, cv.width, cv.height, modelKey, look, masks.zone); else paintSkin(im.data, masks.zone, band);
             padIslands(im.data, masks.ids, cv.width, cv.height);
         } else {                                          // repli : ancien tri à la couleur
             paintSkin(im.data, null, band);               // avant : un maillot orange passerait pour de la peau
@@ -575,18 +811,19 @@
                     const sh = P.isGK ? null : shortsHex(club, away);
                     const band = i < 11 ? playerBand(side, i, club) : clubBand(club);
                     let mat = S.containers[P.model].materials[0];
-                    if ((hex || band) && S.glbBytes[P.model]) { try { mat = (await teamMaterial(P.model, hex, sh, band)).mat; } catch (e) { console.warn('[3D] kit', e); } }
+                    if ((hex || band) && S.glbBytes[P.model]) { try { mat = (await teamMaterial(P.model, hex, sh, band, hex ? kitPat(club, away) : '')).mat; } catch (e) { console.warn('[3D] kit', e); } }
                     P.meshes.forEach(m => { m.material = mat; });
                 })());
             });
             // banc : coach et staff prennent le teint du pays du club
             const bn = S.bench && S.bench[side];
             if (bn) {
-                const cb = clubBand(club), mine = window.app && club === app.userClubName;
+                const cb = clubBand(club);
                 [bn.coach].concat(bn.staff || [], [bn.prepa]).filter(Boolean).forEach(b => jobs.push((async () => {
-                    const P = b.P; let mat = S.containers[P.model].materials[0];
-                    const band = mine && b === bn.coach ? userCoachBand() : cb;
-                    if (band && S.glbBytes[P.model]) { try { mat = (await teamMaterial(P.model, null, null, band)).mat; } catch (e) { console.warn('[3D] staff', e); } }
+                    const P = b.P;
+                    if (b === bn.coach && isCoach(P.model)) { const sp = coachSpec(club); if (sp) return dressCoach(P, sp); }
+                    let mat = S.containers[P.model].materials[0];
+                    if (cb && S.glbBytes[P.model]) { try { mat = (await teamMaterial(P.model, null, null, cb)).mat; } catch (e) { console.warn('[3D] staff', e); } }
                     P.meshes.forEach(m => { m.material = mat; });
                 })()));
             }
@@ -759,14 +996,72 @@
     const hex3 = (h) => { const c = hexToRgb(h); return new S.B.Color3(c[0] / 255, c[1] / 255, c[2] / 255); };
 
     // Spécification du stade à partir de sa capacité et de son nom (voir stadiumCapacityFor / stadiumNameFor).
+    // Habillages de stade de la Boutique (STADIUM_DESIGNS) : ils se voient dans la vraie 3D, chez vous seulement.
+    // hex : gradins ; roof / wall / band : teintes ; night : de nuit, sous les projecteurs ; party : feux d'artifice.
+    const DRESS = {
+        populaire:   { hex: '#f97316', roof: [1.0, 0.62, 0.36], wall: [1.05, 0.9, 0.78], band: '#f97316' },
+        moderne:     { hex: '#475569', roof: [1, 1, 1], wall: [0.96, 1.0, 1.06], band: '#22d3ee', led: 1 },
+        nocturne:    { night: 1, band: '#e2e8f0', led: 1 },
+        or:          { night: 1, hex: '#c9952c', roof: [0.95, 0.72, 0.28], wall: [0.8, 0.62, 0.3], band: '#f5c542', led: 1 },
+        continental: { night: 1, hex: '#0e7490', roof: [0.36, 0.68, 0.86], wall: [0.35, 0.62, 0.78], band: '#38bdf8', led: 1 },
+        finale:      { night: 1, hex: '#7c3aed', roof: [0.6, 0.42, 0.95], wall: [0.55, 0.42, 0.85], band: '#facc15', led: 1, party: 1 }
+    };
+    const dress = () => DRESS[(S.condInfo && S.condInfo.design) || ''] || null;
+    const dressTheme = w => { const d = dress(); return d && d.night && !S.condInfo.fixed && (THEMES[w] || THEMES.clear) && /^(clear|heat|harmattan|)$/.test(w || '') ? 'night' : w; };
     function stadiumSpec(info) {
         const cap = (info && info.capacity) || 15000;
         const name = String((info && info.name) || '');
-        const tier = cap < 9000 ? 'small' : cap < 30000 ? 'medium' : 'large';
-        const track = /Omnisports|Municipal|Régional/i.test(name);
+        const look = (window.STADIUM_LOOK || {})[name];
+        const track = look ? look.track : /Omnisports|Municipal|Régional/i.test(name);
         let h = 0; for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
         const fill = clamp((info && info.fill) || (0.55 + (h % 40) / 100), 0.25, 0.98);
-        return { cap, tier, track, fill, seed: h || 7 };
+        const seed = (look && look.seed) || h || 7;
+        return stadiumPlan({ cap, track, fill, seed });
+    }
+    // Architecture : la taille vient de la capacité, la forme d'une empreinte fixe du club. Chaque
+    // stade garde donc son allure d'une saison à l'autre, et grandit quand on l'agrandit.
+    // st[côté] = { h0, h1, dep : profil des gradins ; up : anneau supérieur ; roof : avancée du toit
+    //   (part de la profondeur, < 0 = toit court sur le haut des gradins) ; posts ; w : part de la longueur }
+    // La tribune « near » est sous la caméra du match : jamais plus haute que l'ancienne grande cuvette.
+    function stadiumPlan(sp) {
+        const R = rng(sp.seed + 5), pick = n => Math.floor(R() * n), cap = sp.cap;
+        const tier = sp.tier = cap < 19500 ? 'small' : cap < 32000 ? 'medium' : 'large';
+        const v = pick(5), A = (h0, h1, dep, o) => Object.assign({ h0, h1, dep }, o);
+        let st, corner = 'open', oval = false, arch = false;
+        if (tier === 'small') {
+            const g = 0.85 + 0.35 * clamp((cap - 6000) / 13000, 0, 1);
+            const main = o => A(1.2, 8 * g, 11 * g, Object.assign({ roof: 0.15, posts: true }, o)), low = A(0.8, 4.5 * g, 7 * g);
+            st = v === 0 ? { far: main(), near: low }
+                : v === 1 ? { far: main(), near: low, west: low }
+                : v === 2 ? { far: main({ w: 0.55 }), near: low, east: A(0.8, 3.4 * g, 5.5 * g), west: A(0.8, 3.4 * g, 5.5 * g) }
+                : v === 3 ? { far: main({ roof: -0.35, posts: false }), near: A(0.8, 5.4 * g, 8.4 * g), east: low }
+                : { far: main({ w: 0.75 }), near: low, east: main({ w: 0.7 }) };
+        } else if (tier === 'medium') {
+            const k = clamp((cap - 19500) / 12500, 0, 1), H = 9.5 + 5.5 * k, D = H * 1.42, h = H * 0.76, d = D * 0.8;
+            oval = sp.track && v < 4;
+            if (oval) st = { far: A(1.4, H, D, { roof: [0.1, -0.4, 0.1, -0.25][v] }), near: A(1.4, H, D), east: A(1.4, H, D), west: A(1.4, H, D) };
+            else if (v === 0) { corner = 'miter'; st = { far: A(1.4, H, D, { roof: 0.1 }), near: A(1.4, H, D), east: A(1.4, h, d), west: A(1.4, h, d) }; }
+            else if (v === 1) st = { far: A(1.4, H, D, { roof: 0.1 }), near: A(1.4, h, d), east: A(1.4, h, d, { roof: 0.1, posts: true, w: 0.86 }), west: A(1.4, h, d, { roof: 0.1, posts: true, w: 0.86 }) };
+            else if (v === 2) { corner = 'round'; st = { far: A(1.4, H, D, { roof: -0.35 }), near: A(1.4, H, D), west: A(1.4, H, D) }; }
+            else if (v === 3) st = { far: A(1.4, 9, 13, { up: [12, 12 + H * 0.85, 13], roof: 0.3 }), near: A(1.4, h, d), east: A(1.4, h * 0.8, d * 0.8), west: A(1.4, h * 0.8, d * 0.8) };
+            else { corner = 'round'; st = { far: A(1.4, H, D, { roof: 0.1 }), near: A(1.4, H, D), east: A(1.4, H, D), west: A(1.4, H, D) }; }
+        } else {
+            const k = clamp((cap - 32000) / 28000, 0, 1), U = [14, 24 + 6 * k, 15 + 5 * k], two = r => A(1.4, 11, 16, { up: U, roof: r }), H = 17 + 3 * k, D = H * 1.55;
+            oval = sp.track;
+            if (oval) st = v < 2 ? { far: two(0.55), near: two(0.55), east: two(0.55), west: two(0.55) }
+                : v < 4 ? { far: two(0.4), near: two(), east: two(), west: two() }
+                : { far: A(1.4, H, D, { roof: -0.4 }), near: A(1.4, H, D), east: A(1.4, H, D), west: A(1.4, H, D) };
+            else if (v === 0) { corner = 'miter'; st = { far: two(0.55), near: two(0.55), east: two(0.55), west: two(0.55) }; }
+            else if (v === 1) { corner = 'round'; st = { far: A(1.4, H, D, { roof: -0.3 }), near: A(1.4, H, D), east: A(1.4, H, D), west: A(1.4, H, D) }; }
+            else if (v === 2) { corner = 'round'; st = { far: two(0.5), near: two(0.5), east: two(), west: two() }; }
+            else if (v === 3) { arch = true; st = { far: two(0.6), near: two(0.5), east: A(1.4, 14, 21, { roof: 0.1 }), west: A(1.4, 14, 21, { roof: 0.1 }) }; }
+            else { corner = 'round'; st = { far: two(0.2), near: two(), east: two(), west: two() }; }
+        }
+        const full = s => (s.up ? s.dep + s.up[2] : s.dep);
+        sp.st = st; sp.corner = corner; sp.oval = oval; sp.arch = arch;
+        sp.depMax = Math.max(...Object.values(st).map(full)); sp.depFar = full(st.far);
+        sp.wall = pick(5); sp.facade = pick(3); sp.roofCol = pick(5); sp.mast = pick(3); sp.band = pick(2);
+        return sp;
     }
 
     // ---- Collecte des objets du décor (supprimés au match suivant) ---------
@@ -1037,6 +1332,9 @@
         gQuad(G.facade, ex(a, 0, 0, 0), ex(b, 0, 0, 0), fb, fa);                                   // muret avant
         { const BL = Math.hypot(bb[0] - ba[0], bb[2] - ba[2]) / 6, BH = h1 / 6;
           gQuad(G.back, ex(a, miterA ? -dep : 0, dep, 0), ex(b, miterB ? dep : 0, dep, 0), bb, ba, [0, 0], [BL, 0], [BL, BH], [0, BH]); } // mur arrière (façade)
+        if (opt.ends) {                                                                             // pignons des tribunes séparées
+            gQuad(G.facade, ex(a, 0, 0, 0), ex(a, 0, dep, 0), ba, fa); gQuad(G.facade, ex(b, 0, 0, 0), ex(b, 0, dep, 0), bb, fb);
+        }
         return { ba, bb, fa, fb, t, L };
     }
     function roofOver(G, s, opt) {
@@ -1058,6 +1356,30 @@
             }
         }
         return { fa, fb };
+    }
+
+    // Courbe de gradins (angles arrondis, virages d'un stade ovale) : autour de (cx, cz), de l'angle
+    // a0 à a1, entre les rayons r0 et r1. crowdU : départ de la texture du public.
+    function standArc(G, cx, cz, a0, a1, r0, r1, h0, h1, seg, crowdU) {
+        const P = (a, r, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r], v = Math.hypot(r1 - r0, h1 - h0) / 12.8;
+        for (let i = 0; i < seg; i++) {
+            const a = a0 + (a1 - a0) * i / seg, b = a0 + (a1 - a0) * (i + 1) / seg;
+            const uf = Math.abs(a1 - a0) * r0 / 20, ub = Math.abs(a1 - a0) * r1 / 20, mid = (crowdU || 0) + uf / 2;
+            const uv = (w, f) => mid + w * (f - 0.5);
+            gQuad(G.crowd, P(a, r0, h0), P(b, r0, h0), P(b, r1, h1), P(a, r1, h1), [uv(uf, i / seg), 0], [uv(uf, (i + 1) / seg), 0], [uv(ub, (i + 1) / seg), v], [uv(ub, i / seg), v]);
+            if (r0 > 0.1) gQuad(h0 > 10 ? G.fascia : G.facade, P(a, r0, h0 > 10 ? h0 - 3 : 0), P(b, r0, h0 > 10 ? h0 - 3 : 0), P(b, r0, h0), P(a, r0, h0));
+            const L = Math.abs(a1 - a0) * r1 / 6;
+            gQuad(G.back, P(a, r1, 0), P(b, r1, 0), P(b, r1, h1), P(a, r1, h1), [L * i / seg, 0], [L * (i + 1) / seg, 0], [L * (i + 1) / seg, h1 / 6], [L * i / seg, h1 / 6]);
+        }
+    }
+    function roofArc(G, cx, cz, a0, a1, rBack, rFront, h1, seg) {
+        const P = (a, r, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+        for (let i = 0; i < seg; i++) {
+            const a = a0 + (a1 - a0) * i / seg, b = a0 + (a1 - a0) * (i + 1) / seg, L = Math.abs(a1 - a0) * rBack / 12;
+            gQuad(G.roof, P(a, rBack, h1 + 3.2), P(b, rBack, h1 + 3.2), P(b, rFront, h1 + 2), P(a, rFront, h1 + 2), [L * i / seg, 0], [L * (i + 1) / seg, 0], [L * (i + 1) / seg, (rBack - rFront) / 12], [L * i / seg, (rBack - rFront) / 12]);
+            gQuad(G.fascia, P(a, rFront, h1 + 2), P(b, rFront, h1 + 2), P(b, rFront, h1 + 0.9), P(a, rFront, h1 + 0.9));
+            gQuad(G.back, P(a, rBack, h1), P(b, rBack, h1), P(b, rBack, h1 + 3.2), P(a, rBack, h1 + 3.2));
+        }
     }
 
     // Halo additif (projecteurs), toujours tourné vers la caméra.
@@ -1140,6 +1462,20 @@
     }
 
     let facadeTex = null, roofTex = null;
+    // façades à arcades (1) et à lames verticales (2), en plus du béton vitré
+    function facadeVariant(kind) {
+        const t = dtex('facadeTex' + kind, 128, 128, true), c = t.getContext();
+        c.fillStyle = '#d9d4ca'; c.fillRect(0, 0, 128, 128);
+        if (kind === 1) for (let y = 0; y < 128; y += 64) for (let x = 0; x < 128; x += 32) {
+            c.fillStyle = '#39424f'; c.beginPath(); c.arc(x + 16, y + 26, 10, Math.PI, 0); c.lineTo(x + 26, y + 56); c.lineTo(x + 6, y + 56); c.fill();
+            c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x, y + 60, 32, 4);
+        } else {
+            for (let x = 0; x < 128; x += 16) { c.fillStyle = '#4a5464'; c.fillRect(x, 0, 6, 128); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x + 6, 0, 2, 128); }
+            c.fillStyle = '#d9d4ca'; c.fillRect(0, 0, 128, 10); c.fillRect(0, 60, 128, 10);
+        }
+        t.wrapU = t.wrapV = S.B.Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 4; t.update();
+        return t;
+    }
     function facadeTexture() {
         if (facadeTex && !facadeTex.isDisposed && facadeTex.getScene() === S.scene) return facadeTex;
         const t = dtex('facadeTex', 128, 128, true), c = t.getContext();
@@ -1170,7 +1506,7 @@
         const B = S.B, sp = S.spec, R = rng(sp.seed + 41);
         const HX = PITCH_W / 2, HZ = PITCH_H / 2;
         const BX = sp.track ? TRK.half + TRK.r0 + TRK.w + 3 : HX + 7, BZ = sp.track ? TRK.r0 + TRK.w + 2.5 : HZ + 6.5;
-        const dep = sp.tier === 'large' ? 40 : sp.tier === 'medium' ? 22 : 14;
+        const dep = sp.depMax + 3;
         const OX = BX + dep + 4, OZ = BZ + dep + 4;
         // esplanade en dalles autour du stade
         const pl = dtex('plazaTex', 64, 64, true), pc = pl.getContext();
@@ -1180,45 +1516,124 @@
         const gp = geo(), W2 = OX + 16, H2 = OZ + 16;
         gQuad(gp, [-W2, -0.01, -H2], [W2, -0.01, -H2], [W2, -0.01, H2], [-W2, -0.01, H2], [0, 0], [W2 / 4, 0], [W2 / 4, H2 / 4], [0, H2 / 4]);
         dmesh('plaza', gp, litMat('plazaMat', pl, [1, 1, 1]));
-        // routes
-        const gr = geo(), RW = 7, RL = 260;
-        gQuad(gr, [-RL, 0.03, H2 + 4], [RL, 0.03, H2 + 4], [RL, 0.03, H2 + 4 + RW], [-RL, 0.03, H2 + 4 + RW]);
-        gQuad(gr, [-RL, 0.03, -H2 - 4 - RW], [RL, 0.03, -H2 - 4 - RW], [RL, 0.03, -H2 - 4], [-RL, 0.03, -H2 - 4]);
-        gQuad(gr, [W2 + 4, 0.03, -RL], [W2 + 4 + RW, 0.03, -RL], [W2 + 4 + RW, 0.03, RL], [W2 + 4, 0.03, RL]);
+        const lo = S.lowEnd, homeHex = kitHex(S.teams.home, false, false) || '#1e3a8a', home = hexToRgb(homeHex).map(v => v / 255 * 0.85 + 0.08);
+        // rue : chaussée, trottoirs, ligne centrale, passage piéton devant l'entrée
+        const gr = geo(), gw = geo(), gl = geo(), RW = 9, RL = 260, Z0 = H2 + 4, X0 = W2 + 4;
+        const flat = (g, x0, z0, x1, z1, y) => gQuad(g, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
+        flat(gr, -RL, Z0, RL, Z0 + RW, 0.03); flat(gr, -RL, -Z0 - RW, RL, -Z0, 0.03); flat(gr, X0, -RL, X0 + RW, RL, 0.03);
+        flat(gw, -RL, -Z0, X0, -Z0 + 2, 0.05); flat(gw, -RL, -Z0 - RW - 2, X0, -Z0 - RW, 0.05); flat(gw, -RL, Z0 - 2, X0, Z0, 0.05); flat(gw, X0 - 2, -Z0, X0, Z0, 0.05);
+        for (let k = -24; k < 24; k++) { flat(gl, k * 8, -Z0 - RW / 2 - 0.12, k * 8 + 4, -Z0 - RW / 2 + 0.12, 0.05); if (Math.abs(k * 8) < H2) flat(gl, X0 + RW / 2 - 0.12, k * 8, X0 + RW / 2 + 0.12, k * 8 + 4, 0.05); }
+        for (let k = 0; k < 8; k++) flat(gl, -4.4 + k * 1.2, -Z0 - RW + 0.6, -3.8 + k * 1.2, -Z0 - 0.6, 0.05);
         dmesh('roads', gr, litMat('roadMat', null, [0.22, 0.23, 0.25]));
-        // parking : rangées de voitures
-        const gc = geo(), gc2 = geo();
-        for (let row = 0; row < 3; row++) for (let k = 0; k < 18; k++) {
-            if (R() < 0.25) continue;
-            const x = -W2 + 10 + k * 5.2, z = -H2 - 4 - RW - 8 - row * 7;
-            gBox(R() < 0.5 ? gc : gc2, x, 0.7, z, 2.2, 1.3, 4.3);
+        dmesh('walks', gw, litMat('walkMat', null, [0.62, 0.6, 0.56])); dmesh('roadLines', gl, litMat('lineMat', null, [0.9, 0.9, 0.88]));
+
+        // entrée principale : deux tours, un auvent, l'enseigne au nom du club, les portes
+        const nz = -(BZ + (sp.st.near.up ? sp.st.near.dep + sp.st.near.up[2] : sp.st.near.dep)), top = Math.max(8.5, (sp.st.near.up ? sp.st.near.up[1] : sp.st.near.h1) * 0.8);
+        const gE = geo(), gC = geo(), gD = geo(), gS = geo();
+        gBox(gE, -13, top / 2, nz - 2.6, 5, top, 5.4); gBox(gE, 13, top / 2, nz - 2.6, 5, top, 5.4); gBox(gE, 0, top - 2.4, nz - 1.6, 21, 4.8, 3.4);
+        gBox(gC, 0, 4.4, nz - 4.6, 21, 0.4, 7); gBox(gC, -13, top + 0.2, nz - 2.6, 5.6, 0.5, 6); gBox(gC, 13, top + 0.2, nz - 2.6, 5.6, 0.5, 6);
+        for (let k = 0; k < 5; k++) gBox(gD, -8 + k * 4, 1.6, nz - 0.3, 2.8, 3.2, 0.3);
+        [-1, 1].forEach(t => { for (let y = 2.4; y < top - 1.4; y += 2.6) gBox(gD, t * 13, y, nz - 5.32, 2.8, 1.2, 0.1); });
+        // guichets
+        [-26, -20, 20, 26].forEach(x => { gBox(gE, x, 1.4, nz - 9, 3, 2.8, 2.4); gBox(gC, x, 2.95, nz - 9.2, 3.8, 0.3, 3.4); gBox(gD, x, 1.8, nz - 10.24, 1.8, 1, 0.1); });
+        dmesh('gateWalls', gE, litMat('gateWallMat', null, [0.86, 0.84, 0.79])); dmesh('gateDark', gD, litMat('gateDarkMat', null, [0.13, 0.17, 0.23], 0.35));
+        const st = dtex('signTex', 1024, 192, true), sc = st.getContext();
+        sc.fillStyle = homeHex; sc.fillRect(0, 0, 1024, 192); sc.fillStyle = 'rgba(0,0,0,.25)'; sc.fillRect(0, 0, 1024, 192); sc.fillStyle = '#fff'; sc.textAlign = 'center'; sc.textBaseline = 'middle';
+        const nm = String(S.teams.home || '').toUpperCase(); let fs = 130; do { sc.font = '600 ' + fs + 'px Teko, Inter, sans-serif'; fs -= 6; } while (sc.measureText(nm).width > 960 && fs > 40);
+        sc.fillText(nm, 512, 104); st.anisotropicFilteringLevel = 4; st.update();
+        gQuad(gS, [-10, top - 4.4, nz - 3.4], [10, top - 4.4, nz - 3.4], [10, top - 0.65, nz - 3.4], [-10, top - 0.65, nz - 3.4], [0, 0], [1, 0], [1, 1], [0, 1]);
+        dmesh('gateSign', gS, track(texMat('gateSignMat', st, 0.95)));
+
+        // drapeaux du club sur l'esplanade, lampadaires le long de la rue
+        const gP = geo(), gF = geo(), gH = geo();
+        for (let k = 0; k < 8; k++) { const x = (k < 4 ? -1 : 1) * (32 + (k % 4) * 7), z = nz - 10; if (Math.abs(x) > W2 - 2) continue;
+            gTube(gP, [x, 0, z], [x, 9, z], 0.09, 5); gQuad(gF, [x, 6.6, z], [x + 3.4, 6.4, z + 0.5], [x + 3.4, 8.6, z + 0.5], [x, 8.9, z]); }
+        for (let x = -108; x <= 108; x += 27) { gTube(gP, [x, 0, -Z0 + 1], [x, 8, -Z0 + 1], 0.13, 5); gTube(gP, [x, 8, -Z0 + 1], [x, 8.4, -Z0 - 1.6], 0.09, 4); gBox(gH, x, 8.3, -Z0 - 1.8, 0.5, 0.16, 1.2); }
+        dmesh('plazaPoles', gP, litMat('plazaPoleMat', null, [0.45, 0.48, 0.53]));
+        dmesh('lampHeads', gH, S.theme.flood ? dflat('lampOn', 1, 0.92, 0.7) : litMat('lampOff', null, [0.85, 0.85, 0.82]));
+        if (S.theme.flood) for (let x = -108; x <= 108; x += 27) halo(x, 8.1, -Z0 - 1.8, 9, 0.6);
+
+        // voitures (caisse, vitres, roues) et le car de l'équipe
+        const cars = [geo(), geo(), geo()], gG = geo(), gT = geo();
+        const car = (x, z, along) => {
+            const g = cars[Math.floor(R() * 3)], b = (ox, y, oz, w, h, l, q) => (along ? gBox(q, x + oz, y, z + ox, l, h, w) : gBox(q, x + ox, y, z + oz, w, h, l));
+            b(0, 0.72, 0, 1.9, 0.62, 4.3, g); b(0, 1.24, -0.2, 1.62, 0.5, 2.2, gG); b(0, 1.53, -0.2, 1.6, 0.1, 1.9, g);
+            [[-0.85, 1.35], [0.85, 1.35], [-0.85, -1.35], [0.85, -1.35]].forEach(q => b(q[0], 0.33, q[1], 0.28, 0.66, 0.66, gT));
+        };
+        for (let row = 0; row < 2; row++) for (let k = 0; k < (lo ? 10 : 18); k++) if (R() > 0.3) car(-W2 + 10 + k * 5.2, -Z0 - RW - 8 - row * 8, false);
+        [-90, -52, 38, 84].forEach((x, k) => car(x, -Z0 - RW * (k % 2 ? 0.27 : 0.74), true));
+        const bx = 24, bz = nz - 15.5;
+        gBox(gC, bx, 1.95, bz, 11.5, 2.7, 2.6); gBox(gG, bx, 2.45, bz, 11.1, 0.95, 2.66); [-3.8, 3.6].forEach(o => [-1.1, 1.1].forEach(q => gBox(gT, bx + o, 0.5, bz + q, 1, 1, 0.4)));
+        [[0.82, 0.83, 0.86], [0.55, 0.12, 0.1], [0.16, 0.24, 0.42]].forEach((c, k) => dmesh('cars' + k, cars[k], litMat('carMat' + k, null, c, 0.3)));
+        dmesh('glass', gG, litMat('carGlass', null, [0.1, 0.13, 0.18], 0.5)); dmesh('tyres', gT, litMat('tyreMat', null, [0.07, 0.07, 0.08]));
+        dmesh('gateClub', gC, litMat('gateClubMat', null, home, 0.15)); { const fm = litMat('plazaFlagMat', null, home); dmesh('plazaFlags', gF, fm); }
+
+        // supporters qui arrivent : silhouettes simples, surtout aux couleurs du club
+        const body = [geo(), geo()], legs = geo(), skin = geo(), heads = [];
+        for (let k = 0; k < (lo ? 26 : 60); k++) {
+            const x = (R() - 0.5) * 58, z = nz - 7 - R() * Math.max(4, H2 + nz - 6), h = 0.92 + R() * 0.14;
+            if (Math.hypot(x + 17, z + BZ + sp.depMax + 25) < 11) continue;                     // pas dans l'objectif de la vue « Entrée »
+            const g = body[R() < 0.7 ? 0 : 1], a = R() * Math.PI, c = Math.cos(a), d = Math.sin(a), w = 0.1 + R() * 0.12;
+            [-1, 1].forEach(t => {
+                gTube(legs, [x + c * 0.1 * t + d * w * t, 0, z + d * 0.1 * t - c * w * t], [x + c * 0.09 * t, 0.86 * h, z + d * 0.09 * t], 0.085, 5);
+                gTube(g, [x + c * 0.21 * t, 1.42 * h, z + d * 0.21 * t], [x + c * 0.27 * t, 1.12 * h, z + d * 0.27 * t], 0.06, 4);
+                gTube(skin, [x + c * 0.27 * t, 1.13 * h, z + d * 0.27 * t], [x + c * 0.25 * t - d * 0.1 * t, 0.86 * h, z + d * 0.25 * t + c * 0.1 * t], 0.045, 4);
+            });
+            gTube(g, [x, 0.8 * h, z], [x, 1.2 * h, z], 0.165, 7); gTube(g, [x, 1.2 * h, z], [x, 1.47 * h, z], 0.19, 7); gTube(skin, [x, 1.46 * h, z], [x, 1.55 * h, z], 0.06, 5);
+            heads.push([x, 1.64 * h, z]);
         }
-        dmesh('carsA', gc, litMat('carA', null, [0.75, 0.76, 0.8], 0.3));
-        dmesh('carsB', gc2, litMat('carB', null, [0.55, 0.12, 0.1], 0.3));
-        // arbres : tronc + feuillage (sphères aplaties instanciées)
-        const trunk = geo(), spots = [];
-        for (let i = 0; i < 46; i++) {
-            const side = i % 4, f = R();
-            const x = side < 2 ? (f * 2 - 1) * (W2 + 30) : (side === 2 ? -1 : 1) * (W2 + 10 + R() * 30);
-            const z = side < 2 ? (side === 0 ? 1 : -1) * (H2 + 18 + R() * 30) : (f * 2 - 1) * (H2 + 20);
-            const h = 4 + R() * 4; spots.push([x, z, h]);
-            gTube(trunk, [x, 0, z], [x, h, z], 0.25, 5);
+        dmesh('fansA', body[0], litMat('fansAMat', null, home)); dmesh('fansB', body[1], litMat('fansBMat', null, [0.85, 0.85, 0.83])); dmesh('fansLegs', legs, litMat('fansLegsMat', null, [0.14, 0.17, 0.24]));
+        { const b = clubBand(S.teams.home); const sm = litMat('fansSkinMat', null, b === 2 ? [0.76, 0.58, 0.42] : b === 1 ? [0.55, 0.38, 0.25] : [0.33, 0.21, 0.14]); dmesh('fansSkin', skin, sm);
+          const hd = track(B.CreateSphere('fansHeads', { diameter: 0.25, segments: 4 }, S.scene)), hb = new Float32Array(heads.length * 16); hd.material = sm;
+          heads.forEach((p, n) => B.Matrix.Translation(p[0], p[1], p[2]).copyToArray(hb, n * 16)); if (heads.length) hd.thinInstanceSetBuffer('matrix', hb, 16, false); }
+
+        // arbres ronds et palmiers
+        const trunk = geo(), leaf = geo(), spots = [];
+        for (let k = 0; k < (lo ? 34 : 60); k++) {
+            const side = k % 4, f = R();
+            const x = side < 2 ? (f * 2 - 1) * (W2 + 60) : side === 2 ? -(W2 + 6 + R() * 40) : X0 + RW + 6 + R() * 34, z = side === 0 ? Z0 + RW + 6 + R() * 30 : side === 1 ? -Z0 + 3.2 : (f * 2 - 1) * H2;
+            if (side === 1 && Math.abs(x) < 34) continue;
+            if (k % 3) {                                       // palmier : tronc penché, neuf palmes retombantes
+                const h = 7 + R() * 5, lx = x + (R() - 0.5) * 1.6, r = 2.9 + R();
+                gTube(trunk, [x, 0, z], [lx, h, z], 0.2, 5);
+                for (let q = 0; q < 9; q++) { const a = q / 9 * Math.PI * 2 + R() * 0.3, c = Math.cos(a), d = Math.sin(a), wx = -d * 0.42, wz = c * 0.42;
+                    gQuad(leaf, [lx - wx * 0.3, h, z - wz * 0.3], [lx + wx * 0.3, h, z + wz * 0.3], [lx + c * r * 0.6 + wx, h + 0.55, z + d * r * 0.6 + wz], [lx + c * r * 0.6 - wx, h + 0.55, z + d * r * 0.6 - wz]);
+                    gTri(leaf, [lx + c * r * 0.6 - wx, h + 0.55, z + d * r * 0.6 - wz], [lx + c * r * 0.6 + wx, h + 0.55, z + d * r * 0.6 + wz], [lx + c * r * 1.15, h - 1, z + d * r * 1.15], Z2, Z2, Z2); }
+            } else { const h = 3 + R() * 2; spots.push([x, z, h, 0]); spots.push([x + 1.3, z + 0.8, h - 0.5, 1]); gTube(trunk, [x, 0, z], [x, h, z], 0.28, 5); }
         }
-        dmesh('trunks', trunk, litMat('trunkMat', null, [0.35, 0.25, 0.16]));
+        dmesh('trunks', trunk, litMat('trunkMat', null, [0.42, 0.32, 0.22])); dmesh('palms', leaf, litMat('palmMat', null, [0.24, 0.46, 0.2]));
         const crown = track(B.CreateSphere('crown', { diameter: 1, segments: 6 }, S.scene));
-        crown.material = litMat('leafMat', null, [0.16, 0.42, 0.18]);
+        crown.material = litMat('leafMat', null, [0.17, 0.4, 0.17]);
         const buf = new Float32Array(spots.length * 16), M = new B.Matrix(), q = new B.Quaternion();
-        spots.forEach(([x, z, h], i) => { const rr = 3 + h * 0.4; B.Matrix.ComposeToRef(new B.Vector3(rr, rr * 0.8, rr), q, new B.Vector3(x, h + rr * 0.3, z), M); M.copyToArray(buf, i * 16); });
+        spots.forEach(([x, z, h, k], n) => { const rr = (3.2 + h * 0.4) * (k ? 0.7 : 1); B.Matrix.ComposeToRef(new B.Vector3(rr, rr * 0.8, rr), q, new B.Vector3(x, h + rr * 0.3, z), M); M.copyToArray(buf, n * 16); });
         crown.thinInstanceSetBuffer('matrix', buf, 16, false);
-        // quartier : bâtiments bas autour
-        const gb = geo(), gb2 = geo();
-        for (let i = 0; i < 30; i++) {
-            const a = R() * Math.PI * 2, d = Math.max(W2, H2) + 70 + R() * 70;
-            const w = 10 + R() * 18, l = 10 + R() * 18, h = 6 + R() * 22;
-            gBox(R() < 0.5 ? gb : gb2, Math.cos(a) * d * 1.2, h / 2, Math.sin(a) * d, w, h, l);
-        }
-        dmesh('blocksA', gb, litMat('blockA', null, [0.82, 0.78, 0.7]));
-        dmesh('blocksB', gb2, litMat('blockB', null, [0.66, 0.6, 0.52]));
+
+        // quartier : maisons et petits immeubles à fenêtres, alignés sur les rues
+        const ht = dtex('houseTex', 64, 64, true), hc = ht.getContext();
+        hc.fillStyle = '#ece6da'; hc.fillRect(0, 0, 64, 64); hc.fillStyle = '#4b5a6b'; hc.fillRect(18, 16, 28, 26); hc.fillStyle = '#8fa3b5'; hc.fillRect(20, 18, 11, 22); hc.fillStyle = 'rgba(0,0,0,.16)'; hc.fillRect(16, 42, 32, 4); hc.fillRect(0, 60, 64, 4);
+        ht.wrapU = ht.wrapV = B.Texture.WRAP_ADDRESSMODE; ht.update();
+        const walls = [geo(), geo(), geo()], roofs = [geo(), geo()];
+        const house = (x, z, w, l, fl) => {
+            const g = walls[Math.floor(R() * 3)], h = fl * 3.1, a = w / 2, b = l / 2, U = Math.round(w / 3.4), V = Math.round(l / 3.4);
+            const side = (p, r, n) => gQuad(g, [p[0], 0, p[1]], [r[0], 0, r[1]], [r[0], h, r[1]], [p[0], h, p[1]], [0, 0], [n, 0], [n, fl], [0, fl]);
+            side([x - a, z - b], [x + a, z - b], U); side([x + a, z - b], [x + a, z + b], V); side([x + a, z + b], [x - a, z + b], U); side([x - a, z + b], [x - a, z - b], V);
+            const o = 0.5;
+            if (fl < 3) {                                      // toit à deux pans, en tôle ou en tuiles
+                const G2 = roofs[R() < 0.5 ? 0 : 1], y = h + l * 0.22, e = [x - a - o, x + a + o];
+                gQuad(G2, [e[0], h - 0.1, z - b - o], [e[1], h - 0.1, z - b - o], [e[1], y, z], [e[0], y, z]); gQuad(G2, [e[0], h - 0.1, z + b + o], [e[1], h - 0.1, z + b + o], [e[1], y, z], [e[0], y, z]);
+                gTri(G2, [x - a, h, z - b], [x - a, h, z + b], [x - a, y, z], Z2, Z2, Z2); gTri(G2, [x + a, h, z - b], [x + a, h, z + b], [x + a, y, z], Z2, Z2, Z2);
+            } else gBox(roofs[1], x, h + 0.25, z, w + 0.6, 0.5, l + 0.6);
+        };
+        const step = lo ? 26 : 19;
+        for (let x = -150; x < 150; x += step) { house(x + R() * 4, Z0 + RW + 16 + R() * 5, 11 + R() * 5, 10 + R() * 3, 1 + Math.floor(R() * 4)); if (x > -W2 + 20 + 18 * 5.2 || x < -W2 - 10) house(x + R() * 4, -Z0 - RW - 13 - R() * 4, 11 + R() * 4, 9 + R() * 3, 1 + Math.floor(R() * 3)); }
+        for (let z = -H2 + 6; z < H2; z += step) house(X0 + RW + 14 + R() * 5, z, 11 + R() * 4, 10 + R() * 4, 1 + Math.floor(R() * 5));
+        [[1, 1, 1], [1.0, 0.86, 0.66], [0.94, 0.72, 0.6]].forEach((c, k) => dmesh('houses' + k, walls[k], litMat('houseMat' + k, ht, c)));
+        dmesh('houseRoof0', roofs[0], litMat('houseRoofMat0', null, [0.6, 0.3, 0.2])); dmesh('houseRoof1', roofs[1], litMat('houseRoofMat1', null, [0.55, 0.58, 0.61]));
+
+        // dos des panneaux publicitaires : vus des gradins, ils se lisaient à l'envers
+        const bk = geo(), bX = HX + 4.27, bZ = HZ + 4.27, pan = (x0, z0, x1, z1) => gQuad(bk, [x0, 0, z0], [x1, 0, z1], [x1, 1.22, z1], [x0, 1.22, z0]);
+        pan(-bX, bZ, bX, bZ); pan(-bX, -bZ, bX, -bZ); pan(bX, bZ, bX, -bZ); pan(-bX, bZ, -bX, -bZ);
+        dmesh('boardBacks', bk, litMat('boardBackMat', null, [0.16, 0.18, 0.22]));
     }
 
     function buildStadium() {
@@ -1231,10 +1646,10 @@
         if (sp.track) buildTrack();
         // emprise : avec une piste, le public est loin (comme dans les vrais stades omnisports)
         const BX = sp.track ? TRK.half + TRK.r0 + TRK.w + 3 : HX + 7, BZ = sp.track ? TRK.r0 + TRK.w + 2.5 : HZ + 6.5;
-        const homeHex = kitHex(S.teams.home, false, false) || '#1e3a8a';
+        const dr = dress(), homeHex = (dr && dr.hex) || kitHex(S.teams.home, false, false) || '#1e3a8a';
         const awayHex = kitHex(S.teams.away, true, false) || '#e8edf5';
         const texA = crowdTexture(sp.seed + 7, lo ? 512 : 1024, lo ? 256 : 512, homeHex, sp.fill);
-        const texB = crowdTexture(sp.seed + 23, lo ? 512 : 1024, lo ? 256 : 512, sp.tier === 'small' ? homeHex : awayHex, Math.max(0.2, sp.fill - 0.15));
+        const texB = crowdTexture(sp.seed + 23, lo ? 512 : 1024, lo ? 256 : 512, sp.tier === 'small' || S.teams.home === S.teams.away ? homeHex : awayHex, Math.max(0.2, sp.fill - 0.15));
         const mA = texMat('crowdA', texA, th.crowdK), mB = texMat('crowdB', texB, th.crowdK); track(mA); track(mB);
         D.crowd = [texA, texB]; D.crowdMats = [mA, mB]; D.crowdK = th.crowdK;
         const mk = () => ({ crowd: geo(), facade: geo(), back: geo(), roof: geo(), fascia: geo(), posts: geo() });
@@ -1247,41 +1662,74 @@
             west: { a: [-BX, -BZ], b: [-BX, BZ], n: [-1, 0] }
         };
         const roofLights = [];
-        const put = (G, key, o) => { const sd = sides[key]; return standSide(G, sd.a, sd.b, sd.n, o); };
-        if (sp.tier === 'small') {
-            // une tribune principale couverte, des gradins découverts en face, rien derrière les buts
-            const s1 = put(GA, 'far', { h0: 1.2, h1: 8, dep: 11 });
-            roofOver(GA, s1, { h1: 8, dep: 11, over: 0.15, n: sides.far.n, posts: true });
-            put(GB, 'near', { h0: 0.8, h1: 4.5, dep: 7 });
-        } else if (sp.tier === 'medium') {
-            const o = { h0: 1.4, h1: 13, dep: 18 };
-            const s1 = put(GA, 'far', Object.assign({ miterA: true, miterB: true }, o));
-            const r1 = roofOver(GA, s1, { h1: 13, dep: 18, over: 0.1, n: sides.far.n });
-            roofLights.push(r1);
-            put(GA, 'near', Object.assign({ miterA: true, miterB: true }, o));
-            put(GB, 'east', Object.assign({ miterA: true, miterB: true }, o, { h1: 10, dep: 15 }));
-            put(GB, 'west', Object.assign({ miterA: true, miterB: true }, o, { h1: 10, dep: 15 }));
+        const two = s => s.up || null;
+        if (sp.oval) {
+            // gradins en ovale autour de la piste : deux lignes droites, deux virages
+            const H = TRK.half, R0 = TRK.r0 + TRK.w + 2.7, SEG = lo ? 14 : 22;
+            const ring = s => [[R0, R0 + s.dep, s.h0, s.h1]].concat(two(s) ? [[R0 + s.dep, R0 + s.dep + s.up[2], s.up[0], s.up[1]]] : []);
+            ['far', 'near'].forEach(k => {
+                const s = sp.st[k], sg = k === 'far' ? 1 : -1;
+                ring(s).forEach(([r0, r1, h0, h1], up) => {
+                    standSide(GA, [-H * sg, r0 * sg], [H * sg, r0 * sg], [0, sg], { h0, h1, dep: r1 - r0 });
+                    if (up) gQuad(GA.fascia, [-H * sg, h0 - 3, r0 * sg], [H * sg, h0 - 3, r0 * sg], [H * sg, h0, r0 * sg], [-H * sg, h0, r0 * sg]);
+                });
+            });
+            ['east', 'west'].forEach(k => {
+                const s = sp.st[k], sg = k === 'east' ? 1 : -1, a0 = sg * Math.PI / 2;
+                ring(s).forEach(([r0, r1, h0, h1]) => standArc(GB, H * sg, 0, a0, a0 - Math.PI, r0, r1, h0, h1, SEG, 0));
+            });
+            Object.keys(sp.st).forEach(k => {
+                const s = sp.st[k]; if (s.roof == null) return;
+                const [r0, r1, , h1] = ring(s).pop(), fr = r0 - (r1 - r0) * s.roof;
+                if (k === 'far' || k === 'near') {
+                    const sg = k === 'far' ? 1 : -1;
+                    roofLights.push(roofOver(GA, { ba: [-H * sg, h1, r1 * sg], bb: [H * sg, h1, r1 * sg], fa: [-H * sg, 0, r0 * sg], fb: [H * sg, 0, r0 * sg], L: 2 * H }, { h1, dep: r1 - r0, over: s.roof, n: [0, sg], posts: s.posts }));
+                } else {
+                    const sg = k === 'east' ? 1 : -1, a0 = sg * Math.PI / 2;
+                    roofArc(GB, H * sg, 0, a0, a0 - Math.PI, r1, fr, h1, SEG);
+                    roofLights.push({ fa: [(H + fr) * sg, h1 + 2, -30], fb: [(H + fr) * sg, h1 + 2, 30] });
+                }
+            });
         } else {
-            // cuvette à deux anneaux, loges vitrées entre les deux, toit tout autour
-            const lowO = { h0: 1.4, h1: 11, dep: 16, miterA: true, miterB: true };
-            ['far', 'near', 'east', 'west'].forEach(k => {
-                const G = (k === 'far' || k === 'near') ? GA : GB, sd = sides[k];
-                put(G, k, lowO);
-                // loges (bande vitrée) puis anneau supérieur, reculé
-                const t = [sd.b[0] - sd.a[0], sd.b[1] - sd.a[1]], L = Math.hypot(t[0], t[1]), u = [t[0] / L, t[1] / L];
-                const off = 16, a2 = [sd.a[0] + sd.n[0] * off - u[0] * off, sd.a[1] + sd.n[1] * off - u[1] * off], b2 = [sd.b[0] + sd.n[0] * off + u[0] * off, sd.b[1] + sd.n[1] * off + u[1] * off];
-                gQuad(G.fascia, [a2[0], 11, a2[1]], [b2[0], 11, b2[1]], [b2[0], 14, b2[1]], [a2[0], 14, a2[1]]);   // loges
-                const up = standSide(G, a2, b2, sd.n, { h0: 14, h1: 30, dep: 20, miterA: true, miterB: true });
-                const r = roofOver(G, up, { h1: 30, dep: 20, over: 0.55, n: sd.n });
-                roofLights.push(r);
+            const mit = sp.corner === 'miter';
+            Object.keys(sp.st).forEach(k => {
+                const s = sp.st[k], G = (k === 'far' || k === 'near') ? GA : GB, sd = sides[k], w = s.w || 1, n = sd.n;
+                const cx = (sd.a[0] + sd.b[0]) / 2, cz = (sd.a[1] + sd.b[1]) / 2;
+                const a = [cx + (sd.a[0] - cx) * w, cz + (sd.a[1] - cz) * w], b = [cx + (sd.b[0] - cx) * w, cz + (sd.b[1] - cz) * w];
+                const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+                const o = { miterA: mit, miterB: mit, ends: sp.corner === 'open' || Object.keys(sp.st).length < 4 };
+                let top = standSide(G, a, b, n, Object.assign({ h0: s.h0, h1: s.h1, dep: s.dep }, o)), rf = { h1: s.h1, dep: s.dep };
+                if (s.up) {                                    // loges (bande vitrée) puis anneau supérieur, reculé
+                    const e = mit ? s.dep : 0;
+                    const a2 = [a[0] + n[0] * s.dep - u[0] * e, a[1] + n[1] * s.dep - u[1] * e], b2 = [b[0] + n[0] * s.dep + u[0] * e, b[1] + n[1] * s.dep + u[1] * e];
+                    gQuad(G.fascia, [a2[0], s.h1, a2[1]], [b2[0], s.h1, b2[1]], [b2[0], s.up[0], b2[1]], [a2[0], s.up[0], a2[1]]);
+                    top = standSide(G, a2, b2, n, Object.assign({ h0: s.up[0], h1: s.up[1], dep: s.up[2] }, o)); rf = { h1: s.up[1], dep: s.up[2] };
+                }
+                if (s.roof != null) roofLights.push(roofOver(G, top, { h1: rf.h1, dep: rf.dep, over: s.roof, n, posts: s.posts }));
+            });
+            if (sp.corner === 'round') [['far', 'east', 1, 1, Math.PI / 2], ['east', 'near', 1, -1, 0], ['near', 'west', -1, -1, -Math.PI / 2], ['west', 'far', -1, 1, Math.PI]].forEach(([p, q, sx, sz, a0]) => {
+                const s = sp.st[p]; if (!s || !sp.st[q]) return;
+                const seg = lo ? 4 : 7;
+                standArc(GB, sx * BX, sz * BZ, a0, a0 - Math.PI / 2, 0.05, s.dep, s.h0, s.h1, seg, 0.3);
+                if (s.up && sp.st[q].up) standArc(GB, sx * BX, sz * BZ, a0, a0 - Math.PI / 2, s.dep, s.dep + s.up[2], s.up[0], s.up[1], seg, 0.3);
             });
         }
+        if (sp.arch) {                                         // grande arche au-dessus de la tribune principale
+            const z = BZ + sp.depFar + 2, N = 18, pt = i => { const a = Math.PI * i / N; return [-Math.cos(a) * 66, Math.sin(a) * 52, z]; };
+            for (let i = 0; i < N; i++) gTube(GA.posts, pt(i), pt(i + 1), 0.9, 6);
+        }
+        // matériaux : murs, toits et bandeaux propres à chaque stade
+        const homeRgb = hexToRgb(homeHex).map(x => x / 255), soft = homeRgb.map(x => x * 0.75 + 0.12);
+        const WALL = [[0.95, 0.95, 0.95], [1.08, 1.05, 1.0], [1.05, 0.9, 0.68], [0.92, 0.6, 0.45], homeRgb.map(x => x * 0.55 + 0.5)][sp.wall].map((v, i) => dr && dr.wall ? dr.wall[i] : v);
+        const ROOF = [[1, 1, 1], soft, [0.5, 0.56, 0.64], [0.5, 0.66, 0.55], [0.78, 0.52, 0.42]][sp.roofCol].map((v, i) => dr && dr.roof ? dr.roof[i] : v);
+        const bandRgb = dr && dr.band ? hexToRgb(dr.band).map(x => x / 255) : null;
+        const facTex = sp.facade ? facadeVariant(sp.facade) : facadeTexture();
         [GA, GB].forEach((G, i) => {
             dmesh('stand' + i, G.crowd, i ? mB : mA);
-            dmesh('facade' + i, G.facade, litMat('facadeMat' + i, null, [0.45, 0.47, 0.52]));
-            dmesh('standBack' + i, G.back, litMat('standBackMat' + i, facadeTexture(), [0.95, 0.95, 0.95]));
-            dmesh('roof' + i, G.roof, litMat('roofMat' + i, roofTexture(), [1, 1, 1], 0.12));
-            dmesh('fascia' + i, G.fascia, th.flood ? dflat('fasciaLit' + i, 0.9, 0.82, 0.6) : litMat('fasciaMat' + i, null, [0.75, 0.77, 0.8]));
+            dmesh('facade' + i, G.facade, litMat('facadeMat' + i, null, sp.band ? soft.map(x => x * 0.8) : [0.45, 0.47, 0.52]));
+            dmesh('standBack' + i, G.back, litMat('standBackMat' + i, facTex, WALL));
+            dmesh('roof' + i, G.roof, litMat('roofMat' + i, roofTexture(), ROOF, 0.12));
+            dmesh('fascia' + i, G.fascia, bandRgb && dr.led ? dflat('fasciaDr' + i, bandRgb[0], bandRgb[1], bandRgb[2]) : bandRgb ? litMat('fasciaMat' + i, null, bandRgb) : th.flood ? dflat('fasciaLit' + i, 0.9, 0.82, 0.6) : litMat('fasciaMat' + i, null, sp.band ? soft : [0.75, 0.77, 0.8]));
             dmesh('posts' + i, G.posts, litMat('postMat' + i, null, [0.8, 0.8, 0.82]));
         });
 
@@ -1298,7 +1746,7 @@
         try {
             D.flags = [];
             if ((sp.fill || 0) > 0.25) {
-                const T = sp.tier === 'small' ? { far: [1.2, 8, 11], near: [0.8, 4.5, 7] } : sp.tier === 'medium' ? { far: [1.4, 13, 18], near: [1.4, 13, 18] } : { far: [1.4, 11, 16], near: [1.4, 11, 16] };
+                const T = { far: [sp.st.far.h0, sp.st.far.h1, sp.st.far.dep], near: [sp.st.near.h0, sp.st.near.h1, sp.st.near.dep] }, FX = sp.oval ? 40 : BX * (sp.st.far.w || 1) - 6;
                 const flagTex = (name, a, b) => { const t = dtex(name, 128, 80, true), c = t.getContext(); c.fillStyle = a; c.fillRect(0, 0, 128, 80); c.fillStyle = b; c.fillRect(0, 28, 128, 24); c.fillStyle = a; c.beginPath(); c.arc(64, 40, 14, 0, Math.PI * 2); c.fill(); t.update(); return t; };
                 const mH = texMat('flagH', flagTex('flagHT', homeHex, '#eef2f6'), 1.0), mA = texMat('flagA', flagTex('flagAT', awayHex, '#0a0e17'), 1.0);
                 mH.backFaceCulling = mA.backFaceCulling = false; track(mH); track(mA);
@@ -1307,7 +1755,7 @@
                 ['far', 'near'].forEach((side, si) => {
                     const [h0, h1, dep] = T[side], sg = si ? -1 : 1;
                     for (let k = 0; k < n; k++) {
-                        const f = 0.12 + Math.random() * 0.45, x = (-BX + 6) + (k + Math.random() * 0.6) * (2 * BX - 12) / n;
+                        const f = 0.12 + Math.random() * 0.45, x = -FX + (k + Math.random() * 0.6) * 2 * FX / n;
                         const z = sg * (BZ + dep * f), y = h0 + (h1 - h0) * f + 0.4;
                         gTube(gP, [x, y, z], [x, y + 3.4, z], 0.04, 4);
                         const g = geo(); gQuad(g, [0, -1.5, 0], [2.4, -1.5, 0], [2.4, 0, 0], [0, 0, 0], [0, 0], [1, 0], [1, 1], [0, 1]);
@@ -1324,9 +1772,9 @@
         try {
             const W = 15, Hh = 7.5;
             let sx, y0;
-            if (sp.tier === 'small') { sx = -(HX + 11); y0 = 4.5; }
-            else if (sp.tier === 'medium') { sx = -(BX + 15.6); y0 = 10.6; }
-            else { sx = -(BX + 16.4); y0 = 14.6; }
+            const we = sp.st.west;
+            if (!we) { sx = -(BX + 4); y0 = 4.5; }
+            else { sx = -(BX + we.dep + 0.5); y0 = we.up ? we.up[0] + 0.6 : we.h1 + 0.6; }
             const gSc = geo(), gFr = geo();
             gQuad(gSc, [sx, y0, W / 2], [sx, y0, -W / 2], [sx, y0 + Hh, -W / 2], [sx, y0 + Hh, W / 2], [1, 1], [0, 1], [0, 0], [1, 0]);
             gBox(gFr, sx - 0.35, y0 + Hh / 2, 0, 0.5, Hh + 0.8, W + 0.8);
@@ -1349,13 +1797,17 @@
         // projecteurs : mâts aux quatre coins (petits et moyens stades), rampes sous le toit (grands)
         const gMs = geo(), gHd = geo();
         const headLit = th.flood;
-        if (sp.tier !== 'large') {
+        const masts = roofLights.length < 4;                   // sans toit tout autour, des mâts éclairent la pelouse
+        if (masts) {
+            const off = sp.oval || sp.corner === 'open' ? 8 : sp.corner === 'round' ? sp.depMax * 0.72 + 2 : sp.depMax + 2;
             [-1, 1].forEach(s => [-1, 1].forEach(t => {
-                const x = s * (BX + 8), z = t * (BZ + 8), top = sp.tier === 'small' ? 30 : 38;
+                const x = s * (BX + off), z = t * (BZ + off), top = sp.tier === 'small' ? 26 + sp.mast * 3 : sp.tier === 'medium' ? 36 + sp.mast * 3 : 46;
                 (S.mastHeads || (S.mastHeads = [])).push({ x: x * 0.97, y: top + 1, z: z * 0.97 });
-                gTube(gMs, [x, 0, z], [x, top, z], 0.45, 6);
+                if (sp.mast === 1) [[-1.2, 0], [1.2, 0], [0, 1.6]].forEach(q => gTube(gMs, [x + q[0], 0, z + q[1]], [x + q[0] * 0.3, top, z + q[1] * 0.3], 0.2, 4));   // pylône
+                else gTube(gMs, [x, 0, z], [x, top, z], sp.mast === 2 ? 0.8 : 0.45, 6);
+                const hw = sp.mast === 2 ? 2.4 : 3.4, hh = sp.mast === 2 ? 2.8 : 1.8;
                 const dx = -x, dz = -z, L = Math.hypot(dx, dz), px = -dz / L, pz = dx / L;
-                gQuad(gHd, [x - px * 3.4, top - 1.8, z - pz * 3.4], [x + px * 3.4, top - 1.8, z + pz * 3.4], [x + px * 3.4, top + 1.8, z + pz * 3.4], [x - px * 3.4, top + 1.8, z - pz * 3.4]);
+                gQuad(gHd, [x - px * hw, top - hh, z - pz * hw], [x + px * hw, top - hh, z + pz * hw], [x + px * hw, top + hh, z + pz * hw], [x - px * hw, top + hh, z - pz * hw]);
                 if (headLit) halo(x + dx / L * 0.8, top, z + dz / L * 0.8, 34, 0.9);
                 (S.lights || (S.lights = [])).push({ x, z, h: top });
             }));
@@ -1367,7 +1819,7 @@
                     const f = i / n, x = r.fa[0] + (r.fb[0] - r.fa[0]) * f, y = r.fa[1] - 0.4, z = r.fa[2] + (r.fb[2] - r.fa[2]) * f;
                     gBox(gHd, x, y, z, 2.2, 0.7, 2.2);
                     if (headLit && (sp.tier === 'large' || i % 2 === 0)) halo(x, y, z, 15, 0.55);
-                    if (sp.tier === 'large' && i % 3 === 0) (S.lights || (S.lights = [])).push({ x, z, h: y });
+                    if (!masts && i % 3 === 0) (S.lights || (S.lights = [])).push({ x, z, h: y });
                 }
             });
         }
@@ -1487,7 +1939,7 @@
     function rebuildDecor() {
         if (!S.ready && !S.scene) return;
         const info = S.condInfo || {};
-        S.theme = THEMES[info.weather] || THEMES.clear;
+        S.theme = THEMES[dressTheme(info.weather)] || THEMES.clear;
         S.spec = stadiumSpec(info);
         S.lights = []; S.mastHeads = [];
         clearDecor();
@@ -1497,7 +1949,7 @@
         try { buildStadium(); } catch (e) { console.warn('[3D] stade', e); }
         applyTheme();
         try { applyFxTheme(); } catch (e) { console.warn('[3D] effets', e); }
-        S.decorKey = JSON.stringify([info.weather, info.pitch, info.capacity, info.name, S.teams.home, S.teams.away]);
+        S.decorKey = JSON.stringify([info.weather, info.pitch, info.capacity, info.name, S.teams.home, S.teams.away, info.design || '']);
         try { buildTifo(); } catch (e) { console.warn('[3D] tifo', e); }
     }
 
@@ -1866,17 +2318,27 @@
         const shadow = B.CreateDisc('sh_' + tag, { radius: 0.5, tessellation: 12 }, scene);
         shadow.rotation.x = Math.PI / 2; shadow.material = S.shadowMat; shadow.position.y = 0.025; shadow.isPickable = false;
         shadow.isVisible = false;                           // ombres : voir updateShadows()
-        // coach des cinématiques (le vôtre) : teint du pays de votre club. Le banc est traité par applyKits.
-        if (/^staff:/.test(modelKey) && modelKey !== 'staff:arbitre' && !/^(co|st|pp)[HA]/.test(tag) && S.glbBytes[modelKey]) {
-            const band = userCoachBand();
+        const own = isCoach(modelKey);
+        // staff des cinématiques : teint du pays de votre club. Le banc est traité par applyKits.
+        if (/^staff:/.test(modelKey) && !own && modelKey !== 'staff:arbitre' && !/^(co|st|pp)[HA]/.test(tag) && S.glbBytes[modelKey]) {
+            const band = clubBand(window.app && app.userClubName);
             if (band) teamMaterial(modelKey, null, null, band).then(r => { meshes.forEach(m => { if (!m.isDisposed()) m.material = r.mat; }); }).catch(() => {});
         }
-        return {
+        const P = {
             tag, model: modelKey, isGK, holder, root, meshes, bones, amp, stride: 1, shadow, groups: new Map(),
             cur: null, prev: null, fade: 1, fadeDur: 0.25, clip: '', once: null,
             x: 0, z: 0, px: 0, pz: 0, lsx: 0, lsz: 0, sx: 0, sz: 0, vx: 0, vz: 0, spd: 0, yaw: 0, off: [0, 0], init: false,
             faceUntil: 0, faceYaw: 0, celeb: null
         };
+        holder._aecmP = P; 
+        // votre coach : visage, coiffure et tenue choisis, dans toutes les scènes (banc : voir applyKits)
+        if (own && !/^co[HA]$/.test(tag)) P.dressed = dressCoach(P, coachSpec());
+        // au repos (hors champ, ou une image sur deux au banc) : squelette laissé tel quel
+        inst.skeletons.forEach(sk => {
+            const prep = sk.prepare; let done = false;
+            sk.prepare = function () { if (P.rest && done) return; done = true; return prep.apply(this, arguments); };
+        });
+        return P;
     }
 
     // Gestes « sur place » (modèle FGA) : tacles, chute, relevé et ciseau contiennent un déplacement
@@ -2295,10 +2757,10 @@
     // (3d/staff/*.glb) — ils jouent donc les mêmes animations. Les poses qui n'existent dans aucune
     // animation (assis, bras levés, mains sur la tête) sont obtenues en orientant les os à la main,
     // à partir de l'image 5 de « soccer_idle ».
-    const STAFF_KEYS = ['coach_costume', 'coach_survet', 'adjoint_polo', 'adjoint_survet', 'medecin', 'kine', 'prepa_physique'];
+    const STAFF_KEYS = ['coach_costume', 'adjoint_polo', 'adjoint_survet', 'medecin', 'kine', 'prepa_physique'];
     const BENCH_CREW = {
         H: { coach: 'coach_costume', seated: ['adjoint_polo', 'medecin', 'kine'] },
-        A: { coach: 'coach_survet', seated: ['adjoint_survet', 'kine', 'medecin'] }
+        A: { coach: 'coach_costume', seated: ['adjoint_survet', 'kine', 'medecin'] }
     };
     const SEAT_TOP = 0.45, SIT_DROP = 0.87;          // assise du banc ; hauteur du bassin debout
     const HZB = PITCH_H / 2;
@@ -2749,6 +3211,8 @@
 
     function handleEvent(ev) {
         const P = S.players[ev.side] && S.players[ev.side][ev.idx];
+        // la frappe s'entend : sèche sur un tir, discrète sur une passe
+        if (ev.type === 'shot' || ev.type === 'pass') try { SFX.kick(ev.type === 'shot' ? 0.9 : 0.28); } catch (e) {}
         // le public vit l'action : il se lève sur chaque frappe, poteau, sauvetage
         if (S.decor && (ev.type === 'shot' || ev.type === 'post' || ev.type === 'clear' || ev.type === 'save')) {
             S.decor.rise = { t0: now(), side: ev.side, big: ev.type !== 'shot' };
@@ -3120,6 +3584,7 @@
             if (ev.side === 'H' && S.tifo) S.tifoUntil = Math.max(S.tifoUntil || 0, now() + delay + 12000);   // le tifo se relève
             benchReact(ev.side, 'goal', delay + 150);
             schedule(delay + 100, () => { try { fxGoal(ev.side); } catch (e) {} });
+            if (ev.side === 'H' && dress() && dress().party) schedule(delay + 1100, () => { try { fxGoal('H'); } catch (e) {} });
             const plan = (!S.camHook && !S.rp) ? planCelebration(ev.side, P, delay) : null;
             if (!S.camHook) {
                 S.recFreezeAt = now() + delay + 650;
@@ -3136,7 +3601,7 @@
                 if (Math.abs(gs) >= 1.0) schedule(Math.max(0, delay - 300), () => playOnce(gk, pickSide(['gk_diving_save', 'gk_diving_save_2'], gs > 0 ? 1 : -1), 1.45, { fade: 0.08, freeze: true }));
                 else schedule(Math.max(0, delay - 350), () => playOnce(gk, 'gk_miss', 1.3, { fade: 0.1 }));
             }
-            const pick = (pool0) => { const ok = (pool0 || CELEBRATIONS.concat(CX_STAND)).filter(c => S.clips.has(c)); const last = S.lastCel; const pool = ok.length > 1 ? ok.filter(c => c !== last) : ok;
+            const pick = (pool0) => { const ok = (pool0 || CELEBRATIONS.concat(CX_STAND)).filter(c => S.clips.has(c) && celOpen(ev.side)(c)); const last = S.lastCel; const pool = ok.length > 1 ? ok.filter(c => c !== last) : ok;
                 const c = pool[Math.floor(Math.random() * pool.length)]; S.lastCel = c; return c; };
             // célébration du buteur : il a le temps de la jouer en entier (le moteur
             // retient le jeu pendant ce temps-là)
@@ -3144,12 +3609,19 @@
             if (scorer) {
                 const t0c = now() + delay;
                 let flew = false;
+                const own = userCelebration(ev.side);
                 const go = () => {
+                    if (!flew && own && CX_TRAVEL[own] && has(own)) {          // glissade achetée : elle passe d'abord
+                        flew = true; const m = CX_TRAVEL[own];
+                        playOnce(scorer, own, 1.0, { fade: 0.12, freeze: true, max: m[0] * 1000, glide: { dx: Math.sin(scorer.yaw) * m[1], dz: Math.cos(scorer.yaw) * m[1], ms: m[0] * 900 } });
+                        schedule(m[0] * 1000 + 250, go);
+                        return;
+                    }
                     // lancé dans sa course : une fois sur deux, salto, roue ou glissade (anim_extra), dans le sens
                     // de sa course et sur la distance du geste capté ; puis il célèbre une fois arrêté
                     if (!flew && scorer.spd > 2.5 && Math.random() < 0.5) {
                         flew = true;
-                        const tv = Object.keys(CX_TRAVEL).filter(has);
+                        const tv = Object.keys(CX_TRAVEL).filter(c => has(c) && celOpen(ev.side)(c));
                         if (tv.length) {
                             const c = tv[(Math.random() * tv.length) | 0], m = CX_TRAVEL[c];
                             playOnce(scorer, c, 1.0, { fade: 0.12, freeze: true, max: m[0] * 1000, glide: { dx: Math.sin(scorer.yaw) * m[1], dz: Math.cos(scorer.yaw) * m[1], ms: m[0] * 900 } });
@@ -3160,7 +3632,7 @@
                     flew = true;
                     // il court tant qu'il se déplace ; il célèbre une fois arrivé (au plus tard après 2,6 s)
                     if (scorer.spd > 1.2 && now() - t0c < 2600) { schedule(150, go); return; }
-                    const clip = pick();
+                    const clip = (own && has(own) && !CX_TRAVEL[own] && own) || pick();
                     if (clip) playOnce(scorer, clip, 1.0, { fade: 0.15, freeze: true, frac: 1.0, max: 3200 });
                 };
                 schedule(delay + 350, go);
@@ -3187,6 +3659,18 @@
     //     puis l'entraîneur adverse, mains sur la tête ;
     //   • large avance (3 buts ou plus) : simple plan court sur le buteur, c'est la routine ;
     //   • but encaissé par VOTRE équipe : le buteur adverse, puis votre entraîneur dépité.
+    // Célébrations de la Boutique : chacune a son geste capté. « Classique » garde la variété d'origine.
+    const SHOP_CEL = { sprint: 'cx_roue', knee_slide: 'cx_glissade', ultras: 'cx_torse', fireworks: 'cx_backflip', legend: 'cx_salut', continental: 'cx_samba' };
+    // Gestes vendus : absents de tous les matchs tant qu'ils ne sont pas achetés ; après l'achat, ils
+    // s'ajoutent à ceux des joueurs de VOTRE club (jamais à l'adversaire).
+    const SOLD = { cx_roue: 'sprint', cx_glissade: 'knee_slide', cx_glissade_dos: 'knee_slide', cx_torse: 'ultras', cx_backflip: 'fireworks', cx_salto_avant: 'fireworks', cx_salto_vrille: 'fireworks', cx_salut: 'legend', cx_samba: 'continental' };
+    function celOpen(side) {
+        let mine = false; try { mine = (side === 'H' ? S.teams.home : S.teams.away) === app.userClubName; } catch (e) {}
+        return c => !SOLD[c] || (mine && app.ownsCelebration(SOLD[c]));
+    }
+    function userCelebration(side) {
+        try { const club = side === 'H' ? S.teams.home : S.teams.away; return club === app.userClubName ? SHOP_CEL[app.activeCelebration] || null : null; } catch (e) { return null; }
+    }
     function planCelebration(side, scorer, delay) {
         if (!scorer || (typeof MATCHSIM !== 'undefined' && MATCHSIM.psoGoal)) return null;
         const lm = window.app && app.liveMatch;
@@ -3222,6 +3706,68 @@
         // le match patiente pendant la réalisation (la scène du but est déjà verrouillée ~3 s)
         try { if (typeof MATCHSIM !== 'undefined') MATCHSIM.holdScene(at + 2500); } catch (e) {}
         return { replayAt: Math.max(2900, at + 120) };
+    }
+    // ═══ COUP DE SIFFLET FINAL ═══ les vainqueurs se rejoignent et font la fête devant leur public, les
+    // battus restent dispersés, tête basse. Match nul : tout le monde salue. La scène tourne en boucle
+    // derrière le bouton « Fin du match » : personne n'est obligé d'attendre.
+    function fullTime(win) {
+        if (!S.ready || !S.enabled || !S.running || S.party || S.camHook) return false;
+        if (S.rp) { schedule(400, () => fullTime(win)); return true; }          // le ralenti du dernier but se termine d'abord
+        const T = now(), W = win || 'H', L = W === 'H' ? 'A' : 'H', at = new Map(), HZ = PITCH_H / 2;
+        const gx = W === 'H' ? 5 : -5, gz = HZ - 15;
+        const ok = k => (S.players[k] || []).filter(P => P && !P.gone);
+        const spot = (P, x, z, yaw) => at.set(P, { x, z, yaw, cx: P.x, cz: P.z, v: 4.2 + Math.random() * 1.3, next: 0 });
+        if (win) {
+            // demi-cercle ouvert vers la caméra
+            ok(W).forEach((P, i, a) => { const u = a.length > 1 ? i / (a.length - 1) : 0.5, g = Math.PI * (0.02 + 0.96 * u), r = 3.9 + (i % 2) * 1.1; spot(P, gx + Math.cos(g) * r, gz + Math.sin(g) * r * 0.62, Math.PI + (0.5 - u) * -0.7); });
+            ok(L).forEach(P => spot(P, clamp(P.x, -34, 34) * 0.8 - gx * 3, clamp(P.z, -22, 6), Math.random() * 6.28));
+        } else ['H', 'A'].forEach(k => ok(k).forEach((P, i, a) => { const d = k === 'H' ? -1 : 1; spot(P, d * (4 + (i % 6) * 2.1), gz - 1.5 - (i / 6 | 0) * 2.4, Math.PI); }));
+        S.cel = null; S.recFreezeAt = 0;
+        S.party = { win, at, t0: T, joy: CX_STAND.concat(CX_MATES).filter(c => has(c) && celOpen(W)(c)), sad: ['rx_decu', 'rx_triste', 'm2_disappointed', 'co_shaking_head_no', 'm2_thoughtful_head_shake'].filter(has), hi: ['mv_cheering', 'cx_victoire', 'm2_cheering_2'].filter(has), camAt: T + 1500 };
+        if (win) {
+            decorCheer(W, 0);
+            benchReact(W, 'goal', 200);
+            [900, 5200].forEach(ms => schedule(ms, () => { if (S.party) try { decorCheer(W, 0); fxGoal(W); } catch (e) {} }));
+        }
+        return true;
+    }
+    // Position des joueurs pendant la fête : ils trottinent jusqu'à leur place, puis chacun joue ses gestes.
+    function partyFrame(f) {
+        const p = S.party, t = now(), h = Math.min(S.rdt || 0.016, 0.1);
+        const out = { ball: { x: 50, y: 50, z: 0 }, ev: [] };
+        ['H', 'A'].forEach(k => {
+            const joy = p.win ? (p.win === k ? p.joy : p.sad) : p.hi, own = p.win === k ? userCelebration(k) : null;
+            out[k] = f[k].map((d, i) => {
+                const P = S.players[k][i], q = P && p.at.get(P);
+                if (!q) return d;
+                const dx = q.x - q.cx, dz = q.z - q.cz, m = Math.hypot(dx, dz), v = p.win && p.win !== k ? 1.5 : q.v;
+                if (m > 0.05) { const st = Math.min(m, v * h); q.cx += dx / m * st; q.cz += dz / m * st; }
+                if (m < 0.4) {
+                    P.faceYaw = q.yaw; P.faceUntil = t + 500;
+                    if (!q.next) q.next = t + 250 + Math.random() * 700;
+                    if (t > q.next && !P.once && P.spd < 0.5 && joy.length) {
+                        const c = own && !CX_TRAVEL[own] && has(own) && Math.random() < 0.4 ? own : pick(joy);
+                        playOnce(P, c, 1, { fade: 0.2, freeze: true, max: 3400 });
+                        q.next = t + (p.win === k ? 3500 : 5200) + Math.random() * (p.win === k ? 700 : 4000);
+                    }
+                }
+                return Object.assign({}, d, { x: q.cx / M_X + 50, y: 50 - q.cz / M_Z, carrier: false });
+            });
+        });
+        // réalisation : plan large, gros plans, entraîneur, battus… puis on recommence
+        if (t > p.camAt && !S.cel) {
+            const list = k => (S.players[k] || []).filter(P => p.at.has(P) && !P.isGK), W = p.win || 'H', L = W === 'H' ? 'A' : 'H';
+            const mid = list(W)[(list(W).length / 2) | 0], co = S.bench && S.bench[W] && S.bench[W].coach && S.bench[W].coach.P;
+            const shots = []; let a = t;
+            const add = (kind, P, ms, o) => { if (P) { shots.push(Object.assign({ kind, P, at: a, until: a + ms }, o)); a += ms; } };
+            add('group', mid, 5200, { dist: 11, spin: p.n ? -1 : 1 });
+            add('player', pick(list(W)), 3000, { dist: 4.6 });
+            if (!p.n) add('coach', co, 2600);
+            add('player', pick(list(p.win ? L : 'A')), 2600, { dist: 4.8 });
+            p.n = (p.n || 0) + 1;
+            if (shots.length) S.cel = { shots, end: a };
+        }
+        return out;
     }
     function celBars(on) {
         let el = S.celEl;
@@ -3378,7 +3924,7 @@
                 'font:italic 700 20px Teko,Impact,sans-serif;letter-spacing:.06em;color:#0a0e17;' +
                 'background:repeating-linear-gradient(115deg,#f97316 0 14px,#ea580c 14px 28px);border-radius:4px">' +
                 '<span style="width:9px;height:9px;border-radius:50%;background:#0a0e17;animation:aecmRpBlink 1s steps(2) infinite"></span>RALENTI</b>' +
-                '<button type="button" class="aecm-rp-rec" style="position:absolute;right:14px;top:calc(9% + 10px);pointer-events:auto;display:flex;align-items:center;gap:8px;padding:7px 14px;border:0;border-radius:999px;' +
+                '<button type="button" class="aecm-rp-rec" style="position:absolute;right:96px;top:calc(9% + 10px);pointer-events:auto;display:flex;align-items:center;gap:8px;padding:7px 14px;border:0;border-radius:999px;' +
                 'font:700 12px Inter,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#eef2f6;background:rgba(10,14,23,.72)"><span style="width:10px;height:10px;border-radius:50%;background:#f97316"></span>' + recLabel('Enregistrer le but') + '</button>';
             el.querySelector('.aecm-rp-rec').onclick = (e) => { e.stopPropagation(); recordGoal(); };
             if (!document.getElementById('aecm-rp-style')) { const st = document.createElement('style'); st.id = 'aecm-rp-style'; st.textContent = '@keyframes aecmRpBlink{50%{opacity:0}}'; document.head.appendChild(st); }
@@ -3453,6 +3999,21 @@
     // ---- Caméra ---------------------------------------------------------
     const SMOOTH_K = 9;     // raideur du lissage visuel (1/s) ; ~0,11 s de retard, imperceptible
 
+    // Part du bas de l'image cachée par la barre des joueurs et le bandeau du direct (paysage), relue deux fois par seconde.
+    function hiddenBottom() {
+        const t = performance.now();
+        if (S.hidB && t - S.hidB.t < 500) return S.hidB.v;
+        let v = 0;
+        try {
+            const c = S.canvas.getBoundingClientRect();
+            document.querySelectorAll('.sm-strip, .sm-ticker').forEach(el => {
+                const q = el.getBoundingClientRect();
+                if (q.height && q.top > c.top + c.height / 2 && q.top < c.bottom) v = Math.max(v, (c.bottom - q.top) / c.height);
+            });
+        } catch (e) {}
+        S.hidB = { t, v: Math.min(v, 0.42) };
+        return S.hidB.v;
+    }
     function updateCamera(dt, ballX, ballZ) {
         const cam = S.camera, B = S.B;
         const aspect = Math.max(0.5, S.engine.getAspectRatio(cam));
@@ -3460,7 +4021,13 @@
         const portrait = aspect < 1.15;                         // téléphone en portrait : cadre presque carré ou haut
         const cw = S.canvas.clientWidth || 360;
         // angle « retransmission » : assez bas pour voir la tribune d'en face au-dessus du jeu
-        const el = (wide ? 50 : (portrait ? 34 : 23)) * Math.PI / 180;
+        // …et plus plongeant quand le jeu longe la touche du bas : on voit par-dessus la tribune proche
+        const nearU = wide ? 0 : clamp((-ballZ - 10) / 20, 0, 1);
+        const elT = (wide ? 50 : (portrait ? 34 + 4 * nearU : 23 + 11 * nearU)) * Math.PI / 180;
+        if (S.camEl == null || S.camSnap || S.camElM !== S.camMode + portrait) S.camEl = elT;
+        S.camElM = S.camMode + portrait;
+        S.camEl += (elT - S.camEl) * (1 - Math.exp(-dt * 2.6));
+        const el = S.camEl;
         // Vue d'ensemble en portrait : on tourne la caméra de 90° pour que la longueur du terrain (105 m)
         // aille dans le sens de la hauteur de l'écran — le terrain remplit le cadre au lieu d'être un fin ruban.
         const rot = wide && portrait;
@@ -3472,7 +4039,12 @@
         const dist = (viewW / 2) / (th * aspect);
         const lim = Math.max(0, FIELD_W / 2 - viewW / 2 - 2);
         const tx = wide ? 0 : clamp(ballX, -lim, lim);
-        const tz = wide ? 0 : clamp(ballZ * 0.35 + (portrait ? 0 : 5), -10, 14);   // paysage : la tribune d en face entre dans le cadre
+        let tz = wide ? 0 : clamp(ballZ * 0.35 + (portrait ? 0 : 5), -10, 14);   // paysage : la tribune d en face entre dans le cadre
+        // Le ballon ne passe jamais sous le bord bas visible (ni sous la barre des joueurs) : la caméra recule d'autant.
+        if (!wide) {
+            const down = el + Math.atan(th * (1 - 2 * hiddenBottom()));
+            tz = Math.min(tz, ballZ - 2.2 + Math.cos(el) * dist - Math.sin(el) * dist / Math.tan(down));
+        }
         let k = 1 - Math.exp(-dt * (wide ? 6 : 3.2));
         if (S.camSnap) { k = 1; S.camSnap = false; }            // après une coupure : plan directement cadré
         S.camX += (tx - S.camX) * k; S.camZ += (tz - S.camZ) * k;
@@ -3533,7 +4105,7 @@
             }
             if (!P.numN || !P.numMesh) return;
             const sp = P.bones.get('mixamorig:Spine2') || P.bones.get('mixamorig:Spine1');
-            if (!sp || !P.holder.isEnabled()) { P.numMesh.setEnabled(false); return; }
+            if (!sp || !P.holder.isEnabled() || P.seen === false) { P.numMesh.setEnabled(false); return; }
             if (!P.numMesh.isEnabled()) P.numMesh.setEnabled(true);
             const a = []; let nd = sp; while (nd) { a.unshift(nd); nd = nd.parent; } a.forEach(x => x.computeWorldMatrix(true));
             const p = sp.getAbsolutePosition().clone(), yaw = P.holder.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
@@ -3547,19 +4119,112 @@
         }));
     }
 
+    // Un personnage pèse 5 000 triangles animés, et il y en a 47 avec les bancs : ceux que la caméra
+    // ne peut pas voir ne sont pas dessinés. Marge de 3 m autour de chacun : personne n'apparaît d'un coup.
+    function cullPlayers() {
+        const c = S.scene.activeCamera; if (!c) return;
+        const e = c.getViewMatrix(true).multiply(c.getProjectionMatrix(true)).m, pl = [];
+        // plans gauche, droite, bas, haut, tirés de la matrice vue x projection
+        for (const [k, sg] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {
+            const a = e[3] + sg * e[k], b = e[7] + sg * e[k + 4], d = e[11] + sg * e[k + 8], w = e[15] + sg * e[k + 12], L = Math.hypot(a, b, d) || 1;
+            pl.push([a / L, b / L, d / L, w / L]);
+        }
+        const zoom = c.getProjectionMatrix().m[5] * S.engine.getRenderHeight();
+        S.tick = (S.tick || 0) + 1; S.beats = S.beats || 0;
+        const one = (P, bench) => {
+            if (!P || !P.holder) return;
+            const p = P.holder.position, y = p.y + 1, see = pl.every(q => q[0] * p.x + q[1] * y + q[2] * p.z + q[3] > -3);
+            if (P.seen !== see) { P.seen = see; P.meshes.forEach(m => { m.isVisible = see; }); }
+            // taille à l'écran : au loin, silhouette allégée (voir lowBody) ; de près, modèle complet
+            const w = e[3] * p.x + e[7] * y + e[11] * p.z + e[15], px = w > 0.1 ? 0.9 * zoom / w : 9999;
+            const low = P.low ? px < 125 : px < 105;
+            if (see && P.low !== low) { P.low = low; P.meshes.forEach(m => lowBody(m, low)); }
+            // animation : inutile hors champ ; une image sur deux pour les bancs vus de loin
+            const near = P === S.attachP || !!P.once || !!(S.gkHold && S.gkHold.P === P);
+            P.rest = !near && (!see || (bench && low && ((S.tick + (P.beat || (P.beat = ++S.beats))) & 1) === 1));
+        };
+        S.players.H.forEach(P => one(P)); S.players.A.forEach(P => one(P)); one(S.ref);
+        if (S.bench) S.bench.all.forEach(b => one(b.P, b.st !== 'walk'));
+    }
+    // Hors du match (cinématique, cérémonie…) : tout le monde redevient complet et animé.
+    function uncull() {
+        if (!S.tick) return; S.tick = 0;
+        S.players.H.concat(S.players.A, S.ref ? [S.ref] : [], S.bench ? S.bench.all.map(b => b.P) : []).forEach(P => {
+            if (!P || !P.meshes) return;
+            P.rest = false; P.seen = true; P.low = false; P.meshes.forEach(m => { m.isVisible = true; lowBody(m, false); });
+        });
+    }
+    // Silhouette allégée : les sommets voisins (même case de 4 cm, même zone de texture) sont confondus.
+    // Mêmes os, même maillot. Sommets et triangles sont rangés à la suite des originaux : passer de l'une à l'autre ne coûte rien.
+    const LOWS = new WeakMap();
+    function fullIndices(m) { const L = m.geometry && LOWS.get(m.geometry), ix = m.getIndices(); return L ? ix.slice(0, L.full) : ix; }
+    function lowBody(m, on) {
+        const g = m.geometry, sm = m.subMeshes && m.subMeshes[0];
+        if (!g || !sm || m.subMeshes.length !== 1 || !m.skeleton) return;
+        let L = LOWS.get(g);
+        if (!L) {
+            if (!on) return;
+            const pos = m.getVerticesData('position'), uv = m.getVerticesData('uv'), ix = m.getIndices(), n = pos.length / 3;
+            let lo = 1e9, hi = -1e9; for (let i = 0; i < pos.length; i++) { if (pos[i] < lo) lo = pos[i]; if (pos[i] > hi) hi = pos[i]; }
+            // Une position par case (sinon les coutures du maillot s'ouvrent), un point par zone de texture dans la case
+            const c = (hi - lo) / 45, cell = new Map(), seen = new Map(), rep = new Uint32Array(n), from = [], out = [];
+            for (let i = 0; i < n; i++) {
+                const k = Math.floor(pos[i * 3] / c) + '|' + Math.floor(pos[i * 3 + 1] / c) + '|' + Math.floor(pos[i * 3 + 2] / c);
+                if (!cell.has(k)) cell.set(k, i);
+                const u = k + (uv ? '|' + Math.floor(uv[i * 2] * 40) + '|' + Math.floor(uv[i * 2 + 1] * 40) : '');
+                if (!seen.has(u)) { seen.set(u, n + from.length); from.push([cell.get(k), i]); }
+                rep[i] = seen.get(u);
+            }
+            const spot = j => from[j - n][0];
+            for (let i = 0; i < ix.length; i += 3) {
+                const a = rep[ix[i]], b = rep[ix[i + 1]], d = rep[ix[i + 2]];
+                if (spot(a) !== spot(b) && spot(b) !== spot(d) && spot(a) !== spot(d)) out.push(a, b, d);
+            }
+            const total = n + from.length;
+            L = { full: ix.length, low: out.length, verts: seen.size };
+            const all = new (total > 65535 ? Uint32Array : Uint16Array)(ix.length + out.length); all.set(ix); all.set(out, ix.length);
+            LOWS.set(g, L);
+            // tous les corps qui partagent cette géométrie gardent leur liste d'origine jusqu'à leur tour
+            const mates = (g.meshes || g._meshes || S.scene.meshes.filter(x => x.geometry === g)).slice();
+            // tout lire AVANT d'écrire : dès que les positions s'allongent, les autres listes ne se lisent plus
+            m.getVerticesDataKinds().map(kind => [kind, m.getVerticesData(kind)]).forEach(([kind, src]) => {
+                const w = Math.round(src.length / n), big = new Float32Array(total * w); big.set(src);
+                from.forEach((f, j) => { const o = kind === 'uv' ? f[1] : f[0]; for (let q = 0; q < w; q++) big[(n + j) * w + q] = src[o * w + q]; });
+                g.setVerticesData(kind, big, false, w);
+            });
+            g.setIndices(all, total);
+            mates.forEach(x => { const q = x.subMeshes && x.subMeshes[0]; if (q) { q.indexStart = 0; q.indexCount = L.full; } });
+        }
+        const q = m.subMeshes[0]; q.indexStart = on ? L.full : 0; q.indexCount = on ? L.low : L.full;
+    }
+    // Un personnage au repos (P.rest) ne fait pas avancer ses animations : l'heure est absolue, il
+    // reprend exactement où il doit en être dès l'image suivante.
+    function patchRest(scene) {
+        const pr = scene.animatables && scene.animatables.length ? Object.getPrototypeOf(scene.animatables[0]) : null;
+        if (!pr || pr._aecmRest) return !!pr;
+        const run = pr._animate; if (typeof run !== 'function') return true;
+        pr._aecmRest = true;
+        pr._animate = function (d) {
+            let P = this._aecmP;
+            if (P === undefined) { let o = this.target; while (o && !o._aecmP && o.parent) o = o.parent; P = this._aecmP = (o && o._aecmP) || null; }
+            return P && P.rest ? true : run.apply(this, arguments);
+        };
+        return true;
+    }
+
     // ---- Boucle d'image -------------------------------------------------
     function frame() {
         if (!S.ready || typeof MATCHSIM === 'undefined' || !MATCHSIM.active) return;
         if (!S.canvas.clientWidth || !S.canvas.clientHeight) return;
         const t = now();
         let dt = (t - S.lastT) / 1000;
-        if (S.lastT && dt < (S.lowEnd || S.cap30 ? 0.030 : 0.0)) return;     // 30 i/s : téléphone faible, ou qui ne tient pas 60
+        if (S.lastT && dt < (S.lowEnd || S.cap30 ? 0.026 : 0.0)) return;     // 30 i/s : téléphone faible, ou qui ne tient pas 60
         S.lastT = t; S.rdt = clamp(dt || 0.016, 0.001, 0.5); dt = clamp(dt || 0.016, 0.001, 0.1);
 
         // ralenti : les déplacements avancent en temps « virtuel » (vitesses réelles, gestes au ralenti)
         if (S.rp && S.rp.go) dt = Math.max(0.001, dt * RP_SPEED);
         let f = S.rp ? replayFrame() : null;
-        if (!f) { f = MATCHSIM.frame(); if (!S.rp && !S.camHook && !celLive()) recordFrame(f, t); }
+        if (!f) { f = MATCHSIM.frame(); if (S.party && !S.rp && !S.camHook) f = partyFrame(f); else if (!S.rp && !S.camHook && !celLive()) recordFrame(f, t); }
         S.lastFrame = f;
 
         // minuteries (célébrations différées)
@@ -3651,7 +4316,7 @@
             // et freine progressivement (≈ 3 m/s² à l'accélération, ≈ 5 m/s² au freinage, 8,5 m/s au plus).
             // Appliqué seulement à l'image, et seulement loin du ballon (plus de 9 m) : le moteur, ses
             // positions et ses décisions ne changent pas, et les joueurs dans l'action restent calés dessus.
-            const natural = S.natural !== false && !d.carrier && !P.isGK && !P.once && !S.rp && !S.camHook && Math.hypot(rx - bx, rz - bz) > 9;
+            const natural = S.natural !== false && !d.carrier && !P.isGK && !P.once && !S.rp && !S.camHook && !S.party && Math.hypot(rx - bx, rz - bz) > 9;
             if (!natural) {
                 const ox = P.smx, oz = P.smz;
                 P.smx += (rx - P.smx) * sk; P.smz += (rz - P.smz) * sk;
@@ -3921,6 +4586,9 @@
         else if (S.rp && S.rp.go) replayCamera(dt, bx, bz);
         else if (!(S.cel && celCamera(dt))) updateCamera(dt, bx, bz);
         try { updateNumbers(); } catch (e) {}
+        // simple économie : si elle échoue, on s'en passe et l'image reste complète
+        if (!S.noCull) try { if (S.camHook) uncull(); else { if (!S.restOk) S.restOk = patchRest(S.scene); cullPlayers(); } }
+        catch (e) { S.noCull = true; console.warn('[3D] allègement coupé', e); try { S.tick = 1; uncull(); } catch (e2) {} }
         S.scene.render();
         if (S.rp && S.rp.rec) recFrame();
         if (!S.camHook) guardFps(t);
@@ -3942,6 +4610,9 @@
         // batterie, et un 30 stable se voit moins qu'un 35-50 qui hoquette)
         S.okCount = fps < 40 ? (S.okCount || 0) + 1 : 0;
         if (!S.cap30 && S.okCount >= 4) { S.cap30 = true; S.okCount = 0; console.info('[Match3D] 30 i/s'); }
+        // entre les deux : l'image passe, mais sans tenir 30 i/s. Un quart de définition en moins à la fois, jamais sous 1.
+        S.midCount = fps < 28 ? (S.midCount || 0) + 1 : 0;
+        if (S.midCount >= 4 && S.resTarget > 1) { S.resTarget = Math.max(1, S.resTarget * 0.75); S.engine.setHardwareScalingLevel(1 / S.resTarget); S.midCount = 0; S.guardT0 = t; S.guardLast = t; return; }
         S.slowCount = fps < (S.lowEnd ? 10 : 12) ? S.slowCount + 1 : 0;
         if (S.slowCount >= 3 && fxLighten()) { S.slowCount = 0; S.guardT0 = t; S.guardLast = t; return; }   // palier 0 : effets coupés
         if (S.slowCount >= 4 && S.resTarget > 1) {                       // palier 1 : 1 pixel CSS
@@ -4270,6 +4941,7 @@
     }
 
     function attach() {
+        stopShots();
         const container = document.getElementById('pitch-container');
         if (!container) return;
         if (S.canvas && !S.canvas.isConnected) {             // l'écran de match a été reconstruit
@@ -4340,13 +5012,14 @@
         // 3D perdue au match précédent : reconstruite maintenant, avant le coup d'envoi
         if (S.rebuildNext && S.canvas) { S.glTries = 0; rebuild3D(); }
         S.teams.home = home; S.teams.away = away;
+        S.party = null; S.cel = null;
         loaderFill();
         S.lastEvId = (typeof MATCHSIM !== 'undefined' && MATCHSIM.evSeq) || 0;
         S.bsx = null;                      // lissage du ballon repart de la position réelle
         ['H', 'A'].forEach(k => (S.players[k] || []).forEach(P => { P.smx = null; P.moving = false; }));
         if (S.ready) {
             // décor du match (stade du club qui reçoit, météo) : reconstruit seulement s'il change
-            const key = JSON.stringify([S.condInfo && S.condInfo.weather, S.condInfo && S.condInfo.pitch, S.condInfo && S.condInfo.capacity, S.condInfo && S.condInfo.name, home, away]);
+            const key = JSON.stringify([S.condInfo && S.condInfo.weather, S.condInfo && S.condInfo.pitch, S.condInfo && S.condInfo.capacity, S.condInfo && S.condInfo.name, home, away, (S.condInfo && S.condInfo.design) || '']);
             if (key !== S.decorKey) { try { rebuildDecor(); } catch (e) { console.warn('[3D] décor', e); } }
             const old = Array.from(S.matCache.values());
             S.matCache.clear();
@@ -4389,8 +5062,10 @@
         try { PV.ro && PV.ro.disconnect(); } catch (e) {}
         freeEngine(PV.engine);
         try { PV.canvas && PV.canvas.remove(); } catch (e) {}
-        PV.engine = PV.canvas = PV.ro = null;
+        PV.engine = PV.canvas = PV.ro = PV.view = null;
     }
+    // section à visiter : entree, tribune, virage, but, banc, rond ; rien = vue d'ensemble
+    function stadiumView(k) { if (PV.view) PV.view(k); }
     async function stadiumPreview(container, info) {
         stopStadiumPreview();
         if (!container || !webglOK()) return false;
@@ -4419,8 +5094,8 @@
         try {
             S.B = B; S.scene = scene; S.engine = engine; S.decorObjs = []; S.decor = {}; S.lights = [];
             S.teams = { home: info.club, away: info.club }; S.lowEnd = lowEnd;
-            S.condInfo = { weather: info.weather || 'clear', capacity: info.capacity, name: info.name, fill: info.fill || 0.85 };
-            S.theme = THEMES[S.condInfo.weather] || THEMES.clear; S.spec = stadiumSpec(S.condInfo);
+            S.condInfo = { design: info.design || '', fixed: !!info.fixed, weather: info.weather || 'clear', capacity: info.capacity, name: info.name, fill: info.fill || 0.85 };
+            S.theme = THEMES[dressTheme(S.condInfo.weather)] || THEMES.clear; S.spec = stadiumSpec(S.condInfo);
             haloMatCache = null;
             buildSky(); paintPitch(S.spec, info.cond || null); buildStadium();
             // le tifo des ultras, déployé dans la tribune principale (aperçu du Campus)
@@ -4445,7 +5120,7 @@
 
         // Caméra : tour lent en vue aérienne ; on fait tourner au doigt, on zoome à deux doigts / molette.
         const sp = stadiumSpec(info);
-        let ang = -Math.PI / 2 + 0.5, elev = 0.5, dist = sp.track ? 205 : sp.tier === 'large' ? 190 : sp.tier === 'medium' ? 165 : 140;
+        let ang = -Math.PI / 2 + 0.5, elev = 0.5, dist = (sp.track ? 150 : 118) + sp.depMax * 2;
         const dMin = dist * 0.55, dMax = dist * 1.3;
         let drag = null, last = performance.now(), idleUntil = 0;
         const pts = new Map(); let pinch0 = 0;
@@ -4459,18 +5134,44 @@
                 pinch0 = d; return;
             }
             if (!drag) return;
-            ang -= (e.clientX - drag.x) * 0.008; elev = clamp(elev + (e.clientY - drag.y) * 0.004, 0.18, 1.2);
+            if (spot) { yaw -= (e.clientX - drag.x) * 0.005; pit = clamp(pit + (e.clientY - drag.y) * 0.004, -0.7, 0.8); }
+            else { ang -= (e.clientX - drag.x) * 0.008; elev = clamp(elev + (e.clientY - drag.y) * 0.004, 0.18, 1.2); }
             drag = { x: e.clientX, y: e.clientY }; idleUntil = performance.now() + 4000;
         });
         const up = e => { pts.delete(e.pointerId); pinch0 = 0; if (!pts.size) drag = null; };
         canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
         canvas.addEventListener('wheel', e => { e.preventDefault(); dist = clamp(dist * (e.deltaY > 0 ? 1.08 : 0.93), dMin, dMax); idleUntil = performance.now() + 4000; }, { passive: false });
+        // visite : des places fixes d'où l'on regarde autour de soi au doigt (PV.view, voir stadiumView)
+        const HX = PITCH_W / 2, HZ = PITCH_H / 2, bx = sp.track ? TRK.half + TRK.r0 + TRK.w + 3 : HX + 7, bz = sp.track ? TRK.r0 + TRK.w + 2.6 : HZ + 6.5;
+        const seat = (s, f) => s.h0 + (s.h1 - s.h0) * f + 1.7, endS = sp.st.west || sp.st.east, es = sp.st.west ? -1 : 1;
+        const gateTop = (sp.st.near.up ? sp.st.near.up[1] : sp.st.near.h1) * 0.8;
+        const SPOT = {
+            entree: { p: [-17, 2.6, -(bz + sp.depMax + 25 + Math.max(0, gateTop - 10) * 0.8)], l: [3, Math.max(5.5, gateTop * 0.48), -(bz + (sp.st.near.up ? sp.st.near.dep + sp.st.near.up[2] : sp.st.near.dep))] },
+            tribune: { p: [4, seat(sp.st.far, 0.8), bz + sp.st.far.dep * 0.8], l: [0, 0, -8] },
+            virage: endS ? { p: [es * (bx + endS.dep * 0.5), seat(endS, 0.5), 4], l: [0, 0, 0] } : { p: [-18, seat(sp.st.near, 0.6), -(bz + sp.st.near.dep * 0.6)], l: [0, 0, 6] },
+            but: { p: [HX + 4.6, 1.9, 5.5], l: [0, 2.5, 0] },
+            banc: { p: [2.5, 1.7, HZ + 2.4], l: [-14, 2, -10] },
+            rond: { p: [0, 1.7, 0], l: [0, 6, bz], turn: 0.1 }
+        };
+        let spot = null, yaw = 0, pit = 0, pan = 0;
+        const eye = new B.Vector3(), look = new B.Vector3();
+        PV.view = k => {
+            spot = SPOT[k] || null; pan = 0; idleUntil = 0;
+            if (spot) { const d = spot.l.map((v, i) => v - spot.p[i]); yaw = Math.atan2(d[0], d[2]); pit = Math.atan2(d[1], Math.hypot(d[0], d[2])); }
+            cam.fov = spot ? 0.95 : 0.78; cam.minZ = spot ? 0.3 : 1;
+        };
         const tgt = new B.Vector3(0, 4, 0);
         engine.runRenderLoop(() => {
             const t = performance.now(), dt = Math.min(0.05, (t - last) / 1000); last = t;
-            if (!drag && t > idleUntil) ang += dt * 0.12;
-            cam.position.set(Math.cos(ang) * Math.cos(elev) * dist, Math.sin(elev) * dist, Math.sin(ang) * Math.cos(elev) * dist);
-            cam.setTarget(tgt);
+            if (spot) {
+                if (!drag && t > idleUntil) { pan += dt; yaw += spot.turn ? dt * spot.turn : Math.cos(pan * 0.35) * dt * 0.05; }
+                eye.set(spot.p[0], spot.p[1], spot.p[2]); cam.position.copyFrom(eye);
+                look.set(eye.x + Math.sin(yaw) * Math.cos(pit), eye.y + Math.sin(pit), eye.z + Math.cos(yaw) * Math.cos(pit)); cam.setTarget(look);
+            } else {
+                if (!drag && t > idleUntil) ang += dt * 0.12;
+                cam.position.set(Math.cos(ang) * Math.cos(elev) * dist, Math.sin(elev) * dist, Math.sin(ang) * Math.cos(elev) * dist);
+                cam.setTarget(tgt);
+            }
             if (canvas.clientWidth && canvas.clientHeight) scene.render();
         });
         if (window.ResizeObserver) { PV.ro = new ResizeObserver(() => engine.resize()); PV.ro.observe(container); }
@@ -5271,7 +5972,7 @@
         if (!spec || !sp || !S.scene || !S.B) return;
         const HZ = PITCH_H / 2;
         const BZ = sp.track ? TRK.r0 + TRK.w + 2.5 : HZ + 6.5;
-        const st = sp.tier === 'small' ? { h0: 1.2, h1: 8, dep: 11 } : sp.tier === 'medium' ? { h0: 1.4, h1: 13, dep: 18 } : { h0: 1.4, h1: 11, dep: 16 };
+        const st = sp.st.far;
         const W = sp.tier === 'small' ? 40 : 56;
         const g = geo();
         const z0 = BZ + 0.7, z1 = BZ + st.dep - 0.8, y0 = st.h0 + 0.75, y1 = st.h1 + 0.35;
@@ -5295,7 +5996,7 @@
     const tfR = (k, v) => { try { return typeof tf === 'function' ? tf(k, v) : k; } catch (e) { return k; } };
     // normales par face (les maillages faits main n'en ont pas) : sans elles, pas d'ombrage
     function faceNormals(m) {
-        const p = m.getVerticesData('position'), ix = m.getIndices(), n = new Array(p.length).fill(0);
+        const p = m.getVerticesData('position'), ix = fullIndices(m), n = new Array(p.length).fill(0);
         for (let i = 0; i < ix.length; i += 3) {
             const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3;
             const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
@@ -5503,15 +6204,15 @@
         Object.assign(S, { B, engine, scene, camera: cam, canvas, container: null, rainEl: null, veil: null, sh: null, containers: {}, glbBytes: {}, clips: new Map(), libs: {},
             players: { H: [], A: [] }, ref: null, bench: null, fx: null, mastHeads: [], matCache: new Map(), decorObjs: [], decor: {}, lights: [], timers: [], ready: false, enabled: true,
             camMode: 'follow', camX: 0, camZ: 0, lastEvId: 0, lastT: 0, tifo: null, tifoSpec: null, numbers: null }, extra);
-        haloMatCache = null;
-        return () => { Object.keys(S).forEach(k => { if (!(k in saved)) delete S[k]; }); Object.assign(S, saved); haloMatCache = keepHalo; if (wasRunning) start(); };
+        haloMatCache = null; SHOT.lent++; let back = false;
+        return () => { if (back) return; back = true; SHOT.lent--; Object.keys(S).forEach(k => { if (!(k in saved)) delete S[k]; }); Object.assign(S, saved); haloMatCache = keepHalo; if (wasRunning) start(); };
     }
-    function cineEngine(container) {
+    function cineEngine(container, clear) {
         const B = window.BABYLON_AECM, lowEnd = detectLowEnd();
         const canvas = document.createElement('canvas');
         canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none';
         container.appendChild(canvas);
-        const engine = new B.Engine(canvas, !lowEnd, { alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false, stencil: false }, false);
+        const engine = new B.Engine(canvas, !lowEnd || !!clear, { alpha: !!clear, powerPreference: 'high-performance', preserveDrawingBuffer: false, stencil: false }, false);
         const dpr = window.devicePixelRatio || 1;
         engine.setHardwareScalingLevel(1 / Math.max(1, lowEnd ? Math.min(dpr, 1.25) : Math.min(dpr, 2)));
         const scene = new B.Scene(engine); scene.skipPointerMovePicking = true;
@@ -5959,15 +6660,17 @@
         let h = 0; const s = String(name || 'x'); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
         return { model: position === 'GB' ? GK_FOR.H : OUTFIELD_MODELS[h % OUTFIELD_MODELS.length], h };
     }
+    // fiche du visage d'un joueur connu par son nom (même fiche que son portrait)
+    function lookByName(name, club) { try { return window.playerLook ? window.playerLook(name, club) : null; } catch (e) { return null; } }
     // un joueur dans le maillot de son club
     async function kitPlayer(tag, club, name, position) {
-        const { model } = playerModelFor(name, position);
+        const look = lookByName(name, club), model = look && position !== 'GB' ? headModel(look, look.body) : playerModelFor(name, position).model;
         if (!S.containers[model]) S.containers[model] = await loadContainer(ROOT + 'personnages/match/' + model + '.glb', model);
-        const P = makePlayer(tag, model, position === 'GB');
+        const P = makePlayer(tag, model, position === 'GB'); P.holder.setEnabled(false);      // caché tant que sa tenue se prépare : sinon il apparaît bras en croix au milieu de la scène
         const band = nameBand(name, club);
         const hex = position !== 'GB' ? kitHex(club, false, false) : null, sh = hex ? shortsHex(club, false) : null;
-        if (hex || band) { try { const m = (await teamMaterial(model, hex, sh, band)).mat; P.meshes.forEach(x => { x.material = m; }); } catch (e) {} }
-        return P;
+        if (hex || band || look) { try { const m = (await teamMaterial(model, hex, sh, look ? 0 : band, hex ? kitPat(club, false) : '', look)).mat; P.meshes.forEach(x => { x.material = m; }); if (look) { shed(P); putHair(P, look, await scalpOf(model), m); } } catch (e) {} }
+        P.holder.setEnabled(true); return P;
     }
     // panneau de texte (écran géant, plaques)
     function textTex(name, w, h, draw) {
@@ -6547,6 +7250,110 @@
         }, { onCue: info.onCue, fov: 0.6 });
     }
 
+    // ── 6 bis. OUVERTURE D'UN PACK DE JOUEURS (30 déc. 2026) ──
+    // Un sachet brillant tourne sur scène, se déchire, puis chaque recrue apparaît en ombre avant d'être éclairée,
+    // dans le maillot du club. info : { club, label, sub, count, players: [{ name, position }], ctl, onCue }
+    // ctl reçoit : shake(), burst(), walk(i), reveal(i), end(). Le jeu garde les textes et les cartes par-dessus.
+    async function packStage(container, info) {
+        info = info || {}; const ctl = info.ctl || {};
+        return cineRun(container, async ({ B, scene, cam, hemi, sun, cue }) => {
+            try { buildFx(); } catch (e) {}
+            bxz('pkFloor', 0, -0.05, 0, 20, 0.1, 20, stdMat('pkFloorM', '#0a0e17', '#0a0e17', 0.4));
+            hall({ z: 4.2, w: 6, h: 5, spots: 6, trussZ: 1.6, wallK: 0.3, beamK: 0.5, club: info.club });
+            const wide = container.clientWidth > container.clientHeight, PX = wide ? -1.05 : 0, PZ = 0.9;
+            const plinth = latheMesh('pkPl', [[0, 0], [1.0, 0], [1.0, 0.1], [0.94, 0.13], [0, 0.13]], 40, stdMat('pkPlM', '#1f2937', '#0a0e17', 0.5));
+            const ring = latheMesh('pkRg', [[1.02, 0.1], [1.02, 0.13]], 40, flatMat('pkRgM', 0.976, 0.451, 0.086));
+            [plinth, ring].forEach(m => m.position.set(0, 0, PZ));
+            // ── le sachet : deux faces gonflées, bords soudés, froissures ──
+            const W = 0.98, H = 1.42, NX = 26, NY = 38, CUT = 0.84;           // CUT : hauteur de la déchirure
+            const big = info.count >= 6, mid = info.count >= 3 && !big;
+            const [c1, c2, c3, ink] = big ? ['#fff3c4', '#f59e0b', '#92400e', '#0a0e17'] : mid ? ['#fdba74', '#f97316', '#9a3412', '#ffffff'] : ['#475569', '#1f2937', '#0a0e17', '#ffffff'];
+            const paint = (c, w, h, ball) => {
+                const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, c1); g.addColorStop(0.45, c2); g.addColorStop(1, c3); c.fillStyle = g; c.fillRect(0, 0, w, h);
+                c.save(); c.globalAlpha = 0.16; c.fillStyle = '#fff'; c.translate(w / 2, h * 0.46); for (let k = 0; k < 18; k++) { c.rotate(Math.PI / 9); c.beginPath(); c.moveTo(0, 0); c.lineTo(-26, -h); c.lineTo(26, -h); c.fill(); } c.restore();
+                c.fillStyle = 'rgba(10,14,23,.28)'; for (let y = 0; y < h * 0.06; y += 7) { c.fillRect(0, y, w, 3); c.fillRect(0, h - y - 3, w, 3); }
+                if (ball) { const z = w * 0.62; c.drawImage(ball, (w - z) / 2, h * 0.46 - z / 2, z, z); }
+                c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ink; c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 10;
+                c.font = '700 124px Teko, Impact, sans-serif'; c.fillText('AECM 26', w / 2, h * 0.2);
+                c.shadowBlur = 0; c.fillStyle = '#0a0e17'; c.fillRect(0, h * 0.72, w, h * 0.13);
+                c.fillStyle = '#fff'; fitText(c, String(info.label || '').toUpperCase(), w / 2, h * 0.765, w * 0.86, 62, 700, 'Teko, Impact, sans-serif');
+                c.fillStyle = '#fb923c'; fitText(c, String(info.sub || '').toUpperCase(), w / 2, h * 0.822, w * 0.8, 30, 800, 'Inter, Arial, sans-serif');
+            };
+            const tex = textTex('pkTex', 512, 740, (c, w, h) => paint(c, w, h, null));
+            { const im = new Image(); im.onload = () => { try { if (S.scene === scene) { paint(tex.getContext(), 512, 740, im); tex.update(true); } } catch (e) {} }; im.src = 'img/r3/ball.webp'; }
+            const shine = textTex('pkShine', 256, 256, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); const g = c.createLinearGradient(80, 60, 176, 116); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+            shine.uScale = 0.6; shine.vScale = 0.6;
+            const foil = new B.StandardMaterial('pkFoil', scene); foil.diffuseTexture = tex; foil.emissiveTexture = shine; foil.specularColor = new B.Color3(0.75, 0.75, 0.75); foil.specularPower = 26; foil.backFaceCulling = false; foil.twoSidedLighting = true;
+            const R = rng(7), wr = []; for (let k = 0; k < 16; k++) wr.push([R() * 14 - 7, R() * 14 - 7, R() * 6.28, 0.0016 + R() * 0.003]);
+            const bulge = (u, v) => { const x = u * 2 - 1, y = v * 2 - 1, e = Math.max(0, 1 - Math.pow(Math.abs(x), 3)) * Math.max(0, 1 - Math.pow(Math.abs(y) / 0.9, 6));
+                let z = 0.13 * Math.sqrt(e); wr.forEach(([a, b, p, k]) => { z += Math.sin(a * x * 2 + b * y * 2 + p) * k * (0.35 + e); }); return z; };
+            const face = (g, v0, v1, sd) => {
+                const base = g.p.length / 3, ny = Math.max(2, Math.round(NY * (v1 - v0)));
+                for (let j = 0; j <= ny; j++) for (let i = 0; i <= NX; i++) {
+                    const u = i / NX; let v = v0 + (v1 - v0) * j / ny;
+                    if (v > CUT - 0.001 && v < CUT + 0.001) v += (i % 2 ? 0.008 : -0.008);           // déchirure en dents de scie
+                    if (v1 === 1 && j === ny) v -= i % 2 ? 0.012 : 0; if (v0 === 0 && j === 0) v += i % 2 ? 0.012 : 0;
+                    g.p.push((u - 0.5) * W, (v - 0.5) * H, -sd * bulge(u, v)); g.uv.push(sd > 0 ? u : 1 - u, v);
+                }
+                for (let j = 0; j < ny; j++) for (let i = 0; i < NX; i++) { const a = base + j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; if (sd > 0) g.i.push(a, c, b, b, c, d); else g.i.push(a, b, c, b, d, c); }
+            };
+            const pack = new B.TransformNode('pkNode', scene), strip = new B.TransformNode('pkStrip', scene); strip.parent = pack;
+            [[0, CUT, pack], [CUT, 1, strip]].forEach(([a, b, par], n) => { const g = geo(); face(g, a, b, 1); face(g, a, b, -1); const m = faceNormals(toMesh('pkB' + n, g, foil, true)); m.parent = par; });
+            const glowT = textTex('pkGlow', 128, 128, (c) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,250,235,1)'); g.addColorStop(0.3, 'rgba(253,186,116,.7)'); g.addColorStop(1, 'rgba(249,115,22,0)'); c.clearRect(0, 0, 128, 128); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+            glowT.hasAlpha = true; const glowM = texMat('pkGlowM', glowT, 1, true); glowM.alphaMode = 1; glowM.disableDepthWrite = true;
+            const glow = qz('pkGlowQ', -1, 1, -1, 1, 0, glowM); glow.setEnabled(false);
+            // ── les recrues, préparées l'une après l'autre pendant que le sachet tourne ──
+            await loadLib('anim_football'); S.ready = true;
+            const list = info.players || [], men = [];
+            const joys = () => CX_MATES.filter(has);
+            (async () => {
+                await loadLib('anim_extra').catch(() => null);
+                for (let i = 0; i < list.length; i++) {
+                    if (S.scene !== scene) return;
+                    try {
+                        const o = list[i], P = await kitPlayer('pk' + i, info.club, o.name, o.position); if (S.scene !== scene) return;
+                        P.holder.position.set(PX, 0.13, PZ); P.holder.rotation.y = Math.PI; P.shadow.setEnabled(false);
+                        play(P, o.position === 'GB' && has('gk_idle') ? 'gk_idle' : 'soccer_idle', true, 1, 0.01); tunePlayerMats();
+                        P.holder.setEnabled(false); men[i] = P;
+                        if (st.i === i) P.holder.setEnabled(true);
+                    } catch (e) { console.warn('[pack]', e); }
+                    await new Promise(r => setTimeout(r, 60));
+                }
+            })();
+            const rim = new B.DirectionalLight('pkRim', new B.Vector3(0.7, -0.5, -0.9), scene); rim.intensity = 1.0; rim.diffuse = B.Color3.FromHexString('#fdba74');
+            const st = { mode: 'pack', at: 0, i: -1, lit: 1, want: 1, T: 0 };
+            const spark = (x, y, n) => { try { burst({ x, y, z: PZ - 0.2, w: 0.5, d: 0.1, h: 0.4, cap: 220, burst: n, add: true, tex: 'soft', c1: hexColor4('#f97316', 1), c2: hexColor4('#ffffff', 1), dead: hexColor4('#f97316', 0), s0: 0.03, s1: 0.09, l0: 0.6, l1: 1.4, dur: 0.2, d1: new B.Vector3(-1.4, -0.3, -1), d2: new B.Vector3(1.4, 2, 0.2), p0: 1, p1: 3.2, g: new B.Vector3(0, -2, 0) }); } catch (e) {} };
+            ctl.shake = () => { st.mode = 'shake'; st.at = st.T; };
+            ctl.burst = () => { st.mode = 'open'; st.at = st.T; spark(0, 1.75, 170); };
+            const on = i => { men.forEach((P, k) => P && P.holder.setEnabled(k === i)); st.i = i; };
+            ctl.walk = i => { st.mode = 'man'; st.at = st.T; st.want = 0; st.lit = 0; on(i); };
+            ctl.reveal = i => { if (st.i !== i) on(i); st.mode = 'man'; st.want = 1; spark(PX, 1.2, 120); const P = men[i], j = joys(); if (P && j.length) { const c = j[i % j.length]; getGroup(P, c); play(P, c, true, 1, 0.25); } };
+            ctl.end = () => { st.mode = 'end'; };
+            cue('start');
+            const h0 = hemi.intensity, s0 = sun.intensity;
+            return (T, dt) => {
+                st.T = T; const P = T - st.at; if (st.mode === 'end') return 'end';
+                shine.uOffset = -((T * 0.45) % 2) + 0.7;
+                let y = 1.28 + Math.sin(T * 1.7) * 0.035, ry = Math.sin(T * 0.8) * 0.55, rz = Math.sin(T * 1.1) * 0.03, sc = Math.min(1, 0.4 + ease3(T / 0.5) * 0.6);
+                if (st.mode === 'shake') { const u = Math.min(1, P / 0.9); ry *= 1 - u; rz = Math.sin(P * 46) * 0.09 * u; sc = 1 + u * 0.12; }
+                if (st.mode === 'open') {
+                    const u = Math.min(1, P / 0.55); ry = 0; rz = 0; sc = 1.12; y -= Math.max(0, P - 0.25) * 3.4;
+                    strip.position.set(u * 0.9, u * 0.7, -u * 0.5); strip.rotation.set(-u * 2.2, 0, -u * 2.6);
+                    glow.setEnabled(P < 0.9); glow.position.set(0, 1.28 + H * 0.4, PZ - 0.35); const k = Math.sin(Math.min(1, P / 0.9) * Math.PI) * 2.6; glow.scaling.set(k + 0.01, k + 0.01, 1);
+                } else glow.setEnabled(false);
+                pack.setEnabled(st.mode === 'pack' || st.mode === 'shake' || (st.mode === 'open' && P < 0.95));
+                pack.position.set(0, y, PZ); pack.rotation.set(0, ry, rz); pack.scaling.setAll(sc);
+                const man = st.mode === 'man';
+                plinth.position.x = ring.position.x = man ? PX : 0;
+                st.lit += (st.want - st.lit) * Math.min(1, dt * (st.want ? 7 : 20));
+                hemi.intensity = h0 * (0.12 + 0.95 * st.lit); sun.intensity = s0 * (0.02 + 1.05 * st.lit);
+                const M = men[st.i]; if (M && man) { stepFade(M, dt); M.holder.rotation.y = Math.PI + (wide ? -0.22 : 0) + Math.sin(T * 0.5) * 0.12; }
+                if (man) { const z = lerp3(-2.5, -2.95, ease3(P / 0.8)); cam.position.set(Math.sin(T * 0.3) * 0.12, 1.25, wide ? z : z - 1.5); cam.setTarget(new B.Vector3(0, wide ? 1.03 : 0.35, PZ)); }
+                else { cam.position.set(Math.sin(T * 0.35) * 0.15, 1.35, wide ? -1.9 : -3.1); cam.setTarget(new B.Vector3(0, 1.2, PZ)); }
+            };
+        }, { onCue: info.onCue, fov: 0.6, home: info.club });
+    }
+
     // ── 7. RÉSUMÉ 3D D'UN MATCH DE LA SÉLECTION ──
     // info : { home, away, sim (comme la cinématique d'ouverture), events: [{ side: 'H'|'A', goal: bool, minute, scorer }], onCue }
     async function highlights(container, info) {
@@ -6625,11 +7432,11 @@
         freeEngine(e.engine);
         try { e.canvas.remove(); } catch (x) {}
     }
-    async function embedded(container, build) {
+    async function embedded(container, build, clear) {
         stopEmbedded(container);
         if (!container || !webglOK() || IN.engine) return false;
         try { await ensureBabylon(); } catch (e) { return false; }
-        const { B, lowEnd, canvas, engine, scene } = cineEngine(container);
+        const { B, lowEnd, canvas, engine, scene } = cineEngine(container, clear);
         engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.5));
         scene.clearColor = B.Color4.FromHexString('#0a0e17ff');
         const cam = new B.FreeCamera('emCam', new B.Vector3(0, 1.5, -4), scene); cam.fov = 0.6; cam.minZ = 0.1; cam.maxZ = 100;
@@ -6637,6 +7444,7 @@
         const sun = new B.DirectionalLight('emSun', new B.Vector3(0.3, -0.6, 1), scene); sun.intensity = 1.0;
         const unlend = lendScene(B, canvas, engine, scene, cam, { hemi, sun, lowEnd, quality: 'far' });
         let step = null;
+        if (SHOT.on) { SHOT.on = false; SHOT.end = unlend; }
         try { step = await build({ B, scene, cam, canvas }); }
         catch (e) { console.warn('[3D intégrée]', e); }
         finally { unlend(); }
@@ -6742,6 +7550,151 @@
             };
         });
     }
+    // Portraits de coachs : le même modèle, le même visage, photographié en buste (fond transparent).
+    // list : [{ look, suit }] → list des images (data:image/webp). Une seule scène pour toute la série.
+    async function coachShots(list, each) {
+        if (IN.engine || S.libBusy || SHOT.lent || SHOT.on || S.booting) return false;
+        const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-900px;top:0;width:220px;height:264px;pointer-events:none';
+        document.body.appendChild(box);
+        try {
+            SHOT.on = true;
+            return await embedded(box, async ({ B, scene, cam, canvas }) => {
+                scene.clearColor = new B.Color4(0, 0, 0, 0); cam.fov = 0.36;
+                S.hemi.intensity = 0.95; S.hemi.groundColor = B.Color3.FromHexString('#4b5563');
+                const rim = new B.DirectionalLight('csRim', new B.Vector3(-0.7, -0.3, -0.8), scene); rim.intensity = 1.1; rim.diffuse = B.Color3.FromHexString('#ffd9b8');
+                S.containers['staff:coach_costume'] = await loadContainer(ROOT + 'staff/coach_costume.glb'); S.ready = true;
+                cam.position.set(0, 1.6, -1.98); cam.setTarget(new B.Vector3(0, 1.52, 0));
+                for (let k = 0; k < list.length; k++) {
+                    if (S.scene !== scene) break;
+                    coachTry = list[k]; let P; try { P = makePlayer('cs' + k, 'staff:coach_costume', false); } finally { coachTry = null; }
+                    P.shadow.setEnabled(false); await P.dressed; if (S.scene !== scene) break;
+                    [['LeftArm', 1], ['RightArm', -1]].forEach(([n, d]) => { const b = P.bones.get('mixamorig:' + n); if (b && b.rotationQuaternion) b.rotationQuaternion = b.rotationQuaternion.multiply(B.Quaternion.RotationAxis(new B.Vector3(1, 0, 0), 1.2)); });
+                    P.holder.rotation.y = Math.PI - 0.26; tunePlayerMats(); await scene.whenReadyAsync(); if (S.scene !== scene) break;
+                    scene.render(); const c = document.createElement('canvas'); c.width = 220; c.height = 264; c.getContext('2d').drawImage(canvas, 0, 0, 220, 264);
+                    each(list[k], c.toDataURL('image/webp', 0.86)); P.holder.dispose();
+                }
+                return null;
+            }, true);
+        } finally { SHOT.on = false; SHOT.end = null; stopEmbedded(box); box.remove(); }
+    }
+    // Personnage détouré pour les décors en photo (photos26.js) : même place, même lumière et même cadrage que
+    // dans la scène 3D d'où vient le décor. q : { kind, look, suit } (coach) ou { kind, club, name, position, num, shirt } (joueur)
+    const FIG = {                                         // cadrage : position, cible, champ, hauteur de l'image pour 640 de large
+        office: { p: [0, 1.6, -2.0], l: [0.3, 1.25, 1.4], fov: 0.6, h: 220, at: [0.2, 0, 1.55], hemi: 0.7, sun: 1.0, dir: [0.3, -0.6, 1] },
+        press: { p: [0.34, 1.6, -3.45], l: [0, 1.31, 1.3], fov: 0.62, h: 360, at: [0, 0, 1.38], hemi: 0.62, sun: 1.05, dir: [0.25, -0.55, 1] },
+        locker: { p: [1.1, 1.3, 2.1], l: [-0.2, 1.6, 0], fov: 0.78, h: 360, at: [0, 0, 0.4], yaw: 0, hemi: 0.62, sun: 1.0, dir: [0.25, -0.6, 1], lamp: true },
+        signing: { p: [0.4, 1.52, -2.1], l: [0, 1.32, 1.5], fov: 0.62, h: 360, at: [0, 0, 1.5], hemi: 0.62, sun: 1.0, dir: [0.25, -0.6, 1] }
+    };
+    async function figureShot(q) {
+        const F = FIG[q.kind];
+        if (!F || IN.engine || S.libBusy || SHOT.lent || SHOT.on || S.booting) return null;
+        const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-900px;top:0;width:640px;height:' + F.h + 'px;pointer-events:none';
+        document.body.appendChild(box);
+        let out = null;
+        try {
+            SHOT.on = true;
+            await embedded(box, async ({ B, scene, cam, canvas }) => {
+                const V = a => new B.Vector3(a[0], a[1], a[2]);
+                S.engine.setHardwareScalingLevel(0.5); S.engine.resize();
+                scene.clearColor = new B.Color4(0, 0, 0, 0); cam.fov = F.fov; cam.position.copyFrom(V(F.p)); cam.setTarget(V(F.l));
+                S.hemi.intensity = F.hemi; S.sun.intensity = F.sun; S.sun.direction = V(F.dir);
+                if (F.lamp) { const pl = new B.PointLight('fgPL', new B.Vector3(0, 3.0, 2.2), scene); pl.intensity = 0.55; pl.range = 7; pl.diffuse = B.Color3.FromHexString('#ffe7c2'); }
+                await Promise.all([loadLib('anim_football'), loadLib('anim_coach').catch(() => null)]); if (S.scene !== scene) return null;
+                let P;
+                if (q.name) {
+                    let base = '#f97316', acc = '#ffffff'; try { const k = clubKit(q.club, false); base = k.base || base; acc = k.accent || k.trim || acc; } catch (e) {}
+                    S.ready = true; P = await kitPlayer('fg', q.club, q.name, q.position); if (S.scene !== scene) return null;
+                    P.holder.position.copyFrom(V(F.at)); P.holder.rotation.y = Math.PI; setPose(P, 'stand');
+                    if (q.shirt) { gripArms(P, 0); const hm = handsMid(P), sh = signShirt(q, base, acc); if (hm) sh.position.set(hm.mid.x, hm.mid.y - 0.12, hm.mid.z - 0.06); }
+                } else {
+                    S.containers['staff:coach_costume'] = await loadContainer(ROOT + 'staff/coach_costume.glb'); if (S.scene !== scene) return null; S.ready = true;
+                    coachTry = q; try { P = makePlayer('fg', 'staff:coach_costume', false); } finally { coachTry = null; }
+                    await P.dressed; if (S.scene !== scene) return null;
+                    P.holder.position.copyFrom(V(F.at)); P.holder.rotation.y = F.yaw != null ? F.yaw : Math.PI;
+                    const clip = has('co_standing_idle') ? 'co_standing_idle' : 'soccer_idle', g = play(P, clip, true, 1, 0.01); stepFade(P, 1);
+                    if (g) { g.goToFrame(g.from + 5); g.pause(); }
+                }
+                P.shadow.setEnabled(false); tunePlayerMats(); await scene.whenReadyAsync(); if (S.scene !== scene) return null;
+                scene.render(); scene.render();
+                const c = document.createElement('canvas'); c.width = 1280; c.height = F.h * 2; c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+                out = c.toDataURL('image/webp', 0.86);
+                return null;
+            }, true);
+        } finally { SHOT.on = false; SHOT.end = null; stopEmbedded(box); box.remove(); }
+        return out;
+    }
+    // Portraits de JOUEURS : même principe, tête et haut du maillot. Un seul modèle par silhouette, on ne repeint
+    // que sa texture (réduite à 512) : quelques centièmes de seconde par visage.
+    // list : [{ look, gk, kit, pat }] ; each(demande, image)
+    async function faceShots(list, each) {
+        if (IN.engine || S.libBusy || SHOT.lent || SHOT.on || S.booting) return false;
+        const Z = 144, box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-900px;top:0;width:' + Z + 'px;height:' + Z + 'px;pointer-events:none';
+        document.body.appendChild(box);
+        try {
+            SHOT.on = true;
+            return await embedded(box, async ({ B, scene, cam, canvas }) => {
+                scene.clearColor = new B.Color4(0, 0, 0, 0); cam.fov = 0.36; S.ready = true;
+                const rim = new B.DirectionalLight('fsRim', new B.Vector3(-0.7, -0.3, -0.8), scene); rim.intensity = 1.1; rim.diffuse = B.Color3.FromHexString('#ffd9b8');
+                cam.fov = 0.275; cam.position.set(0, 1.69, -1.5); cam.setTarget(new B.Vector3(0, 1.655, 0)); S.hemi.intensity = 1.05; S.hemi.groundColor = B.Color3.FromHexString('#4b5563'); S.sun.intensity = 1.25;
+                const rigs = {}, N = 512, out = document.createElement('canvas'); out.width = out.height = Z; const ox = out.getContext('2d');
+                const rigOf = async key => {
+                    if (rigs[key]) return rigs[key];
+                    S.containers[key] = await loadContainer(ROOT + 'personnages/match/' + key + '.glb', key); if (S.scene !== scene) return null;
+                    const P = makePlayer('fs', key, false); P.extra = []; const sc = await scalpOf(key); if (S.scene !== scene) return null;
+                    P.shadow.setEnabled(false); P.holder.scaling.set(1, 1, 1);
+                    [['LeftArm', 1], ['RightArm', -1]].forEach(([n]) => { const b = P.bones.get('mixamorig:' + n); if (b && b.rotationQuaternion) b.rotationQuaternion = b.rotationQuaternion.multiply(B.Quaternion.RotationAxis(new B.Vector3(1, 0, 0), 1.2)); });
+                    P.holder.rotation.y = Math.PI - 0.24;
+                    const bmp = await baseColorBitmap(S.glbBytes[key]); if (S.scene !== scene) return null;
+                    const cv = document.createElement('canvas'); cv.width = cv.height = N;
+                    const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(bmp, 0, 0, N, N);
+                    const base = c.getImageData(0, 0, N, N), masks = kitMasks(key, base.data, N, N);
+                    const tex = new B.DynamicTexture('fsT' + key, { width: N, height: N }, scene, false, B.Texture.BILINEAR_SAMPLINGMODE, undefined, false);
+                    const mat = S.containers[key].materials[0].clone('fsM' + key); mat.albedoTexture = tex; mat.metallic = 0; mat.roughness = 0.78; P.meshes.forEach(m => { m.material = mat; });
+                    return rigs[key] = { P, sc, mat, base, masks, tex };
+                };
+                for (let k = 0; k < list.length; k++) {
+                    const q = list[k], key = q.gk ? 'gardien_vert' : headModel(q.look, q.body);
+                    const R = rigs[key] || await rigOf(key); if (!R || S.scene !== scene) break;
+                    const im = new ImageData(new Uint8ClampedArray(R.base.data), N, N);
+                    if (q.kit) { const z = q.pat ? patternZone(R.masks, q.pat.split('#')[0]) : R.masks.zone; if (q.pat) paintZone(im.data, z, 3, kitRgb('#' + q.pat.split('#')[1])); paintZone(im.data, z, 1, kitRgb(q.kit)); }
+                    paintLook(im.data, N, N, key, q.look, R.masks.zone); padIslands(im.data, R.masks.ids, N, N);
+                    R.tex.getContext().putImageData(im, 0, 0); R.tex.update(false);
+                    shed(R.P);
+                    putHair(R.P, q.look, R.sc, R.mat);
+                    { const hb = R.P.bones.get('mixamorig:Head'), w = q.look.w || 1, l = q.look.l || 1; if (hb) { R.hs = R.hs || hb.scaling.clone(); hb.scaling.set(R.hs.x * w, R.hs.y * l, R.hs.z * (1 + (w - 1) * 0.4)); } }
+                    for (const o in rigs) rigs[o].P.holder.setEnabled(rigs[o] === R);
+                    await scene.whenReadyAsync(); if (S.scene !== scene) break;
+                    scene.render(); ox.clearRect(0, 0, Z, Z); ox.drawImage(canvas, 0, 0, Z, Z);
+                    each(q, out.toDataURL('image/webp', 0.82));
+                    await new Promise(r => setTimeout(r, 0)); if (S.scene !== scene) break;
+                }
+                return null;
+            }, true);
+        } finally { SHOT.on = false; SHOT.end = null; stopEmbedded(box); box.remove(); }
+    }
+    // info : { club, suit (clé de MANAGER_SUITS), bare (sans décor : images de la garde-robe) } — votre coach essaie une tenue
+    function coachViewer(container, info) {
+        return embedded(container, async ({ B, scene, cam, canvas }) => {
+            if (info.bare) scene.clearColor = new B.Color4(0, 0, 0, 0);
+            else { const disc = B.CreateDisc('cvRing', { radius: 0.95, tessellation: 40 }, scene); disc.rotation.x = Math.PI / 2; disc.position.y = 0.005; disc.material = flatMat('cvRingM', 0.976, 0.451, 0.086);
+                try { hall({ z: 3.2, w: 5, h: 4.5, spots: 4, trussZ: 1.6, wallK: 0.4, beamK: 0.35, club: info.club, front: -6 }); } catch (e) {} }
+            await Promise.all([loadLib('anim_football'), loadLib('anim_coach').catch(() => null)]);
+            S.containers['staff:coach_costume'] = await loadContainer(ROOT + 'staff/coach_costume.glb');
+            S.ready = true; coachTry = Object.assign({}, coachSpec(), { suit: info.suit });
+            let C; try { C = makePlayer('cvCoach', 'staff:coach_costume', false); } finally { coachTry = null; }
+            await C.dressed;
+            C.shadow.setEnabled(false);
+            const clip = ['co_weight_shift', 'co_standing_idle'].filter(has)[0] || 'soccer_idle';
+            getGroup(C, clip); play(C, clip, true, 1, 0.01); tunePlayerMats();
+            const st = { yaw: Math.PI, idle: 0 }; dragYaw(canvas, st);
+            return (T, dt) => {
+                if (!info.bare && performance.now() > st.idle) st.yaw = Math.PI + Math.sin(T * 0.6) * 0.7;
+                C.holder.rotation.y = info.bare ? Math.PI - 0.32 : st.yaw; stepFade(C, dt);
+                if (info.bare) { cam.position.set(0, 1.42, -2.15); cam.setTarget(new B.Vector3(0, 1.22, 0)); }
+                else { cam.position.set(0, 1.25, -3.9); cam.setTarget(new B.Vector3(0, 0.93, 0)); }
+            };
+        });
+    }
     // info : { club, name, position }
     function modelViewer(container, info) {
         info = info || {};
@@ -6749,13 +7702,29 @@
             const disc = B.CreateDisc('mvDisc', { radius: 0.9, tessellation: 40 }, scene); disc.rotation.x = Math.PI / 2; disc.material = stdMat('mvDiscM', '#1f2937', '#111827', 0.3);
             const ring = B.CreateDisc('mvRing', { radius: 0.95, tessellation: 40 }, scene); ring.rotation.x = Math.PI / 2; ring.position.y = -0.005; ring.material = flatMat('mvRingM', 0.976, 0.451, 0.086);
             try { hall({ z: 3.2, w: 5, h: 4.5, spots: 4, trussZ: 1.6, wallK: 0.4, beamK: 0.35, club: info.club, front: -6 }); disc.position.y = 0.01; ring.position.y = 0.005; } catch (e) {}
-            await loadLib('anim_football');
+            await loadLib('anim_football'); if (info.cel) await loadLib('anim_extra').catch(() => null);
             S.ready = true;
             const P = await kitPlayer('mv', info.club, info.name, info.position);
             const idle = info.position === 'GB' && has('gk_idle') ? 'gk_idle' : 'soccer_idle';
             getGroup(P, idle); play(P, idle, true, 1, 0.01);
             tunePlayerMats();
             const st = { yaw: Math.PI, idle: 0 }; dragYaw(canvas, st);
+            const own = info.cel && SHOP_CEL[info.cel], clip = info.cel ? (own && has(own) ? own : ['cx_victoire', 'cx_poing', 'mv_victory'].filter(has)[0]) : null;
+            if (clip) {
+                getGroup(P, clip);
+                const len = (() => { try { const g = getGroup(P, clip); return (g.to - g.from) / 60 || 2; } catch (e) { return 2; } })(), tr = CX_TRAVEL[clip], D = tr ? tr[0] : Math.min(Math.max(len, 1.6), 6);
+                let next = 0.7, end = 0;
+                return (T, dt) => {
+                    if (!end && T > next) { play(P, clip, false, 1, 0.15); end = T + D; }
+                    if (end && T > end) { play(P, idle, true, 1, 0.3); end = 0; next = T + 1.1; }
+                    const u = tr && end ? clamp(1 - (end - T) / D, 0, 1) : 0;
+                    if (performance.now() > st.idle) st.yaw += (Math.PI * (tr ? 0.62 : 1) - st.yaw) * Math.min(1, dt * 2);
+                    P.holder.rotation.y = st.yaw; stepFade(P, dt);
+                    const run = tr ? (u - 0.5) * tr[1] * 0.55 * (end ? 1 : 0) : 0;
+                    P.holder.position.x = Math.sin(st.yaw) * run; P.holder.position.z = Math.cos(st.yaw) * run;
+                    cam.position.set(0, 1.35, -5.0); cam.setTarget(new B.Vector3(0, 0.95, 0));
+                };
+            }
             return (T, dt) => {
                 if (performance.now() > st.idle) st.yaw += dt * 0.5;
                 P.holder.rotation.y = st.yaw; stepFade(P, dt);
@@ -6765,6 +7734,20 @@
     }
 
 
+    function signShirt(info, base, acc) {
+        const sh = textTex('sgShirt', 256, 300, (c, w, h) => {
+            c.clearRect(0, 0, w, h); c.fillStyle = base;
+            c.beginPath(); c.moveTo(70, 30); c.lineTo(104, 20); c.quadraticCurveTo(128, 42, 152, 20); c.lineTo(186, 30); c.lineTo(240, 86); c.lineTo(206, 118); c.lineTo(190, 104);
+            c.lineTo(190, 290); c.lineTo(66, 290); c.lineTo(66, 104); c.lineTo(50, 118); c.lineTo(16, 86); c.closePath(); c.fill();
+            c.fillStyle = acc; c.textAlign = 'center'; c.font = '700 36px Teko, Impact, sans-serif';
+            c.fillText(String(info.name || '').split(' ').slice(-1)[0].toUpperCase().slice(0, 12), 128, 150);
+            if (info.num) { c.font = '700 100px Teko, Impact, sans-serif'; c.fillText(String(info.num), 128, 262); }
+            else { c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 14 : 32; c.lineTo(128 + Math.cos(a) * rr, 225 + Math.sin(a) * rr); } c.closePath(); c.fill(); }
+        });
+        sh.hasAlpha = true;
+        const shM = texMat('sgShirtM', sh, 1, true);
+        return qz('sgShirtQ', -0.3, 0.3, -0.36, 0.34, 0, shM);
+    }
     // ── 9. PRÉSENTATION D'UNE RECRUE ──
     // info : { club, name, position, from, onCue } — devant le mur des partenaires, il tient le maillot du club
     async function signing(container, info) {
@@ -6785,18 +7768,7 @@
             tunePlayerMats();
             setPose(P, 'stand');
             // le maillot tendu entre ses mains : couleurs du club et son nom
-            const sh = textTex('sgShirt', 256, 300, (c, w, h) => {
-                c.clearRect(0, 0, w, h); c.fillStyle = base;
-                c.beginPath(); c.moveTo(70, 30); c.lineTo(104, 20); c.quadraticCurveTo(128, 42, 152, 20); c.lineTo(186, 30); c.lineTo(240, 86); c.lineTo(206, 118); c.lineTo(190, 104);
-                c.lineTo(190, 290); c.lineTo(66, 290); c.lineTo(66, 104); c.lineTo(50, 118); c.lineTo(16, 86); c.closePath(); c.fill();
-                c.fillStyle = acc; c.textAlign = 'center'; c.font = '700 36px Teko, Impact, sans-serif';
-                c.fillText(String(info.name || '').split(' ').slice(-1)[0].toUpperCase().slice(0, 12), 128, 150);
-                if (info.num) { c.font = '700 100px Teko, Impact, sans-serif'; c.fillText(String(info.num), 128, 262); }
-                else { c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 14 : 32; c.lineTo(128 + Math.cos(a) * rr, 225 + Math.sin(a) * rr); } c.closePath(); c.fill(); }
-            });
-            sh.hasAlpha = true;
-            const shM = texMat('sgShirtM', sh, 1, true);
-            shirt = qz('sgShirtQ', -0.3, 0.3, -0.36, 0.34, 0, shM);
+            shirt = signShirt(info, base, acc);
             cue('start');
             return (T, dt) => {
                 gripArms(P, 0);
@@ -7193,5 +8165,5 @@
         }, { onCue: info.onCue, fov: 0.7, far: 200, hemi: 0.42, sun: 0.95, home: info.club });
     }
 
-    window.Match3D = { _fx: { anims: () => Object.assign({}, S.animStat), loops: () => Object.assign({}, S.loopStat), goal: (s) => fxGoal(s), smoke: (s, n) => fxSmoke(s, n), replay: (s) => startReplay(s) }, attach, loading: () => { const n = performance.now(); return !!(S.enabled && (S.booting || S.loader) && !S.failed && n - (S.loadT || S.bootT0 || 0) < 40000 && n - (S.bootT0 || 0) < 180000); }, setTeams, substitute, setConditions, preview, start, pause, setEnabled, stadiumPreview, stopStadiumPreview, intro, introSkip, introStep, trophy, trophyRoom, roomGo, setTifo, pressRoom, pressAnswer, gala, awardStage, lockerRoom, lockerAnswer, training, jubilee, cupDraw, cardReveal, highlights, signing, officePreview, modelViewer, stopEmbedded, setNumbers, courtyard, _S: S };
+    window.Match3D = { packStage, figureShot, FIG, fullTime, coachViewer, coachShots, faceShots, stadiumView, stopStadium: stopStadiumPreview, stadiumPlan: i => stadiumSpec(i), _fx: { pv: () => PV.engine, anims: () => Object.assign({}, S.animStat), loops: () => Object.assign({}, S.loopStat), goal: (s) => fxGoal(s), smoke: (s, n) => fxSmoke(s, n), replay: (s) => startReplay(s) }, attach, loading: () => { const n = performance.now(); return !!(S.enabled && (S.booting || S.loader) && !S.failed && n - (S.loadT || S.bootT0 || 0) < 40000 && n - (S.bootT0 || 0) < 180000); }, setTeams, substitute, setConditions, preview, start, pause, setEnabled, stadiumPreview, stopStadiumPreview, intro, introSkip, introStep, trophy, trophyRoom, roomGo, setTifo, pressRoom, pressAnswer, gala, awardStage, lockerRoom, lockerAnswer, training, jubilee, cupDraw, cardReveal, highlights, signing, officePreview, modelViewer, stopEmbedded, setNumbers, courtyard, _S: S };
 })();

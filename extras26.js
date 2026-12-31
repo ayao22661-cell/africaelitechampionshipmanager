@@ -506,7 +506,7 @@
     G.renderLegacy = function () {
         _legacy.call(this);
         const c = document.getElementById('legacy-container');
-        if (c && !c.querySelector('.x26-roombtn')) c.insertAdjacentHTML('afterbegin', `<button type="button" class="x26-roombtn" onclick="app.openTrophyRoom()">${icon('trophy', 'w-5 h-5')}<span><b>${t('Salle des trophées')}</b><small>${t('Vos titres, maillots retirés et statues, en 3D')}</small></span><i>›</i></button>`);
+        if (c && !c.querySelector('.x26-roombtn')) (c.querySelector('#leg-pane-career .lg-grid') || c).insertAdjacentHTML('beforeend', `<button type="button" class="x26-roombtn" onclick="app.openTrophyRoom()">${icon('trophy', 'w-5 h-5')}<span><b>${t('Salle des trophées')}</b><small>${t('Vos titres, maillots retirés et statues, en 3D')}</small></span><i>›</i></button>`);
     };
 
     // ═════════════════════════════════════════════════════════════════════

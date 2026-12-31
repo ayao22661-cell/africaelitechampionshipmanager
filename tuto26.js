@@ -36,12 +36,12 @@
             { view: 'tactics', sel: '#formation-picker', title: T('Formation : 4-3-3'),
               text: T('Trois attaquants pour presser haut et frapper souvent. Votre adjoint vient de la régler.'),
               apply: () => { a.setTacticPane('orders'); open('acc-o-formation'); a.setTactic('formation', '4-3-3'); } },
-            { view: 'tactics', sel: '#mentality-picker', title: T('Mentalité : offensive'),
+            { view: 'tactics', sel: '#tac-board', title: T('Mentalité : offensive'),
               text: T("Votre équipe monte et attaque davantage. Contre un adversaire plus faible, c'est le bon choix."),
-              apply: () => { a.setTacticPane('orders'); open('acc-o-play'); a.setTactic('mentality', 'offensive'); } },
-            { view: 'tactics', sel: '#style-picker', title: T('Style : jeu direct'),
+              apply: () => { a.setTacticPane('orders'); open('acc-o-play'); a._tacCat = 'mentality'; a.setTactic('mentality', 'offensive'); } },
+            { view: 'tactics', sel: '#tac-board', title: T('Style : jeu direct'),
               text: T('Le ballon va vite vers l\'avant : vos attaquants auront des occasions.'),
-              apply: () => { a.setTacticPane('orders'); open('acc-o-play'); a.setTactic('style', 'direct'); } }
+              apply: () => { a.setTacticPane('orders'); open('acc-o-play'); a._tacCat = 'style'; a.setTactic('style', 'direct'); } }
             // « pas de joystick » est dit dans le match, au moment où on le constate (conseil de la 2e minute)
         ];
     }

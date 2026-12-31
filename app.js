@@ -5126,6 +5126,7 @@ function clubSeed(name) {
 // niveau sportif du club module, et une empreinte stable évite que tous les
 // clubs d'une même ligue aient exactement le même stade.
 function stadiumCapacityFor(clubName, leagueId, force) {
+    clubName = (customClub(clubName) || {}).base || clubName;   // club renommé : son stade garde sa taille
     const tier = (typeof LEAGUE_TIER !== 'undefined' ? LEAGUE_TIER[leagueId] : null) || 0.8;
     const f = Math.max(50, Math.min(95, force || 68));
     const base = 4000 + tier * 9000 + (f - 50) * 620;
@@ -5135,8 +5136,17 @@ function stadiumCapacityFor(clubName, leagueId, force) {
     return Math.max(3000, Math.min(72000, cap));
 }
 
-function stadiumNameFor(clubName) {
-    const h = clubSeed(clubName);
+// Ce qui ne change jamais dans un stade, même si le joueur renomme le club ou l'enceinte :
+// son architecture (match3d.js, stadiumPlan) et la présence d'une piste d'athlétisme.
+window.STADIUM_LOOK = {};
+function stadiumLookFor(clubName) {
+    const own = customClub(clubName), h = clubSeed((own && own.base) || clubName);
+    return { seed: h, track: h % 3 !== 0 && /Omnisports|Municipal|Régional/.test(STADIUM_PREFIXES[(h >>> 3) % STADIUM_PREFIXES.length]) };
+}
+function stadiumNameFor(clubName, base) {
+    const own = customClub(clubName);
+    if (own && own.stadium) return own.stadium;
+    const h = clubSeed(base || (own && own.base) || clubName);   // club renommé : même type d'enceinte
     // Un club sur trois porte le nom de son stade : ailleurs, un intitulé
     // générique, comme la plupart des enceintes du continent.
     if (h % 3 === 0) return 'Stade ' + String(clubName || '');
@@ -8732,7 +8742,7 @@ function faceRng(seed) {
     };
 }
 
-const _FACE_CACHE = new Map();
+const _FACE_CACHE = new Map(), _FACE_LOOK = new Map();
 
 // ── VISAGES V2 : volume, vrais traits, teint et coiffure selon la nationalité ──
 // Retour joueur : « le graphisme des personnages n'est pas trop ça ». Même principe
@@ -8773,8 +8783,40 @@ function faceMix(a, b, t) {
 }
 
 let _FACE_UID = 0;
-function playerFaceSVG(player, opts = {}) {
-    if (!player) return '';
+// Portrait du joueur : dessin 2D partout (30 déc. 2026 : les photos du modèle 3D ont été essayées puis retirées, rendu sale en petit).
+function playerFaceSVG(player, opts = {}) { return player ? playerFaceDraw(player, Object.assign({}, opts)) : ''; }
+function faceClub(p, opts) {
+    if (opts.club) return opts.club;
+    if (p.teamName) return p.teamName;
+    const a = typeof app !== 'undefined' && app; if (!a) return '';
+    if ((a.userSquad || []).some(x => x === p || (x.id === p.id && x.name === p.name))) return a.userClubName;
+    // autres clubs : annuaire refait toutes les 20 s au plus (transferts)
+    if (!_FACE_CLUBS.m || Date.now() - _FACE_CLUBS.t > 20000) {
+        const m = new Map();
+        for (const id in a.globalData || {}) (a.globalData[id].standings || []).forEach(tm => { if (!tm.isUser) (tm.squad || []).forEach(x => m.set(x.id + '|' + x.name, tm.name)); });
+        _FACE_CLUBS.m = m; _FACE_CLUBS.t = Date.now();
+    }
+    return _FACE_CLUBS.m.get(p.id + '|' + p.name) || '';
+}
+const _FACE_CLUBS = { m: null, t: 0 };
+function faceSpec(p, fo) {
+    const look = _FACE_LOOK.get(fo.key); if (!look) return null;
+    const club = faceClub(p, fo), gk = p.position === 'GB';
+    let kit = null, pat = '';
+    if (!gk) { kit = (FACE_JERSEYS[p.position] || FACE_JERSEYS.MIL)[0]; if (club) try { const k = clubKit(club); kit = k.base; if (k.pattern && k.pattern !== 'plain' && k.accent && k.accent !== k.base) pat = k.pattern + k.accent; } catch (e) {} }
+    return { look, gk, kit, pat, body: faceSeed(String(p.id || p.name)) >>> 3 };
+}
+// Fiche du visage d'un joueur connu par son nom, pour les scènes 3D
+window.playerLook = function (name, club) {
+    const a = typeof app !== 'undefined' && app; if (!a) return null;
+    const hit = l => (l || []).find(p => p && (p.name === name || (typeof shortName === 'function' && shortName(p) === name)));
+    let p = club === a.userClubName ? hit(a.userSquad) : null;
+    if (!p) for (const id in a.globalData || {}) { const tm = (a.globalData[id].standings || []).find(x => x.name === club); if (tm) { p = hit(tm.squad); break; } }
+    if (!p) return null;
+    const fo = {}; playerFaceDraw(p, fo); const L = _FACE_LOOK.get(fo.key);
+    return L ? Object.assign({ body: faceSeed(String(p.id || p.name)) >>> 3 }, L) : null;
+};
+function playerFaceDraw(player, opts) {
     const age = player.age || 24;
     const ageBucket = age >= 33 ? 2 : age >= 29 ? 1 : 0;
     const natCode = player.nationality && typeof player.nationality === 'object' ? player.nationality.nat : '';
@@ -8786,7 +8828,7 @@ function playerFaceSVG(player, opts = {}) {
     // copies partageaient le même id et que la première était dans un écran masqué,
     // le navigateur ne peignait plus la peau (visage « tout noir »).
     const stamp = (tpl) => tpl.replace(/__FU__/g, 'f' + (++_FACE_UID).toString(36));
-    if (_FACE_CACHE.has(key)) return stamp(_FACE_CACHE.get(key));
+    if (_FACE_CACHE.has(key)) { opts.key = key; return stamp(_FACE_CACHE.get(key)); }
 
     const seed = faceSeed(String(player.id || player.name || 'x'));
     const rnd = faceRng(seed);
@@ -8934,6 +8976,8 @@ function playerFaceSVG(player, opts = {}) {
 </svg>`.replace(/\s+/g, ' ');
 
     _FACE_CACHE.set(key, svg);
+    _FACE_LOOK.set(key, { skin, hair, style, beard: beardStyle, w: +(hw / 22.5).toFixed(2), l: +(chin / 70 * (2 - jaw / 0.93) * 0.5 + 0.5).toFixed(2), sig: [skin, hair, style, beardStyle].join() });   // repris par le coach 3D
+    opts.key = key;
     return stamp(svg);
 }
 
@@ -9511,6 +9555,8 @@ function managerSuitSVG(styleKey) {
 // de l'écran de création) ; `age` fait varier cheveux gris et calvitie.
 function managerPortraitSVG(name, styleKey, opts = {}) {
     const variant = opts.variant || 0;
+    // votre coach garde le visage vu à la création, même si le nom a été complété ensuite
+    try { const m = typeof app !== 'undefined' && app && app.manager; if (m && m.faceKey && name === m.name) { if (opts.skin == null && (m.faceVariant || 0) === variant) opts = Object.assign({}, opts, { skin: m.skinBand }); name = m.faceKey; } } catch (e) {}
     // Teint : choisi au bouton « Visage » (opts.skin), sinon celui du pays du championnat
     // (retour joueurs, déc. 2026 : un coach toujours à la peau foncée, même au Maroc ou en Égypte).
     let band = opts.skin;
@@ -9531,9 +9577,24 @@ function managerPortraitSVG(name, styleKey, opts = {}) {
         nationality: { nat: band === 2 ? 'MAR' : band === 1 ? 'SUD' : 'CIV' },
         skinBand: band
     };
-    const face = playerFaceSVG(fakeHead, { plain: true, full: true, className: 'absolute inset-0 w-full h-full' });
-    return `<div class="relative ${opts.className || 'w-full h-full'}">${managerSuitSVG(styleKey)}${face}</div>`;
+    const fo = { plain: true, full: true, className: 'absolute inset-0 w-full h-full' };
+    const face = playerFaceDraw(fakeHead, fo);
+    const L = _FACE_LOOK.get(fo.key), spec = { look: L, suit: MANAGER_SUITS[styleKey] ? styleKey : 'navy' };
+    if (opts.spec) return spec;
+    const pic = window.coachPhoto && spec.look ? window.coachPhoto(spec) : null;   // photo 3D du même visage (portraits26.js)
+    if (pic && pic.src) return `<div class="relative cph ${opts.className || 'w-full h-full'}"><img src="${pic.src}" alt=""></div>`;
+    return `<div class="relative cph ${opts.className || 'w-full h-full'}"${pic ? ` data-cph="${pic.id}"` : ''}>${managerSuitSVG(styleKey)}${face}</div>`;
 }
+// Fiche du coach pour la 3D : le vôtre, ou celui du club demandé
+window.coachLook = function (club) {
+    const a = typeof app !== 'undefined' && app; if (!a) return null;
+    if (club && club !== a.userClubName) {
+        for (const id in a.globalData || {}) { const tm = (a.globalData[id].standings || []).find(x => x.name === club); if (tm) { const c = a.ensureCoach(tm); return managerPortraitSVG(c.name, c.avatarStyle, { variant: c.variant, age: c.age, spec: true, nat: id }); } }
+        return null;
+    }
+    const m = a.manager || {};
+    return managerPortraitSVG(m.name || 'Coach', m.avatarStyle || 'navy', { variant: m.faceVariant || 0, age: m.age || 46, spec: true });
+};
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ÉCUSSONS DE CLUB (procéduraux)
@@ -9672,6 +9733,11 @@ function initialsAvatar(name, size = 34) {
         color:hsl(${hue} 70% 86%)">${ini}</span>`;
 }
 
+// Le visage du joueur dans une pastille (remplace les initiales : on reconnaît quelqu'un, pas deux lettres).
+function faceAvatar(p, size = 38) {
+    try { return `<span class="av is-face" style="width:${size}px;height:${size}px">${playerFaceSVG(p)}</span>`; } catch (e) { return initialsAvatar(p && p.name, size); }
+}
+
 // Barre de force : la même valeur que l'anneau, mais lisible en enfilade.
 function ovrBar(value) {
     const v = Math.max(0, Math.min(99, value || 0));
@@ -9711,7 +9777,7 @@ function ringGauge(value, color, size = 40) {
 // italique. Les écrans encore sans données doivent rester lisibles et soignés.
 function emptyState(iconName, text, pad = 'py-8') {
     return `<div class="flex flex-col items-center justify-center ${pad} text-slate-600">
-        <div class="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center mb-2.5">${icon(iconName, 'w-6 h-6')}</div>
+        <div class="w-16 h-16 flex items-center justify-center mb-2">${icon(iconName, 'w-full h-full')}</div>
         <p class="text-[10px] uppercase font-bold tracking-widest text-center max-w-[220px]">${text}</p>
     </div>`;
 }
@@ -9752,14 +9818,12 @@ function ensurePackRevealCSS() {
 .pkx-stage{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;min-height:62vh;width:100%}
 .pkx-hint{position:relative;z-index:2;margin-top:10px;min-height:16px;color:#94a3b8;font:700 11px Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;animation:pkxPulse 1.4s ease-in-out infinite}
 @keyframes pkxPulse{50%{opacity:.45}}
-.pkx-pack{position:relative;width:min(44vw,190px);aspect-ratio:3/4.3;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(160deg,#f97316 0%,#ea580c 38%,#7c2d12 100%);box-shadow:0 0 calc(60px*var(--glow)*2) rgba(249,115,22,var(--glow)),0 24px 50px rgba(0,0,0,.6);animation:pkxFloat 2.4s ease-in-out infinite;cursor:pointer}
+.pkx-pack{position:relative;width:min(50vw,230px);display:flex;flex-direction:column;align-items:center;animation:pkxFloat 3s ease-in-out infinite}
+.pkx-pack img{width:100%}.pkx-pack b{font:600 26px/1 Teko,sans-serif;color:#fff;text-transform:uppercase}
+.pkx-3d{position:absolute;inset:0;z-index:1}.pkx.is-3d .pkx-beams,.pkx.is-3d .pkx-pack{opacity:0!important;animation:none!important}
+.pkx.is-3d .pkx-walk,.pkx.is-3d .pkx-card{margin-left:min(38vw,440px)}
+@media (orientation:portrait){.pkx.is-3d .pkx-stage{align-items:flex-end;min-height:84vh}.pkx.is-3d .pkx-walk,.pkx.is-3d .pkx-card{margin-left:0}}
 @keyframes pkxFloat{50%{transform:translateY(-10px) rotate(-1.5deg)}}
-.pkx-pack-shine{position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.45) 50%,transparent 60%);animation:pkxShine 2.6s ease-in-out infinite}
-@keyframes pkxShine{0%{transform:translateX(-60%)}60%,100%{transform:translateX(60%)}}
-.pkx-pack-brand{position:relative;font:700 44px/1 Teko,sans-serif;color:#fff;letter-spacing:.02em;text-shadow:0 2px 10px rgba(0,0,0,.35)}
-.pkx-pack-brand b{color:#0a0e17}
-.pkx-pack-name{position:relative;font:600 20px/1 Teko,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.06em}
-.pkx-pack-count{position:relative;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(10,14,23,.45);color:#fff;font:700 10px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase}
 .pkx-pack.shake{animation:pkxShake .9s cubic-bezier(.36,.07,.19,.97) both}
 @keyframes pkxShake{0%{transform:scale(1)}20%{transform:scale(1.04) rotate(-4deg)}35%{transform:scale(1.06) rotate(5deg)}50%{transform:scale(1.08) rotate(-6deg)}65%{transform:scale(1.1) rotate(7deg)}80%{transform:scale(1.13) rotate(-8deg)}100%{transform:scale(1.18) rotate(0)}}
 .pkx-pack.burst{animation:pkxBurst .5s ease-in forwards}
@@ -9783,7 +9847,7 @@ function ensurePackRevealCSS() {
 @media (min-width:640px){.pkx-sum{align-items:center}}
 @keyframes pkxUp{from{transform:translateY(30px);opacity:0}}
 @media (orientation:landscape) and (max-height:500px){.pkx-stage{min-height:70vh}.pkx-pack{width:min(24vw,150px)}.pkx-card{width:min(30vw,200px)}.pkx-ovr{font-size:72px}.pkx-flag{font-size:30px}.pkx-walk{gap:10px}}
-@media (prefers-reduced-motion:reduce){.pkx-beams,.pkx-bg,.pkx-pack,.pkx-pack-shine{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.pkx-beams,.pkx-bg,.pkx-pack{animation:none}}`;
     document.head.appendChild(s);
 }
 
@@ -10925,6 +10989,7 @@ const CAMPUS_FACILITIES = [
 // effet sur le jeu. Certaines sont gratuites, d'autres en crédits ou en
 // gemmes — même palier que les autres cosmétiques.
 // ═══════════════════════════════════════════════════════════════════════════
+// Ces gestes n'existent pas en match tant qu'ils ne sont pas achetés (voir SHOP_CEL, match3d.js).
 const GOAL_CELEBRATIONS = [
     { id: 'classic',     label: 'Classique',      tier: 'free',    cost: 0,
       ic: 'ball',     color: '#f97316', tpl: p => tf('BUT DE {p} !', { p: p.toUpperCase() }) },
@@ -10970,11 +11035,18 @@ const KIT_DESIGNS = [
 // (terrain, compositions, vitrine) suivent automatiquement.
 let ACTIVE_KIT = null;
 
+// CLUB CRÉÉ PAR LE JOUEUR (club26.js) : { ini, c1, c2, shape, pattern, motif, kit, stadium }.
+// Écusson, maillots et stade le lisent ici ; les autres clubs gardent leur identité tirée du nom.
+window.CUSTOM_CLUBS = window.CUSTOM_CLUBS || {};
+function customClub(name) { return Object.prototype.hasOwnProperty.call(window.CUSTOM_CLUBS, name) ? window.CUSTOM_CLUBS[name] : null; }
+
 function clubKit(clubName, away = false) {
     const seed = crestSeed(String(clubName || 'club') + (away ? '#a' : '#h'));
     const rnd = crestRng(seed);
     let [c1, c2] = CREST_PALETTES[crestSeed(String(clubName || 'club')) % CREST_PALETTES.length];
     let pattern = KIT_PATTERNS[Math.floor(rnd() * KIT_PATTERNS.length)];
+    const own = customClub(clubName);
+    if (own) { c1 = own.k1 || own.c1; c2 = own.k2 || own.c2; pattern = own.kit; }
 
     // Maillot acheté : il ne s'applique qu'au club du joueur (ACTIVE_KIT est
     // renseigné uniquement pour lui), les clubs IA gardent leur tenue générée.
@@ -11079,16 +11151,18 @@ function clubInitials(name) {
 
 function clubCrestSVG(clubName, opts = {}) {
     const cls = opts.className || 'w-full h-full';
-    const key = clubName + '|' + cls;
+    const own = customClub(clubName);
+    const key = clubName + '|' + cls + (own ? JSON.stringify(own) : '');
     if (_CREST_CACHE.has(key)) return _CREST_CACHE.get(key);
 
     const rnd = crestRng(crestSeed(String(clubName || 'club')));
-    const [bg, accent] = CREST_PALETTES[Math.floor(rnd() * CREST_PALETTES.length)];
-    const shape = CREST_SHAPES[Math.floor(rnd() * CREST_SHAPES.length)];
-    const pattern = Math.floor(rnd() * 5);
-    const motif = Math.floor(rnd() * 4);
-    const ini = clubInitials(clubName);
-    const uid = 'c' + crestSeed(String(clubName)).toString(36);
+    let [bg, accent] = CREST_PALETTES[Math.floor(rnd() * CREST_PALETTES.length)];
+    let shape = CREST_SHAPES[Math.floor(rnd() * CREST_SHAPES.length)];
+    let pattern = Math.floor(rnd() * 5);
+    let motif = Math.floor(rnd() * 4);
+    if (own) { bg = own.c1; accent = own.c2; shape = CREST_SHAPES[own.shape] || shape; pattern = own.pattern; motif = own.motif; }
+    const ini = (own && own.ini) || clubInitials(clubName);
+    const uid = 'c' + crestSeed(own ? key : String(clubName)).toString(36);
 
     // Motifs internes : rayures, moitiés, écharpe, chevron — le tout découpé
     // à la forme de l'écusson via un clipPath.
@@ -12131,7 +12205,9 @@ class GameManager {
         this.manager.name = (nameInput && nameInput.value.trim()) || `Coach de ${this.userClubName}`;
         this.manager.avatarStyle = draft.style || 'navy';
         this.manager.faceVariant = draft.variant || 0;
-        if (draft.skin != null) this.manager.skinBand = draft.skin;
+        // on retient exactement ce qui était affiché : nom utilisé pour le visage et teint (choisi, ou celui du pays)
+        this.manager.faceKey = (nameInput && nameInput.value.trim()) || 'Coach';
+        this.manager.skinBand = draft.skin != null ? draft.skin : FACE_NORTH.has(this.userLeagueId) ? 2 : FACE_MID.has(this.userLeagueId) ? 1 : 0;
         this.manager.age = draft.age || 45;
         this.manager.attrs = {
             tactique: 40 + Math.floor(Math.random() * 16),
@@ -12480,8 +12556,8 @@ if (badge) {
     // showConfirm remplace confirm() : comme il est asynchrone, les appelants passent
     // désormais un callback exécuté à la validation.
     showConfirm(message, onConfirm, options = {}) {
-        const okLabel = options.okLabel || 'Confirmer';
-        const cancelLabel = options.cancelLabel || 'Annuler';
+        const okLabel = options.okLabel || t('Confirmer');
+        const cancelLabel = options.cancelLabel || t('Annuler');
         const danger = !!options.danger;
 
         document.getElementById('game-confirm')?.remove();
@@ -12492,27 +12568,12 @@ if (badge) {
             background:rgba(2,6,23,0.75); backdrop-filter:blur(4px);`;
         // Une icône en tête donne immédiatement la nature de la décision :
         // rouge pour une action irréversible, orange pour un choix courant.
-        const headIcon = danger ? icon('alert', 'w-7 h-7') : icon('clipboard', 'w-7 h-7');
+        const obj = options.obj || (danger ? 'mega' : 'clip');
         overlay.innerHTML = `
-            <div style="max-width:420px; width:100%; background:linear-gradient(160deg,#101a2e,#0a0f1c);
-                        border:1px solid ${danger ? 'rgba(239,68,68,.35)' : 'rgba(249,115,22,.30)'};
-                        border-radius:18px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,0.6);">
-                <div style="display:flex; gap:14px; padding:22px 22px 18px;
-                     background:radial-gradient(ellipse 80% 100% at 50% 0%, ${danger ? 'rgba(239,68,68,.14)' : 'rgba(249,115,22,.12)'}, transparent 70%)">
-                    <span style="flex-shrink:0; width:44px; height:44px; border-radius:12px; display:flex;
-                          align-items:center; justify-content:center;
-                          background:${danger ? 'rgba(239,68,68,.12)' : 'rgba(249,115,22,.12)'};
-                          color:${danger ? '#f87171' : '#fb923c'}">${headIcon}</span>
-                    <p style="color:#e2e8f0; font-size:13px; line-height:1.6; white-space:pre-line; margin:0; min-width:0;">${message}</p>
-                </div>
-                <div style="display:flex; gap:10px; padding:0 22px 22px;">
-                    <button data-act="cancel" style="flex:1; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,0.1);
-                            background:transparent; color:#94a3b8; font-size:11px; font-weight:700;
-                            text-transform:uppercase; letter-spacing:0.05em; cursor:pointer;">${cancelLabel}</button>
-                    <button data-act="ok" style="flex:1; padding:10px; border-radius:10px; border:none;
-                            background:${danger ? '#ef4444' : '#ea580c'}; color:#fff; font-size:11px; font-weight:700;
-                            text-transform:uppercase; letter-spacing:0.05em; cursor:pointer;">${okLabel}</button>
-                </div>
+            <div class="u-pop is-ask${danger ? ' is-danger' : ''}">
+                <span class="u-obj" style="background-image:url(img/r3/${obj}.webp)"></span>
+                <p>${message}</p>
+                <div class="u-two"><button type="button" data-act="cancel" class="btn-secondary">${cancelLabel}</button><button type="button" data-act="ok" class="btn-primary">${okLabel}</button></div>
             </div>`;
         const close = () => overlay.remove();
         overlay.addEventListener('click', (e) => {
@@ -12830,10 +12891,10 @@ if (badge) {
         const dots = pts.map(([x, y]) => {
             const px = 3 + (x / 50) * 54;
             const py = 3 + (y / 100) * 34;
-            return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.6" fill="${active ? '#f97316' : '#94a3b8'}"/>`;
+            return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.6" fill="#fff"/>`;
         }).join('');
         return `<svg viewBox="0 0 60 40" class="w-full h-auto">
-            <rect x="0" y="0" width="60" height="40" rx="3" fill="${active ? 'rgba(249,115,22,0.16)' : 'rgba(255,255,255,0.04)'}"/>
+            <rect x="0" y="0" width="60" height="40" rx="3" fill="${active ? '#2b9157' : '#1d6b3f'}"/><path d="M10 0h10v40H10zM30 0h10v40H30zM50 0h7v40h-7z" fill="#fff" opacity=".05"/>
             <line x1="30" y1="1" x2="30" y2="39" stroke="rgba(255,255,255,0.10)" stroke-width="0.7"/>
             <circle cx="30" cy="20" r="5" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="0.7"/>
             ${dots}
@@ -14199,7 +14260,7 @@ if (badge) {
         const slotCard = (p, which) => `
             <button type="button" class="cmp-slot ${slot === which ? 'is-active' : ''}"
                     onclick="app.setCompareSlot('${which}')">
-                ${initialsAvatar(p.name, 42)}
+                ${faceAvatar(p, 58)}
                 <b>${p.name}</b>
                 <span class="cmp-slot-meta">
                     <i class="pos-pill">${p.position}</i>
@@ -14213,13 +14274,13 @@ if (badge) {
             return `
             <button type="button" class="cmp-pick ${on ? 'is-on' : ''}"
                     onclick="app.pickCompare('${p.id}')">
-                ${initialsAvatar(p.name, 30)}
+                ${faceAvatar(p, 42)}
                 <b>${p.name.split(' ').slice(-1)[0]}</b>
                 <span><i class="pos-pill">${p.position}</i>${p.ovr}</span>
             </button>`;
         }).join('');
 
-        const keys = statKeysFor(a).map(k => k[1]);
+        const keys = statKeysFor(a);
         const rows = [
             { lbl: 'OVR', va: a.ovr, vb: b.ovr },
             { lbl: 'Pot.', va: this.potLabel(a), vb: this.potLabel(b), raw: [a.pot || a.ovr, b.pot || b.ovr] },
@@ -14227,7 +14288,7 @@ if (badge) {
             { lbl: 'Salaire', va: formatMoney(a.wage), vb: formatMoney(b.wage), raw: [a.wage, b.wage], lower: true },
             { lbl: 'Moral', va: Math.round(a.morale ?? 80), vb: Math.round(b.morale ?? 80) },
             { lbl: 'Énergie', va: Math.round(a.energy ?? 100), vb: Math.round(b.energy ?? 100) },
-            ...keys.map(k => ({ lbl: k, va: (a.stats || {})[k] || 0, vb: (b.stats || {})[k] || 0 }))
+            ...keys.map(([l, k]) => ({ lbl: l, va: (a.stats || {})[k] || 0, vb: (b.stats || {})[k] || 0 }))
         ];
 
         const line = r => {
@@ -14436,7 +14497,9 @@ if (badge) {
         // Vos propres tribunes s'agrandissent : le Campus ajoute des places à
         // votre stade, jamais à celui des autres.
         if (clubName === this.userClubName) cap += this.campusAttendanceBonus() + (this.stadiumBonus || 0);
-        return { name: stadiumNameFor(clubName), capacity: cap };
+        const name = stadiumNameFor(clubName);
+        window.STADIUM_LOOK[name] = stadiumLookFor(clubName);
+        return { name, capacity: cap };
     }
 
     // ══ MENTORAT ═════════════════════════════════════════════════════════
@@ -14576,25 +14639,7 @@ if (badge) {
                         <button type="button" class="pt-seg ${m === 'ovr' ? 'is-on' : ''}" onclick="app.openAgency('ovr')">${t('Meilleurs joueurs')}</button>
                         <button type="button" class="pt-seg ${m === 'pot' ? 'is-on' : ''}" onclick="app.openAgency('pot')">${t('Meilleurs espoirs')}</button>
                     </div>
-                    ${rows.map((x, i) => {
-                        const medal = i === 0 ? 'is-gold' : i === 1 ? 'is-silver' : i === 2 ? 'is-bronze' : '';
-                        return `
-                        <div class="ag-row">
-                            <span class="ag-rank ${medal}">${i + 1}</span>
-                            ${initialsAvatar(x.p.name)}
-                            <div class="ag-id">
-                                <b>${x.p.name}</b>
-                                <span class="ag-meta">
-                                    <i class="pos-pill">${x.p.position}</i>
-                                    ${x.club.name} · ${x.p.age} ${t('ans')}
-                                </span>
-                                ${ovrBar(m === 'pot' ? this.potRange(x.p).high : x.p.ovr)}
-                            </div>
-                            <span class="ag-val">${m === 'pot' ? this.potLabel(x.p) : x.p.ovr}</span>
-                        </div>`; }).join('')}
-                    <p class="ss-desc" style="margin-top:8px">${m === 'pot'
-                        ? t('Le classement des espoirs vaut ce que vaut votre recrutement : sans Recruteur Chef, il se trompe.')
-                        : t('Niveau actuel, tous championnats confondus.')}</p>
+                    <div class="tw-row is-5">${rows.map((x, i) => this.posterCard(x.p, { club: x.club.name, big: m === 'pot' ? this.potLabel(x.p) : x.p.ovr, star: i === 0, mine: x.club.isUser, sub: `${t(x.p.position)} · ${x.p.age}` })).join('')}</div>
                 </div>
             </div>`;
         this.attachSheet(wrap, 'agency-modal');
@@ -14633,7 +14678,7 @@ if (badge) {
         this.showNotification(tf('Plan {n} appliqué.', { n: i + 1 }), 'info');
     }
     renderPresets() {
-        const box = this.ensurePanel('presets-panel', 'Plans de jeu', 'Trois configurations enregistrees');
+        const box = this.ensurePanel('presets-panel', 'Plans de jeu', 'Trois configurations enregistrées');
         if (!box) return;
         box.innerHTML = `
             ${this.tacticPresets().map((pr, i) => `
@@ -14696,7 +14741,7 @@ if (badge) {
         return acc;
     }
     renderOppInstructions() {
-        const box = this.ensurePanel('opp-instr-panel', "Consignes contre l'adversaire", 'Neutraliser un adversaire precis');
+        const box = this.ensurePanel('opp-instr-panel', "Consignes contre l'adversaire", 'Neutraliser un adversaire précis');
         if (!box) return;
         box.innerHTML = `
             ${this.OPP_INSTRUCTIONS().map(x => `
@@ -15147,7 +15192,9 @@ if (badge) {
         wrap.setAttribute('aria-modal', 'true');
         // Un indicateur en pourcentage gagne sa jauge : un chiffre nu ne dit
         // pas s'il est haut ou bas sans que le joueur ait à le savoir.
-        const stat = (k, v, tone, pct) => `<div class="dh-cell ${tone || ''}">
+        const IM = { 'Points par match': 'star', 'Différence de buts': 'target', 'Marqués': 'ball', 'Encaissés': 'glove', 'Âge moyen': 'clock', 'Masse salariale': 'cash', 'Titulaires fatigués': 'bolt', 'Joueurs mécontents': 'heart', 'Public': 'mega', 'Conseil': 'clip' };
+        const pod = (list, key, img) => `<div class="dh-pod">${list.slice(0, 3).map((p, i) => `<div class="r${i}"><span>${playerFaceSVG(p)}</span><b>${p.name.split(' ').pop()}</b><em><i style="background-image:url(img/r3/${img}.webp)"></i>${p[key] || 0}</em></div>`).join('')}</div>`;
+        const stat = (k, v, tone, pct) => `<div class="dh-cell has-ic ${tone || ''}"><i class="dh-ic" style="background-image:url(img/r3/${IM[k] || 'star'}.webp)"></i>
             <b>${v}</b><span>${t(k)}</span>
             ${pct === undefined ? '' : `<i class="dh-bar"><u style="width:${Math.max(0, Math.min(100, pct))}%"></u></i>`}
         </div>`;
@@ -15174,9 +15221,9 @@ if (badge) {
                         ${stat('Conseil', d.board, d.board >= 65 ? 'is-good' : d.board < 40 ? 'is-bad' : '', d.board)}
                     </div>
                     <div class="pr-head sec-title" style="margin-top:12px">${t('Meilleurs buteurs')}</div>
-                    ${d.scorers.map(p => `<div class="ag-row"><div class="ag-id"><b>${p.name}</b><span>${p.position}</span></div><span class="ag-val">${p.goals || 0}</span></div>`).join('')}
+                    ${pod(d.scorers, 'goals', 'ball')}
                     <div class="pr-head sec-title" style="margin-top:12px">${t('Meilleurs passeurs')}</div>
-                    ${d.passers.map(p => `<div class="ag-row"><div class="ag-id"><b>${p.name}</b><span>${p.position}</span></div><span class="ag-val">${p.assists || 0}</span></div>`).join('')}
+                    ${pod(d.passers, 'assists', 'boot')}
                     <p class="ss-desc" style="margin-top:10px">${tf('{n} match(s) joué(s) cette saison · cote du championnat {tier}.', { n: d.played, tier: d.tier.toFixed(2) })}</p>`}
                 </div>
             </div>`;
@@ -15526,12 +15573,12 @@ if (badge) {
             <div class="scx">
                 <div class="scx-top">
                     <div class="scx-staff"><small>${t('Recruteur chef')}</small><b>${tierLab}</b><em>${tf('{n} mission(s) en parallèle', { n: this.scoutSlots() })}</em></div>
-                    <div class="scx-mlist">${missions || `<p class="scx-empty">${t('Aucune mission en cours. Lancez-en une pour recevoir des rapports à chaque journée.')}</p>`}</div>
+                    <div class="scx-mlist">${missions || `<span class="scx-art">${R3.art('scout')}</span>`}</div>
                     <button type="button" class="scx-new-btn" ${sc.missions.length >= this.scoutSlots() ? 'disabled' : ''} onclick="app.openScoutMissionForm()">${t('Nouvelle mission')}</button>
                 </div>
                 <div class="scx-fh"><b>${flt === 'follow' ? t('Liste de suivi') + ' · ' + follow.length : t('Rapports') + ' · ' + sc.reports.length}</b>
                     <span class="scx-chips">${[['all', t('Tous')], ['top', t('Notés A-B')], ['young', t('Jeunes')], ['follow', icon('starFill','w-3 h-3') + ' ' + t('Suivis') + ' (' + follow.length + ')']].map(([k2, l]) => `<button type="button" class="${flt === k2 ? 'is-on' : ''}" onclick="app._scoutFilter='${k2}';app.renderScoutCenter()">${l}</button>`).join('')}</span></div>
-                <div class="scx-reps">${reps.map(card).join('') || `<p class="scx-empty">${flt === 'follow' ? t("Aucun joueur suivi. Ouvrez la fiche d'un joueur (rapport du recruteur) et touchez « Ajouter à la liste de suivi ».") : t('Pas encore de rapport.')}</p>`}</div>
+                <div class="scx-reps">${reps.map(card).join('') || `<p class="scx-empty">${flt === 'follow' ? t("Aucun joueur suivi. Ouvrez la fiche d'un joueur (rapport du recruteur) et touchez « Ajouter à la liste de suivi ».") : `${R3.art('clip')}${t('Pas encore de rapport.')}`}</p>`}</div>
             </div>`;
     }
 
@@ -15834,7 +15881,7 @@ if (badge) {
                        : 'Votre effectif n\'a pas le profil pour cette routine.';
     }
     renderSetPieceRoutines() {
-        const box = this.ensurePanel('sp-routines-panel', 'Routines de coups de pied arretes', 'Corners et coups francs');
+        const box = this.ensurePanel('sp-routines-panel', 'Routines de coups de pied arrêtés', 'Corners et coups francs');
         if (!box) return;
         const block = (kind, list, title) => {
             const cur = this.setPieceRoutine(kind);
@@ -15991,7 +16038,7 @@ if (badge) {
         const marked = this.oppInstrOn('markKey');
         return `
             <div class="dm-card ${marked ? 'is-marked' : ''}">
-                ${initialsAvatar(d.p.name, 40)}
+                ${faceAvatar(d.p, 48)}
                 <div class="dm-id">
                     <span class="dm-tag">${t('Homme à surveiller')}</span>
                     <b>${d.p.name}</b>
@@ -16994,7 +17041,7 @@ if (badge) {
         modal.id = 'cup-draw-modal';
         modal.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm';
         modal.innerHTML = `
-            <div class="cdx">
+            <div class="cdx${nextFixtures.length || qualified.length ? '' : ' is-solo'}">
                 <div class="cdx-left ${userIn ? 'is-in' : 'is-out'}">
                     <span class="cdx-cup">${trophySVG('league', true)}</span>
                     <small>${t('Coupe nationale')}</small>
@@ -17156,10 +17203,10 @@ if (badge) {
     // terme, puisqu'il faut trois ans pour en voir le resultat.
     ACADEMY_REGIONS() {
         return [
-            { id: 'local',   name: 'Bassin local',      desc: 'Des joueurs equilibres, sans surprise.',        pot: 0,  bias: null },
-            { id: 'nord',    name: 'Prospection Nord',  desc: 'Plus de techniciens et de milieux creatifs.',   pot: 1,  bias: 'MIL' },
-            { id: 'cote',    name: 'Prospection Côte',  desc: 'Des attaquants rapides, moins reguliers.',      pot: 2,  bias: 'ATT' },
-            { id: 'brousse', name: 'Prospection Brousse', desc: 'Des physiques bruts, potentiel plus eleve.',  pot: 3,  bias: 'DEF' }
+            { id: 'local',   name: 'Bassin local',      desc: 'Des joueurs équilibrés, sans surprise.',        pot: 0,  bias: null },
+            { id: 'nord',    name: 'Prospection Nord',  desc: 'Plus de techniciens et de milieux créatifs.',   pot: 1,  bias: 'MIL' },
+            { id: 'cote',    name: 'Prospection Côte',  desc: 'Des attaquants rapides, moins réguliers.',      pot: 2,  bias: 'ATT' },
+            { id: 'brousse', name: 'Prospection Brousse', desc: 'Des physiques bruts, potentiel plus élevé.',  pot: 3,  bias: 'DEF' }
         ];
     }
     academyRegion() {
@@ -17178,11 +17225,7 @@ if (badge) {
         if (!box) return;
         const cur = this.academyRegion();
         box.innerHTML = `
-            <div class="pt-segs">
-                ${this.ACADEMY_REGIONS().map(r => `<button type="button" class="pt-seg ${r.id === cur.id ? 'is-on' : ''}"
-                    onclick="app.setAcademyRegion('${r.id}')">${t(r.name)}</button>`).join('')}
-            </div>
-            <p class="ss-desc">${t(cur.desc)}${cur.pot ? ' ' + tf('Potentiel +{n}.', { n: cur.pot }) : ''}</p>`;
+            <div class="tk-grid is-4">${this.ACADEMY_REGIONS().map(r => `<button type="button" class="tk-card${r.id === cur.id ? ' is-sel' : ''}" onclick="app.setAcademyRegion('${r.id}')"><i style="background-image:url(img/r3/${{ local: 'shield', nord: 'clip', cote: 'boot', brousse: 'bolt' }[r.id] || 'ball'}.webp)"></i><b>${t(r.name)}</b>${r.pot ? `<em>${tf('Potentiel +{n}.', { n: r.pot }).replace(/[.。]$/, '')}</em>` : ''}</button>`).join('')}</div>`;
     }
 
     // ══ COUPE DE LA CONFEDERATION ════════════════════════════════════════
@@ -17393,13 +17436,10 @@ if (badge) {
         if (!box) return;
         const json = SaveStore.read();
         box.innerHTML = `
-            <p class="ss-desc" style="margin:0 0 8px">${json
-                ? tf('Sauvegarde actuelle : {size}. Un fichier exporté survit à une réinstallation, contrairement au stockage du navigateur.',
-                    { size: (json.length / 1048576).toFixed(1) + ' Mo' })
-                : t('Aucune carrière en cours.')}</p>
+            ${json ? '' : `<p class="ss-desc" style="margin:0 0 8px">${t('Aucune carrière en cours.')}</p>`}
             ${(() => {
                 const l = (SaveStore.snapIndex || []);
-                if (!l.length) return `<p class="ss-desc" style="margin:0 0 8px">${t('Les points de restauration se créent tout seuls : à chaque début de saison et toutes les huit journées.')}</p>`;
+                if (!l.length) return '';
                 return `<div class="pr-head sec-title">${t('Points de restauration')}</div>` + l.map(e => `
                     <div class="pk-row">
                         <div class="pk-id">
@@ -17410,9 +17450,9 @@ if (badge) {
                     </div>`).join('');
             })()}
             <div class="pt-segs" style="margin-top:10px">
-                <button type="button" class="pt-seg" onclick="app.autoSnapshot(t('Point manuel'))">${t('Créer un point maintenant')}</button>
-                <button type="button" class="pt-seg" onclick="app.exportCareer()">${t('Exporter ma carrière')}</button>
-                <button type="button" class="pt-seg" onclick="app.pickImportFile()">${t('Importer un fichier')}</button>
+                <button type="button" class="pt-seg" onclick="app.autoSnapshot(t('Point manuel'))">${R3.art('clock')}${t('Créer un point maintenant')}</button>
+                <button type="button" class="pt-seg" onclick="app.exportCareer()">${R3.art('shield')}${t('Exporter ma carrière')}</button>
+                <button type="button" class="pt-seg" onclick="app.pickImportFile()">${R3.art('clip')}${t('Importer un fichier')}</button>
             </div>
             <input type="file" id="import-file" accept="application/json,.json" style="display:none"
                    onchange="app.importCareer(this.files && this.files[0]); this.value = '';">`;
@@ -18114,6 +18154,12 @@ if (badge) {
             .sort((a, b) => (a.matchday || 0) - (b.matchday || 0));
     }
 
+    // Fiche d'un club dont on ne connaît que le nom (adversaire de coupe compris)
+    openClubByName(name) {
+        const lid = Object.keys(this.globalData || {}).find(l => (this.globalData[l].standings || []).some(c => c.name === name));
+        if (lid) this.showTeamSquad(name, lid);
+    }
+
     renderCalendar() {
         const box = document.getElementById('calendar-panel');
         if (!box) return;
@@ -18161,14 +18207,13 @@ if (badge) {
                 : `<b class="cal-diff d${diff}">${diff}</b>`;
 
             return `
-                <div class="cal-row ${ton} ${suivant ? 'is-next' : ''}">
-                    <span class="cal-md">${mdLabel}</span>
-                    <span class="cal-crest">${clubCrestSVG(adv)}</span>
-                    <span class="cal-opp">${adv}</span>
-                    <span class="cal-ha">${dom ? t('D') : t('E')}</span>
+                <button type="button" class="ct ${ton}${suivant ? ' is-next' : ''}${dom ? '' : ' is-away'}" onclick="app.openClubByName('${adv.replace(/'/g, "\\'")}')">
+                    <small>${mdLabel}</small>
+                    <span class="ct-crest">${clubCrestSVG(adv)}</span>
+                    <b>${adv}</b>
+                    <i class="ct-ha">${Array.from(t(dom ? 'Domicile' : 'Extérieur'))[0]}</i>
                     ${pastille}
-                    <i class="cal-comp comp-${c.id}">${t(c.court)}</i>
-                </div>`;
+                </button>`;
         };
         // Trier les blocs par date du prochain match non-joué (ou premier match si tous joués)
         // Cela évite d'afficher la Coupe en premier alors que le championnat commence avant
@@ -18182,7 +18227,13 @@ if (badge) {
                 };
                 return nextOf(a) - nextOf(b);
             });
-        box.innerHTML = ordreChronologique.map(id => {
+        // Le prochain adversaire en grand, puis la saison en vignettes
+        const advP = prochain && (prochain.home.name === moi ? prochain.away.name : prochain.home.name);
+        const affiche = prochain ? `
+            <div class="ct-hero"><span>${clubCrestSVG(prochain.home.name)}</span>
+                <div><small>${t('Prochain match')}</small><b>${advP}</b><em>${this.formatMatchdayDate(prochain.matchday)}</em></div>
+                <span>${clubCrestSVG(prochain.away.name)}</span></div>` : '';
+        box.innerHTML = affiche + ordreChronologique.map(id => {
             const bloc = parComp[id];
             // Les blocs sont rétractables : clic sur l'en-tête pour ouvrir/fermer.
             // Le championnat (league) s'ouvre par défaut car il a le plus de matchs ;
@@ -18201,7 +18252,7 @@ if (badge) {
                         <b>${bloc.items.length}</b>
                         <span class="cal-arrow" style="margin-inline-start:auto;transition:transform .2s;font-style:normal;opacity:.5">${icon('chevronDown','w-3.5 h-3.5')}</span>
                     </div>
-                    <div id="${collapseId}">
+                    <div id="${collapseId}" class="ct-grid">
                         ${bloc.items.map(ligne).join('')}
                     </div>
                 </div>`;
@@ -18229,7 +18280,7 @@ if (badge) {
         if (!box) return;
         const rows = this.seasonSummaryRows();
         if (!rows.length) {
-            box.innerHTML = `<p class="ss-desc" style="margin:0">${t('Aucun match joué cette saison.')}</p>`;
+            box.innerHTML = `<div class="lg-empty is-art">${R3.art('cup')}<b>${t('Aucun match joué cette saison.')}</b></div>`;
             return;
         }
         // Une carte par compétition : % de victoires, barre G/N/P, buts ; puis la forme récente
@@ -18256,7 +18307,7 @@ if (badge) {
             const dom = f.home.name === moi, adv = dom ? f.away.name : f.home.name;
             const m = dom ? (f.homeScore || 0) : (f.awayScore || 0), o = dom ? (f.awayScore || 0) : (f.homeScore || 0);
             const k = m > o ? 'is-g' : m < o ? 'is-p' : 'is-n';
-            return `<div class="bl-res ${k}" title="${adv}"><span>${clubCrestSVG(adv)}</span><b>${m}-${o}</b><small>${dom ? t('D') : t('E')}</small></div>`;
+            return `<div class="bl-res ${k}" title="${adv}"><span>${clubCrestSVG(adv)}</span><b>${m}-${o}</b><small>${Array.from(t(dom ? 'Domicile' : 'Extérieur'))[0]}</small></div>`;
         }).join('');
         box.innerHTML = `<div class="bl-cards">${cards}</div>`
             + (form ? `<div class="bl-form"><span class="bl-form-t">${t('Forme')}</span><div>${form}</div></div>` : '');
@@ -18408,7 +18459,7 @@ if (badge) {
             return `
             <button type="button" class="rp-pick ${i === idx ? 'is-on' : ''}"
                     onclick="app.selectRolePlayer(${i})" title="${p.name}">
-                <i class="rp-slot">${t(slot)}</i>
+                <span class="rp-face">${playerFaceSVG(p)}</span><i class="rp-slot">${t(slot)}</i>
                 <b>${p.name.split(' ').slice(-1)[0]}</b>
                 <span class="rp-cur">${r ? t(r.name).split(' ')[0] : '—'}</span>
             </button>`;
@@ -18432,7 +18483,7 @@ if (badge) {
             <div class="rp-strip">${bande}</div>
             <div class="rp-detail">
                 <div class="rp-head">
-                    ${initialsAvatar(p.name, 34)}
+                    ${faceAvatar(p, 44)}
                     <div class="rp-id">
                         <b>${p.name}</b>
                         <span><i class="pos-pill">${t(slot)}</i> ${p.ovr}</span>
@@ -19935,12 +19986,10 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         // endroit du jeu où l'on décide vraiment de ce qu'on travaille.
         const slots = this.weekSlots().map((theme, i) => {
             const th = TRAIN_THEMES[theme];
-            return `<button onclick="app.cycleWeekSlot(${i})" class="wk-slot"
-                        style="--wk:${th.color}" title="${t(th.label)} : ${t(th.hint)}">
-                    <span class="wk-num">${t('Séance')} ${i + 1}</span>
-                    <span class="wk-ic">${icon(th.icon, 'w-4 h-4')}</span>
-                    <span class="wk-label">${t(th.label)}</span>
-                </button>`;
+            return `<button type="button" onclick="app.cycleWeekSlot(${i})" class="tn-day" style="--wk:${th.color}" aria-label="${t('Séance')} ${i + 1} : ${t(th.label)}">
+                    <em>${i + 1}</em><i style="background-image:url(img/r3/${{ technique: 'ball', tactique: 'clip', physique: 'bolt', recup: 'heart' }[theme] || 'target'}.webp)"></i>
+                    <b>${t(th.label)}</b>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M21 6H8a5 5 0 0 0-5 5M7 22l-4-4 4-4M3 18h13a5 5 0 0 0 5-5"/></svg></button>`;
         }).join('');
 
         // Le résumé dit en une phrase ce que la répartition va produire —
@@ -19957,7 +20006,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             ['Fraîcheur', this.slotsOf('recup') * 2 - this.slotsOf('physique'), '#10b981']
         ].map(([lbl, n, col]) => {
             const w = Math.max(0, Math.min(100, 50 + n * 18));
-            return `<div class="trx-ring" style="--p:${w};--c:${col}"><span><b>${w}</b></span><small>${t(lbl)}</small></div>`;
+            return `<div class="tn-bar" style="--p:${w}%;--c:${col}"><i style="background-image:url(img/r3/${lbl === 'Automatismes' ? 'clip' : lbl === 'Fraîcheur' ? 'heart' : 'star'}.webp)"></i><span>${t(lbl)}<u><s></s></u></span></div>`;
         }).join('');
 
         // ── AUTOMATISMES ────────────────────────────────────────────────
@@ -19977,8 +20026,8 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
         // ── INTENSITÉ ───────────────────────────────────────────────────
         const intensity = Object.entries(TRAIN_INTENSITIES).map(([key, ti]) => `
-            <button onclick="app.setTrainingIntensity('${key}')" class="trx-int${key === cur ? ' is-on' : ''}" title="${t(ti.hint)}">
-                <b>${t(ti.label)}</b><span>${t(ti.hint)}</span></button>`).join('');
+            <button onclick="app.setTrainingIntensity('${key}')" class="tn-int${key === cur ? ' is-on' : ''}" title="${t(ti.hint)}">
+                <span class="tn-bolts">${[1, 2, 3].map(n => `<i class="${n <= { light: 1, normal: 2, hard: 3 }[key] ? 'on' : ''}"></i>`).join('')}</span><b>${t(ti.label)}</b></button>`).join('');
 
         // ── EFFECTIF ────────────────────────────────────────────────────
         const rows = this.userSquad.map(p => {
@@ -19998,27 +20047,23 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
             const chips = keys.map(([lbl, k]) => {
                 const on = k === focus;
-                return `<button onclick="app.setTrainingFocus('${p.id}','${k}')" class="trx-c${on ? ' is-on' : ''}">${lbl}<i>${p.stats?.[k] ?? '–'}</i></button>`;
+                return `<button type="button" onclick="app.setTrainingFocus('${p.id}','${k}')" class="tp-a${on ? ' is-on' : ''}" aria-label="${lbl} ${p.stats?.[k] ?? ''}"><u><s style="height:${Math.max(6, Math.min(100, p.stats?.[k] || 0))}%"></s><i>${p.stats?.[k] ?? '–'}</i></u><b>${lbl}</b></button>`;
             }).join('');
 
             const days = maxed ? 0 : Math.max(1, Math.ceil((TRAIN_POINTS_PER_LEVEL - (p.trainXP || 0)) / Math.max(0.01, rate)));
             const sc = { 'Bloqué': '#64748b', 'Lent': '#f87171', 'Modéré': '#fbbf24', 'Bon': '#38bdf8', 'Rapide': '#34d399' }[speed.t];
             return `
-            <div class="trx-p">
-                <span class="trx-face">${playerFaceSVG(p)}</span>
-                <span class="trx-n"><b>${p.name}</b><small>${p.position} · ${p.age}${p.injuryDays > 0 ? ' · ' + icon('injury','w-3 h-3') : ''}</small></span>
-                <span class="trx-chips">${chips}</span>
-                <span class="trx-prog" style="--p:${maxed ? 100 : Math.round(pct)};--c:${maxed ? '#64748b' : sc}" title="${t(speed.t)} · ${maxed ? t('Plafond atteint') : t('+1 dans') + ' ' + days + ' j'}"><span>${maxed ? icon('check','w-3 h-3') : days + 'j'}</span></span>
-                <b class="trx-ovr">${p.ovr}</b>
+            <div class="tp-card">
+                <div class="tp-l"><span class="tp-ring" style="--p:${maxed ? 100 : Math.round(pct)};--c:${maxed ? '#64748b' : sc}"><span>${playerFaceSVG(p)}</span></span><em style="background:${maxed ? '#64748b' : sc}">${maxed ? t('Max') : '+1 · ' + (days > 99 ? '99' + t('j') + '+' : days + t('j'))}</em></div>
+                <div class="tp-r"><div class="tp-n"><b>${p.name}</b><small>${p.position} · ${p.age}${p.injuryDays > 0 ? ' ' + icon('injury', 'w-3 h-3') : ''}</small><span class="tp-up" style="--c:${sc}" title="${t(speed.t)}">${[0, 1, 2, 3].map(n => `<i class="${n < { 'Bloqué': 0, 'Lent': 1, 'Modéré': 2, 'Bon': 3, 'Rapide': 4 }[speed.t] ? 'on' : ''}"></i>`).join('')}</span><strong>${p.ovr}</strong></div><div class="tp-as">${chips}</div></div>
             </div>`;
         }).join('');
 
         const totalGain = this.userSquad.reduce((s, p) => s + (p.trainGain || 0), 0);
 
         el.innerHTML = `
-            <div class="flex justify-between items-center gap-2 mb-4">
+            <div class="flex justify-between items-center gap-2 mb-4 tn-top">
                 <h3 class="font-teko text-3xl text-white uppercase tracking-wide">${t('Entraînement')}</h3>
-                <span class="badge-status badge-brand shrink-0 whitespace-nowrap" title="${t("Points d'attributs gagnés à l'entraînement depuis le début de la saison.")}">+${totalGain} ${t('cette saison')}</span>
             </div>
 
             <div class="seg mb-4" id="tr-seg">
@@ -20033,37 +20078,17 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             </div>
 
             <div class="tac-pane" id="tr-pane-week">
-                <div class="trx-week">
-                    <div class="trx-card">
-                        <div class="sec-head"><span>${t('Les quatre séances')}</span><b class="trx-verdict" style="--v:${verdict[2]}" title="${t(verdict[1])}">${t(verdict[0])}</b></div>
-                        <p class="text-[10px] text-slate-400 mb-2 leading-snug">${t('Touchez une séance pour changer son thème.')} <b style="color:${verdict[2]}">${t(verdict[1])}</b></p>
-                        <div class="wk-grid">${slots}</div>
-                        <p class="text-[10px] text-slate-500 mt-2 leading-snug">${THEME_ORDER.map(k => `<b style="color:${TRAIN_THEMES[k].color}">${t(TRAIN_THEMES[k].label)}</b> : ${t(TRAIN_THEMES[k].hint)}`).join(' · ')}</p>
-                        <div class="trx-rings">${effets}</div>
-                    </div>
-                    <div class="trx-card">
-                        <div class="sec-head"><span>${t('Automatismes')}</span><b class="au-bonus" title="${t("Bonus de force de l'équipe en match, grâce aux automatismes.")}" style="color:${mbCol};white-space:nowrap"><small style="font:700 9px Inter,sans-serif;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin-inline-end:4px">${t('Bonus en match')}</small>${mbTxt}</b></div>
-                        <p class="text-[10px] text-slate-400 mb-2 leading-snug">${t('Plus votre équipe répète votre système, mieux elle le joue. Un nouveau système repart de 50.')}</p>
-                        <div class="trx-rings">${autos}</div>
-                        <div class="sec-head" style="margin-top:8px"><span>${t('Intensité')}</span></div>
-                        <div class="trx-ints">${intensity}</div>
-                    </div>
+                <div class="tn-week">${slots}</div>
+                <div class="tn-low">
+                    <div class="tn-card"><div class="tn-h"><b>${t('La semaine')}</b><em style="background:${verdict[2]}" title="${t(verdict[1])}">${t(verdict[0])}</em></div>${effets}</div>
+                    <div class="tn-card"><div class="tn-h"><b>${t('Intensité')}</b></div><div class="tn-ints">${intensity}</div><p>${t(TRAIN_INTENSITIES[cur].hint)}</p></div>
+                    <div class="tn-card" title="${t('Plus votre équipe répète votre système, mieux elle le joue. Un nouveau système repart de 50.')}"><div class="tn-h"><b>${t('Automatismes')}</b><strong style="color:${mbCol}" title="${t("Bonus de force de l'équipe en match, grâce aux automatismes.")}">${mbTxt}</strong></div><div class="trx-rings">${autos}</div></div>
                 </div>
             </div>
 
             <div class="tac-pane hidden" id="tr-pane-squad">
-                <div class="panel-glass rounded-2xl p-3 mb-3">
-                    <div class="sec-head"><span>${t("Rendement selon l'âge")}</span></div>
-                    <p class="text-[10px] text-slate-400 mb-2 leading-snug">${t("Les jeunes progressent vite, les plus de 30 ans très peu. Touchez un attribut pour le travailler (en orange). Le rond indique les jours avant le prochain +1.")}</p>
-                    <div class="flex items-end gap-1 h-12">
-                        ${[[18,1.35],[21,1.15],[24,0.90],[27,0.60],[30,0.32],[33,0.14]].map(([age, f]) => `
-                            <div class="flex-1 flex flex-col items-center gap-1">
-                                <div class="w-full rounded-t" style="height:${Math.round(f / 1.35 * 38)}px;background:linear-gradient(180deg,${f > 1 ? '#10b981' : f > .5 ? '#f59e0b' : '#ef4444'},rgba(0,0,0,.2))"></div>
-                                <span class="text-[10px] text-slate-600 tnum">${age}</span>
-                            </div>`).join('')}
-                    </div>
-                </div>
-                <div class="trx-list">${rows}</div>
+                <div class="tp-top"><i style="background-image:url(img/r3/target.webp)"></i><b>${t('Touchez un attribut pour le travailler')}</b><span title="${t("Points d'attributs gagnés à l'entraînement depuis le début de la saison.")}">+${totalGain} ${t('cette saison')}</span></div>
+                <div class="tp-list">${rows}</div>
             </div>`;
 
         this.setTrainingPane(this._trainingPane || 'week');
@@ -20184,20 +20209,8 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                  défense, en barres divergentes plutôt qu'en explication. -->
             <div class="panel-glass rounded-2xl p-3 mb-4">
                 <div class="sec-head"><span>${t('Effet des philosophies')}</span></div>
-                <div class="flex flex-col gap-1.5">
-                    ${Object.values(COACH_PHILOSOPHIES).map(p => `
-                        <div class="flex items-center gap-2">
-                            <span class="text-[10px] font-bold text-slate-400 w-24 shrink-0 truncate">${p.label}</span>
-                            <div class="flex-1 flex items-center gap-1">
-                                <div class="flex-1 flex justify-end"><div class="h-1.5 rounded-l" style="width:${Math.abs(p.atkMod - 1) * 900}%;max-width:100%;background:#10b981"></div></div>
-                                <span class="w-px h-3 bg-white/15 shrink-0"></span>
-                                <div class="flex-1"><div class="h-1.5 rounded-r" style="width:${Math.abs(p.defMod - 1) * 900}%;max-width:100%;background:#38bdf8"></div></div>
-                            </div>
-                        </div>`).join('')}
-                    <div class="flex justify-between text-[10px] text-slate-600 mt-1">
-                        <span>${t('← Attaque')}</span><span>${t('Défense →')}</span>
-                    </div>
-                </div>
+                <div class="phx">${Object.values(COACH_PHILOSOPHIES).map(p => { const lv = m => { const d = m - 1, n = Math.round(Math.abs(d) / .03); return n ? `<u class="${d > 0 ? 'up' : 'dn'}">${(d > 0 ? '▲' : '▼').repeat(Math.min(3, n))}</u>` : '<u>=</u>'; };
+                    return `<div><b>${t(p.label)}</b><span aria-label="${t('Attaque')}"><i style="background-image:url(img/r3/ball.webp)"></i>${lv(p.atkMod)}</span><span aria-label="${t('Défense')}"><i style="background-image:url(img/r3/shield.webp)"></i>${lv(p.defMod)}</span></div>`; }).join('')}</div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${cards}</div>`;
     }
@@ -20467,12 +20480,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             <div class="pkx-bg"></div><div class="pkx-beams"></div><div class="pkx-flash"></div>
             <button class="pkx-skip" type="button">${t('Passer')}</button>
             <div class="pkx-stage">
-                <div class="pkx-pack">
-                    <div class="pkx-pack-shine"></div>
-                    <span class="pkx-pack-brand">AECM<b>26</b></span>
-                    <span class="pkx-pack-name">${t(pack.label)}</span>
-                    <span class="pkx-pack-count">${players.length} ${players.length > 1 ? t('joueurs') : t('joueur')}</span>
-                </div>
+                <div class="pkx-pack"><img src="img/r3/pack${players.length >= 6 ? 3 : players.length >= 3 ? 2 : 1}.webp" alt=""><b>${t(pack.label)}</b></div>
             </div>
             <p class="pkx-hint">${t('Touchez pour ouvrir')}</p>`;
         document.body.appendChild(wrap);
@@ -20485,7 +20493,17 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const clear = () => { timers.forEach(clearTimeout); timers = []; };
         const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
 
+        // scène 3D : sachet, puis chaque recrue dans le maillot du club ; sans 3D, l'image du pack et les cartes suffisent
+        const c3 = {}; let on3 = false;
+        (async () => {
+            if (!window.Match3D || !Match3D.packStage) return;
+            const box = document.createElement('div'); box.className = 'pkx-3d'; wrap.insertBefore(box, stage);
+            Match3D.packStage(box, { club: this.userClubName, label: t(pack.label), sub: players.length + ' ' + (players.length > 1 ? t('joueurs') : t('joueur')), count: players.length, players: order.map(p => ({ name: p.name, position: p.position })), ctl: c3,
+                onCue: n => { if (n === 'start') { on3 = true; wrap.classList.add('is-3d'); } } }).then(() => { on3 = false; wrap.classList.remove('is-3d'); box.remove(); });
+        })();
+        const do3 = (fn, i) => { if (on3 && c3[fn]) try { c3[fn](i); } catch (e) {} };
         const sparks = (n, big) => {
+            if (on3) return;
             let h = '';
             for (let i = 0; i < n; i++) {
                 const a = Math.random() * Math.PI * 2, d = (big ? 160 : 110) + Math.random() * (big ? 220 : 120);
@@ -20506,14 +20524,14 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             step = 'shake';
             hint.textContent = '';
             const pk = wrap.querySelector('.pkx-pack');
-            pk.classList.add('shake');
+            pk.classList.add('shake'); do3('shake');
             [0, 0.18, 0.36, 0.54].forEach((d, i) => SFX.tone(260 + i * 90, 0.16, 'triangle', 0.10, d, 300 + i * 110));
             buzz([20, 60, 20, 60, 40]);
             later(() => {
                 flash();
                 SFX.noise(0.6, 900, 0.8, 0.22, 0, 2400);
                 buzz(60);
-                pk.classList.add('burst');
+                pk.classList.add('burst'); do3('burst');
                 sparks(26, lvl({ ovr: best }) >= 2);
                 later(nextPlayer, 520);
             }, 900);
@@ -20525,7 +20543,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             if (idx >= order.length) return showSummary();
             const p = order[idx], L = lvl(p);
             const nat = p.nationality && typeof p.nationality === 'object' ? p.nationality : null;
-            step = 'walkout';
+            step = 'walkout'; do3('walk', idx);
             wrap.classList.toggle('is-elite', L === 3);
             hint.textContent = order.length > 1 ? `${idx + 1} / ${order.length}` : '';
             stage.innerHTML = `
@@ -20557,7 +20575,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const revealCard = p => {
             clear();
             const L = lvl(p);
-            step = 'card';
+            step = 'card'; do3('reveal', idx);
             stage.innerHTML = `<div class="pkx-card lv${L}">${playerCardHTML(p, { club: this.userClubName })}</div>`;
             flash();
             sparks(L === 3 ? 46 : L === 2 ? 30 : 18, L >= 2);
@@ -20567,7 +20585,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
         const showSummary = () => {
             clear();
-            step = 'summary';
+            step = 'summary'; do3('end');
             done = true;
             wrap.classList.remove('is-elite');
             wrap.querySelector('.pkx-skip').remove();
@@ -20659,21 +20677,24 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
         const wrap = document.createElement('div');
         wrap.id = 'wheel-result-modal';
-        wrap.className = 'fixed inset-0 z-[150] flex items-end sm:items-center justify-center';
-        wrap.innerHTML = `
-            <div class="absolute inset-0 bg-black/75"></div>
-            <div class="relative z-10 w-full sm:max-w-sm sm:rounded-2xl overflow-hidden shadow-2xl border-t sm:border border-purple-400/20 bg-ui-900 text-center">
-                <div class="p-6">
-                    <p class="text-[10px] uppercase font-bold tracking-widest text-purple-300">${wasFree ? t('Tour gratuit du jour') : t('Roue de la Fortune')}</p>
-                    <p class="font-teko text-3xl text-white mt-2">${t(reward.label)}</p>
-                </div>
-                <div class="p-4 pt-0">
-                    <button onclick="document.getElementById('wheel-result-modal').remove()"
-                        class="btn-primary w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest text-white">${t('Récupérer')}</button>
-                </div>
-            </div>`;
+        wrap.className = 'whx';
+        // la roue tourne, puis le lot sort en objet 3D (30 déc. 2026 : c'était une carte plate)
+        const art = reward.type === 'credits' ? (reward.amount >= 200 ? 'coin2' : 'coin1') : reward.type === 'gems' ? (reward.amount >= 100 ? 'gem3' : reward.amount >= 50 ? 'gem2' : 'gem1') : reward.type === 'pack' ? 'pack1' : 'scout';
+        const css = document.getElementById('whx-css') || document.createElement('style'); css.id = 'whx-css';
+        css.textContent = `.whx{position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;gap:min(6vw,56px);padding:16px;background:radial-gradient(circle at 50% 50%,#1f2937,#0a0e17 70%);color:#fff;text-align:center}
+.whx-w{position:relative;width:min(56vh,46vw,320px);flex:none}.whx-w img{width:100%;display:block;animation:whxS 2.4s cubic-bezier(.12,.7,.18,1) both}
+.whx-w::after{content:'';position:absolute;left:50%;top:-6px;margin-left:-12px;border:12px solid transparent;border-top:20px solid #f97316;border-bottom:0;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+@keyframes whxS{from{transform:rotate(-1500deg)}}
+.whx-p{width:min(260px,44vw);opacity:0;animation:whxP .6s 2.3s cubic-bezier(.2,1.6,.4,1) forwards}@keyframes whxP{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+.whx-p img{width:min(34vh,150px);filter:drop-shadow(0 0 26px rgba(249,115,22,.65))}.whx-p small{display:block;font:800 10px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fb923c}
+.whx-p b{display:block;margin:4px 0 12px;font:600 32px/1 Teko,sans-serif;text-transform:uppercase}.whx-p button{width:100%;min-height:46px;border:0;border-radius:12px;background:#f97316;color:#fff;font:800 13px Inter,sans-serif}
+@media (orientation:portrait){.whx{flex-direction:column}.whx-w{width:62vw}.whx-p{width:76vw}}@media (prefers-reduced-motion:reduce){.whx-w img{animation:none}.whx-p{animation-delay:0s}}`;
+        document.head.appendChild(css);
+        wrap.innerHTML = `<div class="whx-w"><img src="img/r3/wheel.webp" alt=""></div><div class="whx-p"><small>${wasFree ? t('Tour gratuit du jour') : t('Roue de la Fortune')}</small><img src="img/r3/${art}.webp" alt=""><b>${t(reward.label)}</b>
+            <button type="button" onclick="document.getElementById('wheel-result-modal').remove()">${t('Récupérer')}</button></div>`;
         document.body.appendChild(wrap);
-        SFX.confirm();
+        for (let k = 0; k < 16; k++) setTimeout(() => { if (wrap.isConnected) SFX.tone(700 + (k % 2) * 120, 0.03, 'triangle', 0.06); }, 2300 * (1 - Math.pow(1 - k / 16, 0.4)));
+        setTimeout(() => { if (wrap.isConnected) SFX.reward(); }, 2350);
     }
 
     // Répercute le maillot choisi dans le générateur, qui alimente tous les
@@ -21212,12 +21233,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             const pos = ((st.streak - 1) % 7);
             const done = i < pos;
             const now = i === pos;
-            return `<div class="flex-1 min-w-0 rounded-lg py-2 px-1 text-center border ${now
-                ? 'border-brand-500 bg-brand-500/15'
-                : done ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-white/5 bg-ui-900'}">
-                <p class="text-[10px] font-bold ${now ? 'text-brand-400' : done ? 'text-emerald-400' : 'text-slate-600'}">J${r.day}</p>
-                <p class="text-[10px] ${now ? 'text-white' : 'text-slate-500'} truncate">${r.credits}</p>
-            </div>`;
+            return `<div class="dl-day ${now ? 'is-now' : done ? 'is-done' : ''}"><small>${tf('J{n}', { n: r.day })}</small>${done ? icon('check', 'dl-ok') : R3.art(i === 6 ? 'coin3' : i > 3 ? 'coin2' : 'coin1')}<b>${r.credits}</b></div>`;
         }).join('');
 
         const wrap = document.createElement('div');
@@ -21225,22 +21241,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         wrap.className = 'fixed inset-0 z-[140] flex items-center justify-center p-4';
         wrap.innerHTML = `
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="app.closeDailyModal()"></div>
-            <div class="relative z-10 w-full max-w-sm rounded-2xl border border-brand-500/40 overflow-hidden shadow-2xl"
-                 style="background:linear-gradient(160deg,#0d1526,#0a0f1c)">
-                <div class="p-5 text-center" style="background:radial-gradient(ellipse 80% 100% at 50% 0%, rgba(249,115,22,.16), transparent 70%)">
-                    <div class="flex justify-center mb-2 text-brand-500">${icon('calm', 'w-9 h-9')}</div>
-                    <p class="text-[10px] uppercase font-bold tracking-widest text-slate-500">
-                        ${st.first ? t('Bienvenue') : st.broken ? t('Content de vous revoir') : tf("Jour {n} d'affilée", { n: st.streak })}
-                    </p>
-                    <h3 class="font-teko text-3xl text-white uppercase leading-none mt-1">${reward.label}</h3>
-                    <p class="text-sm text-brand-400 font-bold mt-2">
-                        +${reward.credits} crédits${reward.bonus === 'cash' ? ` &bull; ${formatMoney(reward.bonusValue)}` : ''}
-                    </p>
-                </div>
-                <div class="px-4 pb-2 flex gap-1">${cycle}</div>
-                <div class="p-4">
-                    <button onclick="app.claimDaily()" class="w-full btn-primary py-3 rounded-lg text-[10px] font-bold uppercase tracking-widest text-white">${t('Récupérer')}</button>
-                </div>
+            <div class="dl-box">
+                <i class="dl-art">${R3.art(reward.credits >= 200 ? 'coin3' : 'gift')}</i>
+                <small>${st.first ? t('Bienvenue') : st.broken ? t('Content de vous revoir') : tf("Jour {n} d'affilée", { n: st.streak })}</small>
+                <h3>${t(reward.label)}</h3>
+                <p class="dl-gain">${icon('coin', 'w-7 h-7')} +${reward.credits}${reward.bonus === 'cash' ? ` <span>${R3.art('cash')} ${formatMoney(reward.bonusValue)}</span>` : ''}</p>
+                <div class="dl-days">${cycle}</div>
+                <button onclick="app.claimDaily()" class="btn-primary dl-go">${t('Récupérer')}</button>
             </div>`;
         document.body.appendChild(wrap);
     }
@@ -21745,27 +21752,32 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             </div>`;
         }).join('');
 
-        // Onze de la journée : sur un vrai mini-terrain, ligne par ligne (gardien à gauche, attaque à droite)
+        // Onze de la journée : l'affiche de gala, une carte par joueur
         const aw = this.lastAwards;
         let elevenHTML = `<div class="lg-empty">${icon('vision', 'w-7 h-7')}<b>${t('Onze de la journée')}</b><span>${t('Le onze sera désigné après la prochaine journée')}</span></div>`;
-        let coachHTML = '';
         if (aw && aw.eleven?.length) {
-            const tok = x => `
-                <button type="button" class="aw-tok${x.isUser ? ' is-mine' : ''}" onclick="app.openPlayerCard('${x.id}')">
-                    <span class="aw-tok-crest">${clubCrestSVG(x.club)}</span>
-                    <span class="aw-tok-name">${x.name.split(' ').pop()}</span>
-                    <span class="aw-tok-note${x.note >= 8 ? ' is-top' : ''}">${x.note}</span>
+            // Affiche de gala : douze cartes (attaque et milieu en haut, défense et gardien en bas, coach pour finir)
+            const pool = {};
+            ((this.globalData[this.userLeagueId] || {}).standings || []).forEach(tm => (tm.squad || []).forEach(p => { pool[p.id] = p; }));
+            const star = aw.eleven.reduce((a, b) => (b.note > a.note ? b : a));
+            const poster = x => `
+                <button type="button" class="tw-card${x.isUser ? ' is-mine' : ''}${x === star ? ' is-star' : ''}" style="--c:${clubKit(x.club).base}" onclick="app.openPlayerCard('${x.id}')">
+                    <span class="tw-crest">${clubCrestSVG(x.club)}</span>
+                    <b class="tw-note">${x.note}</b>
+                    <span class="tw-kit">${kitSVG(x.club)}</span>
+                    <span class="tw-face">${playerFaceSVG(pool[x.id] || { id: x.id, name: x.name, age: 26, position: x.pos }, { club: x.club })}</span>
+                    <span class="tw-id"><b>${x.name.split(' ').pop()}</b><small>${t(x.pos)}</small></span>
                 </button>`;
+            const coachCard = aw.coachName ? `
+                <div class="tw-card is-coach${aw.coachIsUser ? ' is-mine' : ''}">
+                    <span class="tw-crest">${clubCrestSVG(aw.coachTeam)}</span>
+                    <span class="tw-face tw-cup">${R3.art('crown')}</span>
+                    <span class="tw-id"><b>${aw.coachName.split(' ').pop()}</b><small>${t('Coach de la journée')}</small></span>
+                </div>` : '';
             elevenHTML = `
-                <div class="aw-pitch">
-                    <div class="aw-pitch-lines"><i></i><i></i><i></i></div>
-                    ${['GB', 'DEF', 'MIL', 'ATT'].map(p => `<div class="aw-line">${aw.eleven.filter(x => x.pos === p).map(tok).join('')}</div>`).join('')}
-                </div>`;
-            if (aw.coachName) coachHTML = `
-                <div class="aw-coach${aw.coachIsUser ? ' is-mine' : ''}">
-                    <span class="aw-coach-ic">${icon('captain', 'w-5 h-5')}</span>
-                    <span class="aw-coach-txt"><small>${t('Coach de la journée')}</small><b>${aw.coachName}</b></span>
-                    <span class="aw-coach-crest">${clubCrestSVG(aw.coachTeam)}</span>
+                <div class="tw-poster">
+                    <div class="tw-title"><b>${t('Onze de la journée')}</b><span>J${aw.matchday}</span></div>
+                    <div class="tw-row">${['ATT', 'MIL', 'DEF', 'GB'].map(p => aw.eleven.filter(x => x.pos === p).map(poster).join('')).join('')}${coachCard}</div>
                 </div>`;
         }
 
@@ -21776,7 +21788,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const daily = `
             <div class="aw-daily${st.available ? ' is-ready' : ''}">
                 <div class="aw-daily-top">
-                    <span class="aw-daily-ic">${icon('calm', 'w-6 h-6')}</span>
+                    <span class="aw-daily-ic">${R3.art('gift')}</span>
                     <span class="aw-daily-txt">
                         <small>${t('Rendez-vous quotidien')}</small>
                         <b>${st.available ? `${t('Jour')} ${st.streak} — ${rw.label}` : `${t('Série de')} ${st.streak} ${t('jour(s)')}`}</b>
@@ -21798,7 +21810,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             const pct = Math.min(100, Math.round((g.progress / def.target) * 100));
             return `
             <div class="aw-goal${g.claimed ? ' is-done' : ''}">
-                <span class="aw-goal-ic">${icon(g.claimed ? 'trophy' : 'target', 'w-4 h-4')}</span>
+                <span class="aw-goal-ic">${R3.art(g.claimed ? 'cup' : 'target')}</span>
                 <span class="aw-goal-main">
                     <b>${t(def.label)}</b>
                     <i><em style="width:${pct}%"></em></i>
@@ -21811,9 +21823,11 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const pts = this.passPoints();
         const lbl = (r) => r.credits ? `${r.credits} cr.` : r.suit ? t('Tenue') : r.kit ? t('Maillot') : '—';
         const cell = (i, track, r, claimed, locked, reached) => {
-            if (claimed) return `<span class="aw-cell is-claimed">${icon('check', 'w-3.5 h-3.5')} ${t('Pris')}</span>`;
-            if (!reached || locked) return `<span class="aw-cell${locked ? ' is-locked' : ''}">${lbl(r)}</span>`;
-            return `<button onclick="app.claimPassTier(${i}, '${track}')" class="aw-cell is-claim">${lbl(r)}</button>`;
+            const pic = r.credits ? R3.art(r.credits >= 300 ? 'coin3' : r.credits >= 120 ? 'coin2' : 'coin1') : r.kit ? kitSVG(this.userClubName) : r.suit ? managerPortraitSVG(this.manager.name || 'Coach', r.suit, { variant: this.manager.faceVariant || 0, age: this.manager.age || 46 }) : '';
+            const inner = `<i>${pic}</i><b>${r.credits || lbl(r)}</b>`;
+            if (claimed) return `<span class="aw-cell is-claimed">${inner}<em>${icon('check', 'w-3 h-3')}</em></span>`;
+            if (!reached || locked) return `<span class="aw-cell${locked ? ' is-locked' : ''}">${inner}</span>`;
+            return `<button onclick="app.claimPassTier(${i}, '${track}')" class="aw-cell is-claim">${inner}</button>`;
         };
         const passTrack = SEASON_PASS.map((tier, i) => {
             const stt = this.passTierStatus(i);
@@ -21844,20 +21858,17 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             </div>
 
             <div class="tac-pane" id="aw-pane-now">
+                ${aw && aw.eleven?.length ? elevenHTML : ''}
                 <div class="lg-grid">
                     <div class="lg-col">
                         ${daily}
+                        ${aw && aw.eleven?.length ? '' : `<section class="lg-card">${elevenHTML}</section>`}
+                    </div>
+                    <div class="lg-col">
                         <section class="lg-card">
                             <div class="lg-card-head"><h4>${t('Objectifs de la semaine')}</h4><span class="lg-meta" title="${left} ${t('journée(s) restante(s)')}">${icon('clock', 'w-3 h-3')} ${left} j.</span></div>
                             <div class="aw-goals">${goalRows}</div>
                         </section>
-                    </div>
-                    <div class="lg-col">
-                        <section class="lg-card">
-                            <div class="lg-card-head"><h4>${t('Onze de la journée')}</h4>${aw ? `<span class="lg-meta">J${aw.matchday}</span>` : ''}</div>
-                            ${elevenHTML}
-                        </section>
-                        ${coachHTML}
                     </div>
                 </div>
             </div>
@@ -21870,7 +21881,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     </div>
                     <div class="aw-pass-bar"><i style="width:${Math.min(100, Math.round(pts / Math.max(1, maxAt) * 100))}%"></i></div>
                     <div class="aw-pass">
-                        <div class="aw-pass-legend"><span></span><span>${t('Gratuit')}</span><span>${t('Prestige')}</span></div>
+                        <div class="aw-pass-legend"><span></span><span>${R3.art('gift')}${t('Gratuit')}</span><span>${R3.art('crown')}${t('Prestige')}</span></div>
                         <div class="aw-pass-track">${passTrack}</div>
                     </div>
                     ${!this.hasSeasonPass() ? `
@@ -21900,8 +21911,8 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                         class="w-6 h-6 shrink-0 rounded-full bg-white/5 text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center text-[11px] font-bold">?</button>
                 </div>
                 <div id="shop-currency-badges" class="flex items-center gap-1.5 shrink-0">
-                    <span class="badge-status badge-brand">${this.credits || 0} crédits</span>
-                    <span class="badge-status" style="color:#38bdf8;background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.3)">${this.gems || 0} gemmes</span>
+                    <span class="cur-pill">${icon('coin', 'w-5 h-5')}<b>${this.credits || 0}</b></span>
+                    <span class="cur-pill">${icon('gem', 'w-5 h-5')}<b>${this.gems || 0}</b></span>
                 </div>
             </div>
 
@@ -21929,34 +21940,12 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             <div class="tac-pane hidden" id="shop-pane-club">
             <div class="panel-glass rounded-2xl p-4 border border-white/5 mb-4">
                 <div class="sec-head"><span>${t('Stades')}</span></div>
-                <div class="w-full aspect-[2/1] rounded-xl overflow-hidden mb-3 ring-1 ring-white/10">
+                <button type="button" class="pz-hero w-full aspect-[2/1] mb-3" onclick="app.tryItem('stadium','${this.activeStadium || 'terre'}')">
                     ${stadiumSVG(STADIUM_DESIGNS.find(s => s.id === (this.activeStadium || 'terre')) || STADIUM_DESIGNS[0])}
-                </div>
+                    <span class="pz-3d">${t('Voir en 3D')}</span>
+                </button>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    ${STADIUM_DESIGNS.map(d => {
-                        const owned = this.ownsStadium(d.id);
-                        const worn  = (this.activeStadium || 'terre') === d.id;
-                        const currency = d.tier === 'gems' ? (this.gems || 0) : (this.credits || 0);
-                        const afford = currency >= d.cost;
-                        return `
-                        <button onclick="app.buyStadium('${d.id}')" ${(!owned && !afford) ? 'disabled' : ''} title="${d.label}"
-                            class="relative rounded-xl overflow-hidden transition-all ${worn
-                                ? 'ring-2 ring-brand-500'
-                                : owned ? 'ring-1 ring-white/10 hover:ring-white/30'
-                                : afford ? 'ring-1 ring-white/10 hover:ring-brand-500/50'
-                                : 'ring-1 ring-white/5 opacity-45 cursor-not-allowed'}">
-                            <div class="w-full aspect-[3/2] ${owned ? '' : 'grayscale opacity-80'}">${stadiumSVG(d)}</div>
-                            <div class="absolute inset-x-0 bottom-0 py-1 text-[10px] font-bold text-center"
-                                 style="background:linear-gradient(0deg,rgba(2,6,23,.92),transparent)">
-                                ${worn ? `<span class="text-brand-400">Actif</span>`
-                                  : owned ? `<span class="text-slate-300">${t('Utiliser')}</span>`
-                                  : d.tier === 'gems'
-                                    ? `<span class="${afford ? '' : 'text-slate-500'}" style="color:${afford ? '#7dd3fc' : ''}">${d.cost} gemmes</span>`
-                                    : `<span class="${afford ? 'text-white' : 'text-slate-500'}">${d.cost} cr.</span>`}
-                            </div>
-                            ${d.tier === 'gems' && !owned ? `<span class="absolute top-1 end-1 w-4 h-4 rounded-full flex items-center justify-center" style="color:#7dd3fc;background:rgba(0,0,0,.55)">${icon('gem', 'w-2.5 h-2.5')}</span>` : ''}
-                        </button>`;
-                    }).join('')}
+                    ${STADIUM_DESIGNS.map(d => this.pzCard('stadium', d, this.ownsStadium(d.id), (this.activeStadium || 'terre') === d.id, stadiumSVG(d), 'is-wide')).join('')}
                 </div>
                 <p class="text-[10px] text-slate-600 mt-3 leading-snug">${t("Purement visuel — aucun stade n'apporte le moindre avantage sportif.")}</p>
             </div>
@@ -21977,32 +21966,12 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                 </div>
                 <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
                     ${KIT_DESIGNS.map(d => {
-                        const owned = this.ownsKit(d.id);
-                        const worn  = (this.activeKit || 'origin') === d.id;
-                        const afford = (this.credits || 0) >= d.cost;
                         // Aperçu : on force temporairement le design pour le dessiner
                         const prev = ACTIVE_KIT;
                         ACTIVE_KIT = { club: this.userClubName, id: d.id };
                         const svg = kitSVG(this.userClubName || 'Club', false);
                         ACTIVE_KIT = prev;
-                        return `
-                        <button onclick="app.buyKit('${d.id}')" ${(!owned && !afford) ? 'disabled' : ''} title="${d.label}"
-                            class="relative p-2 rounded-xl transition-all ${worn
-                                ? 'ring-2 ring-brand-500 bg-brand-500/10'
-                                : owned ? 'ring-1 ring-white/10 hover:ring-white/30 bg-ui-900'
-                                : afford ? 'ring-1 ring-white/10 hover:ring-brand-500/50 bg-ui-900'
-                                : 'ring-1 ring-white/5 bg-ui-900 opacity-45 cursor-not-allowed'}">
-                            <div class="w-full aspect-square ${owned ? '' : 'grayscale opacity-75'}"
-                                 style="filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))">${svg}</div>
-                            <div class="text-[10px] font-bold text-center mt-1 truncate">
-                                ${worn ? `<span class="text-brand-400">${t('Porté')}</span>`
-                                  : owned ? `<span class="text-slate-300">Porter</span>`
-                                  : `<span class="${afford ? 'text-white' : 'text-slate-500'}">${d.cost}</span>`}
-                            </div>
-                            ${!owned ? `<span class="absolute top-1 end-1 w-4 h-4 rounded-full bg-black/60 flex items-center justify-center">
-                                <svg viewBox="0 0 24 24" class="w-2.5 h-2.5" fill="none" stroke="#94a3b8" stroke-width="2.5"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-                            </span>` : ''}
-                        </button>`;
+                        return this.pzCard('kit', d, this.ownsKit(d.id), (this.activeKit || 'origin') === d.id, svg, 'is-kit');
                     }).join('')}
                 </div>
             </div>
@@ -22015,30 +21984,8 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             <div class="panel-glass rounded-2xl p-4 border border-white/5 mb-4">
                 <div class="sec-head"><span>${t('Célébrations de but')}</span></div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    ${GOAL_CELEBRATIONS.map(d => {
-                        const owned = this.ownsCelebration(d.id);
-                        const worn  = (this.activeCelebration || 'classic') === d.id;
-                        const currency = d.tier === 'gems' ? (this.gems || 0) : (this.credits || 0);
-                        const afford = currency >= d.cost;
-                        return `
-                        <button onclick="app.buyCelebration('${d.id}')" ${(!owned && !afford) ? 'disabled' : ''} title="${d.label}"
-                            class="relative flex flex-col items-center gap-1.5 p-3 rounded-xl border transition-all ${worn
-                                ? 'ring-2 ring-brand-500 border-transparent bg-brand-500/10'
-                                : owned ? 'border-white/10 bg-ui-800/40 hover:border-white/30'
-                                : afford ? 'border-white/10 bg-ui-800/40 hover:border-brand-500/50'
-                                : 'border-white/5 bg-ui-900 opacity-45 cursor-not-allowed'}">
-                            ${d.tier === 'gems' && !owned ? `<span class="absolute top-1.5 end-1.5 w-4 h-4 rounded-full flex items-center justify-center" style="color:#7dd3fc;background:rgba(0,0,0,.4)">${icon('gem', 'w-2.5 h-2.5')}</span>` : ''}
-                            <span class="w-9 h-9 rounded-lg flex items-center justify-center ${owned ? '' : 'opacity-60'}" style="color:${d.color};background:${d.color}22">${d.ic ? icon(d.ic, 'w-5 h-5') : ''}</span>
-                            <p class="text-[10px] font-bold text-center text-white leading-tight">${t(d.label)}</p>
-                            <p class="text-[9px] font-bold uppercase tracking-widest text-center">
-                                ${worn ? `<span class="text-brand-400">${t('Active')}</span>`
-                                  : owned ? `<span class="text-slate-400">${t('Utiliser')}</span>`
-                                  : d.tier === 'gems'
-                                    ? `<span style="color:${afford ? '#7dd3fc' : '#64748b'}">${d.cost} gemmes</span>`
-                                    : `<span class="${afford ? 'text-white' : 'text-slate-500'}">${d.cost} cr.</span>`}
-                            </p>
-                        </button>`;
-                    }).join('')}
+                    ${GOAL_CELEBRATIONS.map(d => this.pzCard('cel', d, this.ownsCelebration(d.id), (this.activeCelebration || 'classic') === d.id,
+                        R3.art({ classic: 'ball', sprint: 'boot', knee_slide: 'bolt', ultras: 'mega', fireworks: 'star', legend: 'crown', continental: 'caf' }[d.id] || 'ball'), 'is-art')).join('')}
                 </div>
             </div>
 
@@ -22047,30 +21994,8 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             <div class="panel-glass rounded-2xl p-4 border border-white/5 mb-4">
                 <div class="sec-head"><span>${t('Badges de profil')}</span></div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    ${PROFILE_BADGES.filter(b => b.id !== 'none').map(d => {
-                        const owned = this.ownsBadge(d.id);
-                        const worn  = (this.activeBadge || 'none') === d.id;
-                        const currency = d.tier === 'gems' ? (this.gems || 0) : (this.credits || 0);
-                        const afford = currency >= d.cost;
-                        return `
-                        <button onclick="app.buyBadge('${d.id}')" ${(!owned && !afford) ? 'disabled' : ''} title="${d.label}"
-                            class="relative flex flex-col items-center gap-1.5 p-3 rounded-xl border transition-all ${worn
-                                ? 'ring-2 ring-brand-500 border-transparent bg-brand-500/10'
-                                : owned ? 'border-white/10 bg-ui-800/40 hover:border-white/30'
-                                : afford ? 'border-white/10 bg-ui-800/40 hover:border-brand-500/50'
-                                : 'border-white/5 bg-ui-900 opacity-45 cursor-not-allowed'}">
-                            ${d.tier === 'gems' && !owned ? `<span class="absolute top-1.5 end-1.5 w-4 h-4 rounded-full flex items-center justify-center" style="color:#7dd3fc;background:rgba(0,0,0,.4)">${icon('gem', 'w-2.5 h-2.5')}</span>` : ''}
-                            <span class="w-9 h-9 rounded-full flex items-center justify-center ${owned ? '' : 'opacity-60'}" style="color:${d.color};background:${d.color}22;border:1.5px solid ${d.color}55">${d.ic ? icon(d.ic, 'w-5 h-5') : ''}</span>
-                            <p class="text-[10px] font-bold text-center text-white leading-tight">${t(d.label)}</p>
-                            <p class="text-[9px] font-bold uppercase tracking-widest text-center">
-                                ${worn ? `<span class="text-brand-400">Actif</span>`
-                                  : owned ? `<span class="text-slate-400">Porter</span>`
-                                  : d.tier === 'gems'
-                                    ? `<span style="color:${afford ? '#7dd3fc' : '#64748b'}">${d.cost} gemmes</span>`
-                                    : `<span class="${afford ? 'text-white' : 'text-slate-500'}">${d.cost} cr.</span>`}
-                            </p>
-                        </button>`;
-                    }).join('')}
+                    ${PROFILE_BADGES.filter(b => b.id !== 'none').map(d => this.pzCard('badge', d, this.ownsBadge(d.id), (this.activeBadge || 'none') === d.id,
+                        R3.art({ debutant: 'clip', tacticien: 'target', batisseur: 'cap', gagneur: 'cup', legende: 'medal', icone: 'star' }[d.id] || 'medal'), 'is-art')).join('')}
                     <!-- "Aucun" : revient à ne rien afficher, toujours gratuit. -->
                     <button onclick="app.setBadge('none')" title="Aucun"
                         class="relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border transition-all ${(this.activeBadge || 'none') === 'none'
@@ -22092,34 +22017,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                         const shopItem = CREDIT_SHOP.find(i => i.unlock === key);
                         const locked = !!s.premium && !this.ownsCosmetic(key);
                         const worn   = (this.manager?.avatarStyle || 'navy') === key;
-                        const cost   = shopItem ? shopItem.cost : 0;
+                        const cost   = shopItem ? shopItem.cost : null;      // null : tenue de la piste Prestige, jamais vendue seule
                         const afford = (this.credits || 0) >= cost;
                         const action = locked
                             ? (shopItem ? `app.buyCredit('${shopItem.id}')` : '')
                             : `app.setManagerSuit('${key}')`;
-                        return `
-                        <button onclick="${action}" ${locked && !afford ? 'disabled' : ''} title="${t(s.label)}"
-                            class="relative rounded-xl overflow-hidden transition-all ${worn
-                                ? 'ring-2 ring-brand-500'
-                                : locked ? (afford ? 'ring-1 ring-white/10 hover:ring-brand-500/50' : 'ring-1 ring-white/5 opacity-45 cursor-not-allowed')
-                                : 'ring-1 ring-white/10 hover:ring-white/30'}"
-                            style="background:linear-gradient(180deg,rgba(255,255,255,.07),transparent)">
-                            <div class="w-full aspect-[5/6] ${locked ? 'grayscale opacity-70' : ''}">
-                                ${managerPortraitSVG(this.manager?.name || 'Coach', key, {
-                                    variant: this.manager?.faceVariant || 0,
-                                    age: this.manager?.age || 46,
-                                    className: 'w-full h-full' })}
-                            </div>
-                            <div class="absolute inset-x-0 bottom-0 py-1 text-[10px] font-bold text-center"
-                                 style="background:linear-gradient(0deg,rgba(2,6,23,.92),transparent)">
-                                ${worn ? `<span class="text-brand-400">Portée</span>`
-                                  : locked ? `<span class="${afford ? 'text-white' : 'text-slate-500'}">${cost}</span>`
-                                  : `<span class="text-slate-300">Porter</span>`}
-                            </div>
-                            ${locked ? `<span class="absolute top-1 end-1 w-4 h-4 rounded-full bg-black/60 flex items-center justify-center">
-                                <svg viewBox="0 0 24 24" class="w-2.5 h-2.5" fill="none" stroke="#94a3b8" stroke-width="2.5"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-                            </span>` : ''}
-                        </button>`;
+                        return this.pzCard('suit', { id: key, label: s.label, cost, tier: 'credits', act: action }, !locked, worn,
+                            managerPortraitSVG(this.manager?.name || 'Coach', key, { variant: this.manager?.faceVariant || 0, age: this.manager?.age || 46, className: 'w-full h-full' }), 'is-suit');
                     }).join('')}
                 </div>
             </div>
@@ -22129,6 +22033,19 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         // retombait sur le premier rayon à chaque fois.
         this.setShopPane(this._shopPane || 'store');
         this.renderMarketPacks();
+    }
+
+    // Une carte de la Personnalisation : l'article en couleur, puis son état ou son prix.
+    // Les stades, maillots et célébrations s'essaient en 3D avant l'achat (vitrine26.js).
+    pzCard(kind, d, owned, worn, art, cls) {
+        const gem = d.tier === 'gems', short = !owned && (gem ? (this.gems || 0) : (this.credits || 0)) < (d.cost || 0);
+        const act = kind === 'badge' ? `app.buyBadge('${d.id}')` : `app.tryItem('${kind}','${d.id}')`;
+        return `
+            <button type="button" onclick="${act}" title="${t(d.label)}" class="pz-card ${cls} ${worn ? 'is-worn' : owned ? 'is-own' : ''} ${short ? 'is-short' : ''}">
+                <span class="pz-art">${art}</span>
+                <b class="pz-name">${t(d.label)}</b>
+                <span class="pz-tag">${worn ? icon('check', 'w-3 h-3') + ' ' + t('Actif') : owned ? t('Utiliser') : d.cost == null ? t('Pass de saison') : d.cost + ' ' + icon(gem ? 'gem' : 'coin', 'w-4 h-4')}</span>
+            </button>`;
     }
 
     // Un seul rayon visible à la fois (même mécanique que setTacticPane).
@@ -22142,7 +22059,8 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const busy = !!this._buyInFlight;
         const cat = sku => IAP_CATALOG.find(i => i.sku === sku) || {};
         const GEM = '#38bdf8';
-        const ico = (name, color, size) => `<span class="vt-ic" style="color:${color};${size ? `--s:${size}px` : ''}">${icon(name, 'w-full h-full')}</span>`;
+        // art : objet 3D (img/r3) posé sur un halo de sa couleur
+        const ico = (file, color, size) => `<span class="vt-ic" style="--c:${color};${size ? `--s:${size}px` : ''}">${R3.art(file)}</span>`;
         const head = (title, extra) => `<div class="vt-head"><b>${title}</b>${extra || ''}</div>`;
         const k = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
@@ -22158,7 +22076,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     <div id="shop-flash-section" class="vt-deal is-flash ${claimed ? 'is-done' : ''}">
                         <span class="vt-tag">${icon('bolt', 'w-3 h-3')} ${t("Jusqu'à minuit")}</span>
                         <div class="vt-deal-body">
-                            ${ico('gem', GEM, 40)}
+                            ${ico('gem3', GEM, 92)}
                             <div class="vt-deal-val"><b>${offer.gems}</b><small>${t('gemmes')}</small>${offer.bonusCredits ? `<i>+ ${offer.bonusCredits} ${t('crédits')}</i>` : ''}</div>
                         </div>
                         <button type="button" onclick="app.buyIAP('${offer.sku || 'flash_daily'}')" ${(claimed || busy) ? 'disabled' : ''} class="vt-buy is-flash">
@@ -22169,13 +22087,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     <div id="shop-welcome-offer" class="vt-deal is-gift" title="${t(wb.desc || '')}">
                         <span class="vt-tag">${icon('gift', 'w-3 h-3')} ${t('Une fois')}</span>
                         <div class="vt-deal-body">
-                            ${ico('gift', '#f97316', 40)}
-                            <div class="vt-deal-val"><b>${k(wb.credits || 0)}</b><small>${t('crédits')}</small><i>+ ${wb.gems || 0} ${t('gemmes')} · ${t('tenue')} · ${t('1 joueur')}</i></div>
+                            ${ico('gift', '#f97316', 88)}
+                            <div class="vt-deal-val"><b>${k(wb.credits || 0)}</b><small>${t('crédits')}</small><i class="vt-plus"><u>${R3.art('gem1')}${wb.gems || 0}</u><u>${R3.art('kit')}</u><u>${R3.art('pack1')}</u></i></div>
                         </div>
                         <button type="button" onclick="app.buyIAP('welcome_bundle')" ${busy ? 'disabled' : ''} class="vt-buy">${wb.price}</button>
                     </div>` : ''}
                     <div id="shop-vip-section" class="vt-deal is-vip ${vipOn ? 'is-on' : ''}" title="${t(vip.desc || '')}">
-                        <span class="vt-tag">${icon('crown', 'w-3 h-3')} VIP</span>
+                        <span class="vt-tag">${icon('crown', 'w-3 h-3')} VIP</span>${ico('crown', '#f59e0b', 64)}
                         <div class="vt-perks">
                             <span>${icon('coin', 'w-4 h-4')}<b>80</b><small>${t('/ jour')}</small></span>
                             <span style="color:${GEM}">${icon('gem', 'w-4 h-4')}<b>60</b><small>${t('/ mois')}</small></span>
@@ -22193,22 +22111,22 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
 
         // ── 2. GRATUIT : vidéos + roue ───────────────────────────────────
         const ads = [
-            ['sponsor', 'watchAdForSponsor', 'coin', '#f97316', '+' + formatMoney(this.sponsorAmount(AD_PLACEMENTS.sponsor.money)), t('Budget club')],
-            ['credits', 'watchAdForCredits', 'coin', '#f59e0b', '+' + AD_PLACEMENTS.credits.reward, t('crédits')],
-            ['scout', 'watchAdForScout', 'vision', '#94a3b8', '1', t('joueur dévoilé')],
-            ['reroll', 'watchAdForReroll', 'renew', '#94a3b8', '3', t('objectifs neufs')]
+            ['sponsor', 'watchAdForSponsor', 'cash', '#34d399', '+' + formatMoney(this.sponsorAmount(AD_PLACEMENTS.sponsor.money)), t('Budget club')],
+            ['credits', 'watchAdForCredits', 'coin1', '#f59e0b', '+' + AD_PLACEMENTS.credits.reward, t('crédits')],
+            ['scout', 'watchAdForScout', 'scout', '#38bdf8', '1', t('joueur dévoilé')],
+            ['reroll', 'watchAdForReroll', 'clip', '#f97316', '3', t('objectifs neufs')]
         ];
         const wheelOk = this.wheelFreeAvailable() || (this.gems || 0) >= WHEEL_SPIN_COST;
         const free = `
             <div class="vt-sec">
                 ${head(t('Gratuit'), `<small>${icon('clock', 'w-3 h-3')} ${t('Remis à zéro chaque jour')}</small>`)}
-                <div class="vt-grid">
+                <div class="vt-grid is-6">
                     <div id="shop-ads-section" class="vt-contents">
                     ${ads.map(([pl, fn, ic, col, val, cap]) => {
                         const left = this.adLeft(pl), ok = this.adAvailable(pl), max = AD_PLACEMENTS[pl].cap;
                         return `
                         <button type="button" class="vt-tile ${ok ? '' : 'is-off'}" onclick="app.${fn}()" ${ok ? '' : 'disabled'}>
-                            ${ico(ic, col, 28)}
+                            ${ico(ic, col, 62)}
                             <b class="vt-val">${val}</b>
                             <small class="vt-cap">${cap}</small>
                             <span class="vt-play">&#9654; <i>${left}/${max}</i></span>
@@ -22216,7 +22134,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     }).join('')}
                     </div>
                     <div id="shop-wheel-section" class="vt-tile is-wheel">
-                        ${ico('wheel', GEM, 30)}
+                        ${ico('wheel', '#f97316', 96)}
                         <div class="vt-odds">${WHEEL_REWARDS.map(r => {
                             const pct = +(r.weight / WHEEL_REWARDS.reduce((a, b) => a + b.weight, 0) * 100).toFixed(1);
                             const lot = r.type === 'credits' ? `${icon('coin', 'w-3 h-3')} ${r.amount}`
@@ -22233,20 +22151,20 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             </div>`;
 
         // ── 3. SERVICES DU CLUB ──────────────────────────────────────────
-        const SERV_ICO = { sponsor: ['coin', '#f97316'], big_sponsor: ['crown', GEM], scout3: ['vision', '#f97316'], scout: ['vision', '#94a3b8'], youth: ['academy', '#f97316'], reroll: ['renew', '#94a3b8'] };
+        const SERV_ICO = { sponsor: ['cash', '#34d399'], big_sponsor: ['crown', '#f59e0b'], scout3: ['scout', GEM], scout: ['target', '#e11d48'], youth: ['cap', '#f97316'], reroll: ['clip', '#f97316'] };
         const services = `
             <div id="shop-comfort-section" class="vt-sec">
                 ${head(t('Services du club'))}
-                <div class="vt-grid">
+                <div class="vt-grid is-6">
                 ${CREDIT_SHOP.filter(it => !it.unlock).map(it => {
                     const capLeft = it.seasonCap ? this.shopSeasonLeft(it) : 1;
                     const afford = capLeft > 0 && (it.gems ? (this.gems || 0) >= it.gems : (this.credits || 0) >= it.cost);
-                    const [ic, col] = SERV_ICO[it.id] || [it.icon, '#f97316'];
+                    const [ic, col] = SERV_ICO[it.id] || ['star', '#f97316'], short = capLeft > 0 && !afford;
                     const val = it.money ? '+' + formatMoney(this.sponsorAmount(it.money))
                               : it.id === 'scout3' ? '3' : it.id === 'scout' ? '1' : it.id === 'youth' ? '+1' : it.id === 'reroll' ? '3' : '';
                     return `
-                    <button type="button" class="vt-tile ${afford ? '' : 'is-off'}" onclick="app.buyCredit('${it.id}')" ${afford ? '' : 'disabled'} title="${t(it.desc)}">
-                        ${ico(ic, col, 28)}
+                    <button type="button" class="vt-tile ${capLeft > 0 ? '' : 'is-off'} ${short ? 'is-short' : ''}" onclick="app.buyCredit('${it.id}')" ${capLeft > 0 ? '' : 'disabled'} title="${t(it.desc)}">
+                        ${ico(ic, col, 62)}
                         <b class="vt-val">${val}</b>
                         <small class="vt-cap">${t(it.label)}</small>
                         ${it.seasonCap ? `<span class="vt-pips">${Array.from({ length: it.seasonCap }, (_, i) => `<i class="${i < capLeft ? 'on' : ''}"></i>`).join('')}</span>` : ''}
@@ -22263,13 +22181,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                 ${ico(ic, col, size)}
                 <b class="vt-val">${k(n)}</b>
                 <small class="vt-cap">${label}</small>
-                <span class="vt-buy ${ic === 'gem' ? 'is-gem' : ''}">${price}</span>
+                <span class="vt-buy ${/^gem/.test(ic) ? 'is-gem' : ''}">${price}</span>
             </button>`;
         const gems = `
             <div id="shop-gems-section" class="vt-sec">
                 ${head(t('Gemmes'), `<small>${t('Packs de joueurs, stades, Campus')}</small>`)}
                 <div class="vt-grid is-3">
-                    ${GEM_PACKS.map((g, i) => packTile(g.sku, g.gems, t('gemmes'), g.price, g.tag, 'gem', GEM, [26, 34, 42][i])).join('')}
+                    ${GEM_PACKS.map((g, i) => packTile(g.sku, g.gems, t('gemmes'), g.price, g.tag, 'gem' + (i + 1), GEM, [74, 84, 94][i])).join('')}
                 </div>
             </div>`;
         const CREDIT_SKUS = ['credits_small', 'credits_medium', 'credits_large'];
@@ -22277,7 +22195,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             <div class="vt-sec">
                 ${head(t('Crédits'), `<button type="button" class="vt-link" onclick="app.restorePurchases()">${t('Restaurer mes achats')}</button>`)}
                 <div class="vt-grid is-3">
-                    ${CREDIT_SKUS.map((sku, i) => { const it = cat(sku); return packTile(sku, it.credits || 0, t('crédits'), it.price, it.tag, 'coin', '#f59e0b', [26, 34, 42][i]); }).join('')}
+                    ${CREDIT_SKUS.map((sku, i) => { const it = cat(sku); return packTile(sku, it.credits || 0, t('crédits'), it.price, it.tag, 'coin' + (i + 1), '#f59e0b', [74, 84, 94][i]); }).join('')}
                 </div>
             </div>`;
 
@@ -22289,7 +22207,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                 ${head(t('Achats définitifs'))}
                 <div class="vt-deals">
                     <div class="vt-deal is-vip ${premOn ? 'is-on' : ''}" title="${t(prem.desc || '')}">
-                        <span class="vt-tag">${icon('crown', 'w-3 h-3')} ${t(prem.label || 'Édition Manager')}</span>
+                        <span class="vt-tag">${icon('crown', 'w-3 h-3')} ${t(prem.label || 'Édition Manager')}</span>${ico('cup', '#f59e0b', 64)}
                         <div class="vt-perks">
                             <span>${icon('shield', 'w-4 h-4')}<small>${t('Sans pub imposée')}</small></span>
                             <span>${icon('coin', 'w-4 h-4')}<b>1 000</b><small>${t('crédits')}</small></span>
@@ -22299,7 +22217,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                         ${premOn ? `<span class="vt-buy is-ok">${t('Actif')}</span>` : `<button type="button" onclick="app.buyIAP('premium')" ${busy ? 'disabled' : ''} class="vt-buy">${prem.price}</button>`}
                     </div>
                     <div class="vt-deal is-vip ${passOn ? 'is-on' : ''}" title="${t(pass.desc || '')}">
-                        <span class="vt-tag">${icon('medal', 'w-3 h-3')} ${t(pass.label || 'Pass de saison')}</span>
+                        <span class="vt-tag">${icon('medal', 'w-3 h-3')} ${t(pass.label || 'Pass de saison')}</span>${ico('medal', '#f97316', 64)}
                         <div class="vt-perks">
                             <span>${icon('medal', 'w-4 h-4')}<small>${t('Piste Prestige')}</small></span>
                             <span>${icon('coin', 'w-4 h-4')}<b>1 150</b><small>${t('crédits')}</small></span>
@@ -22431,10 +22349,10 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                         </div>`;
                     }).join('')}
                 </div>
-                <p class="vt-foot">${t("Purement financier — aucune installation n'apporte le moindre avantage sportif.")}</p>
             </div>`;
         this.renderAcademyRegion();
-        this.mountCampusStadium(this._campusTod || 'clear');
+        const dz = STADIUM_DESIGNS.find(s => s.id === this.activeStadium);
+        this.mountCampusStadium(this._campusTod || (dz && dz.lights ? 'night' : 'clear'));
     }
 
     // Stade du club en 3D dans le Campus (voir Match3D.stadiumPreview).
@@ -22450,7 +22368,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             b.style.background = on ? '#f97316' : ''; b.style.borderColor = on ? 'transparent' : '';
         });
         Match3D.stadiumPreview(box, {
-            club: this.userClubName, capacity: st.capacity, name: st.name, weather: this._campusTod, fill: 0.9,
+            club: this.userClubName, capacity: st.capacity, name: st.name, weather: this._campusTod, fill: 0.9, fixed: true, design: this.activeStadium || '',
             tifo: this.campusTifo ? this.campusTifo() : null
         }).then(ok => {
             // la 3D a pris : le dessin de secours peut disparaître
@@ -22814,7 +22732,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                         linear-gradient(180deg, rgba(5,9,18,.45), rgba(5,9,18,.93) 65%, #05070d 100%)"></div>
                     <div class="absolute top-3 start-3 end-3 flex items-center justify-between">
                         <span class="text-[10px] uppercase font-bold tracking-widest ${kind === 'happy' ? 'text-emerald-400' : kind === 'general' ? 'text-slate-300' : 'text-red-400'}">
-                            ${kind === 'happy' ? 'Interview — satisfait' : kind === 'general' ? 'Interview — presse' : 'Interview — tensions'}
+                            ${kind === 'happy' ? t('Interview — satisfait') : kind === 'general' ? t('Interview — presse') : t('Interview — tensions')}
                         </span>
                         <span class="text-[10px] ${posColor(p.position,'text')} uppercase font-bold bg-black/50 backdrop-blur px-2 py-0.5 rounded-lg">${p.position}</span>
                     </div>
@@ -23429,19 +23347,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         wrap.className = 'fixed inset-0 z-[130] flex items-center justify-center p-4';
         wrap.innerHTML = `
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="document.getElementById('tier-modal').remove()"></div>
-            <div class="relative z-10 w-full max-w-sm rounded-2xl border ${isLegend ? 'border-yellow-500/50' : 'border-brand-500/40'} overflow-hidden shadow-2xl"
-                 style="background:linear-gradient(160deg,#0d1526,#0a0f1c)">
-                <div class="p-5 text-center" style="background:radial-gradient(ellipse 80% 100% at 50% 0%, ${isLegend ? 'rgba(250,204,21,.16)' : 'rgba(249,115,22,.14)'}, transparent 70%)">
-                    <div class="flex justify-center mb-2 ${isLegend ? 'text-yellow-400' : 'text-brand-500'}">${icon(isLegend ? 'trophy' : 'medal', 'w-10 h-10')}</div>
-                    <p class="text-[10px] uppercase font-bold tracking-widest text-slate-500">${t('Palier atteint')}</p>
-                    <h3 class="font-teko text-3xl text-white uppercase leading-none mt-1">${tier.label}</h3>
-                    <p class="text-xs text-slate-400 mt-2">${tier.desc}</p>
-                    <p class="text-sm ${isLegend ? 'text-yellow-400' : 'text-brand-400'} font-bold mt-3">${detail}</p>
-                </div>
-                <div class="p-4 border-t border-white/5">
-                    <button onclick="document.getElementById('tier-modal').remove(); app.switchView('squad')"
-                        class="w-full btn-primary py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-widest text-white">${t("Voir l'effectif")}</button>
-                </div>
+            <div class="u-pop${isLegend ? ' is-gold' : ''}">
+                <span class="u-obj" style="background-image:url(img/r3/${isLegend ? 'cup' : 'medal'}.webp)"></span>
+                <small>${t('Palier atteint')}</small>
+                <h3>${tier.label}</h3>
+                <p>${tier.desc}</p>
+                <b class="u-gain">${detail}</b>
+                <button onclick="document.getElementById('tier-modal').remove(); app.switchView('squad')" class="btn-primary u-go">${t("Voir l'effectif")}</button>
             </div>`;
         document.body.appendChild(wrap);
     }
@@ -23495,7 +23407,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     <div class="w-14 h-14 rounded-xl overflow-hidden bg-gradient-to-b from-white/10 to-transparent border border-white/10 shrink-0">${playerFaceSVG(p)}</div>
                     <div class="min-w-0 flex-1">
                         <p class="text-sm font-bold text-white truncate">${p.name}${isReserve ? ` <span class="badge-status badge-info align-middle">${t('Académie')}</span>` : ''}</p>
-                        <p class="text-[10px] text-slate-500">${p.position}${p.exactPosition ? ` &bull; ${p.exactPosition}` : ''} &bull; ${p.age || '?'} ans${p.nationality ? ` &bull; ${p.nationality.flag} ${p.nationality.name}` : ''}</p>
+                        <p class="text-[10px] text-slate-500">${p.position}${p.exactPosition ? ` &bull; ${p.exactPosition}` : ''} &bull; ${p.age || '?'} ${t('ans')}${p.nationality ? ` &bull; ${p.nationality.flag} ${p.nationality.name}` : ''}</p>
                         <p class="text-[10px] text-slate-500">Né le ${formatPlayerBirth(p)}</p>
                     </div>
                     <div class="shrink-0 text-center">
@@ -23592,7 +23504,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 mb-3">${statGrid(p, true)}</div>`}
                     <div class="p-3 rounded-xl bg-ui-800/40 border border-white/5 mb-3">
                         <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">${t('Total carrière')}</p>
-                        <p class="text-xs text-slate-300">${car[0]} ${t('matchs')} &bull; ${car[1]} buts &bull; ${car[2]} passes${car[3] ? ` &bull; ${car[3]} ${t('saison')}${car[3] > 1 ? 's' : ''}` : ''}</p>
+                        <p class="text-xs text-slate-300">${car[0]} ${t('matchs')} &bull; ${car[1]} ${t('buts')} &bull; ${car[2]} ${t('passes')}${car[3] ? ` &bull; ${car[3]} ${t('saison')}${car[3] > 1 ? 's' : ''}` : ''}</p>
                     </div>
                     ${hist.length ? `
                     <div class="p-3 rounded-xl bg-ui-800/40 border border-white/5">
@@ -23763,16 +23675,14 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     ${PLAYER_PACKS.map((pk, n) => {
                         const afford = (this.gems || 0) >= pk.gemCost;
                         const [minOvr, maxOvr] = pk.ovrRange || [80, 88];
-                        const faces = Array.from({ length: Math.min(pk.count, 4) }, (_, i) =>
-                            `<span class="vt-face" style="--i:${i}">${playerFaceSVG({ id: 'preview_' + pk.id + '_' + i, name: '?', age: 27, position: ['GB', 'DEF', 'MIL', 'ATT'][(i + n) % 4] }, { plain: true })}</span>`).join('');
                         return `
                         <div class="vt-tile is-pack ${pk.tag ? 'is-hot' : ''}" title="${t(pk.desc)}">
                             ${pk.tag ? `<span class="vt-flag">${t(pk.tag)}</span>` : ''}
-                            <span class="vt-faces">${faces}${pk.count > 4 ? `<i>+${pk.count - 4}</i>` : ''}</span>
+                            <span class="vt-ic" style="--c:${n === 2 ? '#f97316' : '#38bdf8'};--s:${[78, 88, 98][n] || 84}px">${R3.art(['pack1', 'pack2', 'pack3'][n] || 'pack2')}</span>
                             <b class="vt-val">${minOvr}–${maxOvr}</b>
                             <small class="vt-cap">${pk.count} ${pk.count > 1 ? t('joueurs confirmés') : t('joueur confirmé')}</small>
                             <span class="vt-acts">
-                                <button type="button" class="vt-buy is-gem" onclick="app.buyPlayerPack('${pk.id}')" ${afford ? '' : 'disabled'}>${pk.gemCost} ${icon('gem', 'w-3 h-3')}</button>
+                                <button type="button" class="vt-buy is-gem" onclick="${afford ? `app.buyPlayerPack('${pk.id}')` : "document.getElementById('shop-gems-section')?.scrollIntoView({behavior:'smooth',block:'center'})"}">${pk.gemCost} ${icon('gem', 'w-5 h-5')}</button>
                                 <button type="button" class="vt-buy is-soft" onclick="app.buyIAP('${pk.sku}')" ${this._buyInFlight ? 'disabled' : ''}>${pk.price}</button>
                             </span>
                         </div>`;
@@ -24548,7 +24458,7 @@ simulateAIBypassMatchday(otherMatches) {
             lm.oppDrain = oi.drain;
             lm.deadBallMod = oi.deadBall;
 
-            // Routines : le danger de VOS coups de pied arretes depend de la
+            // Routines : le danger de VOS coups de pied arrêtés depend de la
             // routine choisie et de son adequation avec l'effectif. Une routine
             // mal choisie rend les corners inoffensifs, une routine bien choisie
             // en fait une arme.
@@ -24620,7 +24530,8 @@ simulateAIBypassMatchday(otherMatches) {
             if (Match3D.setConditions) Match3D.setConditions({
                 weather: lm.cond && lm.cond.weather ? lm.cond.weather.id : 'clear',
                 pitch: lm.cond && lm.cond.pitch ? lm.cond.pitch.id : 'correct',
-                capacity: cap, name: stInfo.name, fill, cond: lm.cond
+                capacity: cap, name: stInfo.name, fill, cond: lm.cond,
+                design: lm.home.name === this.userClubName ? (this.activeStadium || '') : ''   // habillage acheté : visible chez vous
             });
             Match3D.setTeams(lm.home.name, lm.away.name);
             try { this.applyMatchTifo && this.applyMatchTifo(); } catch (e) { console.warn('[tifo]', e); }
@@ -24790,9 +24701,19 @@ simulateAIBypassMatchday(otherMatches) {
         this.render2DFrame(MATCHSIM.frame(), dur);
     }
 
+    // Match en 3D : le terrain 2D est caché dessous. Bouger ses 22 pions et son ballon obligeait
+    // le téléphone à recalculer toute la page à chaque image (6 ms sur 14, mesuré).
+    pitch2DHidden() {
+        const l = this._tokLayer && this._tokLayer.isConnected ? this._tokLayer : (this._tokLayer = document.getElementById('match-tokens-layer'));
+        const h = !!l && l.style.visibility === 'hidden';
+        if (h) this._pitch2DFresh = true;                     // au retour en 2D, tout est remis en place d'un coup
+        return h;
+    }
+
     renderBallOnly() {
         if (!MATCHSIM.active) return;
         const b = MATCHSIM.ballNow();
+        if (this.pitch2DHidden()) return;
         const ball = document.getElementById('anim-ball');
         if (!ball) return;
         ball.style.transition = 'none';
@@ -24807,6 +24728,7 @@ simulateAIBypassMatchday(otherMatches) {
     // Chaque pastille porte son POSTE : on voit d'un coup d'œil que l'ailier
     // gauche reste sur sa touche et que la sentinelle ne quitte pas l'axe.
     render2DFrame(f, dur) {
+        if (this.pitch2DHidden()) return;
         if (this._pitch2DFresh) { dur = 0; this._pitch2DFresh = false; }
         const put = (id, d, isCarrier) => {
             const el = document.getElementById(id);
@@ -25752,7 +25674,25 @@ simulateAIBypassMatchday(otherMatches) {
             this.updateLiveStatus('Terminé'); // FIX #95
 
             document.getElementById('btn-end-match').classList.remove('hidden');
+            this.fullTimeScene();
         }
+    }
+
+    // Fête du coup de sifflet final : titre, ambiance et scène 3D, derrière le bouton « Fin du match ».
+    fullTimeScene(pso) {
+        const lm = this.liveMatch;
+        if (!lm || document.documentElement.classList.contains('k26-on')) return;       // match passé : pas de fête
+        const d = pso ? (pso.name === lm.home.name ? 1 : -1) : (lm.homeScore || 0) - (lm.awayScore || 0);
+        const mine = lm.home.name === this.userClubName ? d : -d;
+        try { if (window.Match3D && Match3D.fullTime) Match3D.fullTime(d > 0 ? 'H' : d < 0 ? 'A' : null); } catch (e) { console.warn('[3D] fin de match', e); }
+        try { SFX.applause(mine > 0 ? 1.4 : 0.6); } catch (e) {}
+        const host = document.getElementById('btn-end-match').closest('#view-match') || document.body;
+        document.getElementById('ft26')?.remove();
+        const el = document.createElement('div');
+        document.documentElement.classList.remove('sm-panel-open');   // un panneau resté ouvert cacherait la bannière
+        el.id = 'ft26'; el.className = mine > 0 ? 'is-win' : mine < 0 ? 'is-loss' : '';
+        el.innerHTML = `<b>${mine > 0 ? t('Victoire !') : mine < 0 ? t('Défaite') : t('Match nul')}</b><span dir="ltr">${clubCrestSVG(lm.home.name)}<i>${lm.homeScore || 0} - ${lm.awayScore || 0}</i>${clubCrestSVG(lm.away.name)}</span>`;
+        host.appendChild(el);
     }
 
     clampNum(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -26660,21 +26600,25 @@ simulateAIBypassMatchday(otherMatches) {
         }
         const club = side ? (side === 'H' ? lm.home.name : lm.away.name) : '';
         const IC = {
-            goal: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#fff"/><path d="M12 7l3.5 2.5-1.3 4h-4.4l-1.3-4z" fill="#0a0e17"/></svg>',
-            red: '<svg viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="16" rx="2" fill="#ef4444"/></svg>',
-            yellow: '<svg viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="16" rx="2" fill="#facc15"/></svg>',
-            sub: '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round"><path d="M7 15V5M4 8l3-3 3 3" stroke="#4ade80"/><path d="M17 9v10M14 16l3 3 3-3" stroke="#f87171"/></svg>',
-            injury: '<svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="6" rx="1" fill="#f87171"/><rect x="9" y="4" width="6" height="16" rx="1" fill="#f87171"/></svg>',
-            chance: '<svg viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2.4"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>',
-            set: '<svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"><path d="M6 21V4h10l-2 4 2 4H6"/></svg>',
+            goal: '<img src="img/r3/ball.webp" alt="">',
+            red: '<svg viewBox="0 0 24 24"><g transform="rotate(10 12 12)"><rect x="7.6" y="4.4" width="10" height="16" rx="2" fill="#7f1d1d"/><rect x="6.6" y="3.4" width="10" height="16" rx="2" fill="#ef4444"/><path d="M8.6 3.4h6a2 2 0 0 1 2 2v2L6.6 14V5.4a2 2 0 0 1 2-2z" fill="#f87171"/></g></svg>',
+            yellow: '<svg viewBox="0 0 24 24"><g transform="rotate(10 12 12)"><rect x="7.6" y="4.4" width="10" height="16" rx="2" fill="#854d0e"/><rect x="6.6" y="3.4" width="10" height="16" rx="2" fill="#facc15"/><path d="M8.6 3.4h6a2 2 0 0 1 2 2v2L6.6 14V5.4a2 2 0 0 1 2-2z" fill="#fde68a"/></g></svg>',
+            sub: '<img src="img/r3/kit.webp" alt="">',
+            injury: '<img src="img/r3/medic.webp" alt="">',
+            chance: '<img src="img/r3/boot.webp" alt="">',
+            set: '<svg viewBox="0 0 24 24"><path d="M8 4.5l11 3.6-11 4.4z" fill="#9a3412"/><path d="M7 3.5l11 3.6L7 11.5z" fill="#f97316"/><path d="M7 3.5l11 3.6-5.4 2.1z" fill="#fdba74" opacity=".55"/><rect x="5" y="2.5" width="2.4" height="19" rx="1.2" fill="#e2e8f0"/><rect x="6.4" y="2.5" width="1" height="19" rx=".5" fill="#64748b"/></svg>',
             whistle: '<svg viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"><circle cx="15" cy="13" r="5"/><path d="M10 13H3M7 9l3 2"/></svg>',
             play: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="#64748b"/></svg>'
         };
+        // le visage du joueur cité (buteur, tireur, averti…)
+        let who = null;
+        if (lm && kind !== 'play' && kind !== 'whistle' && kind !== 'set') { let b = -1; [lm.homeStarters, lm.awayStarters, lm.homeBench, lm.awayBench].forEach(l => (l || []).forEach(p => { const k = p && p.name ? plain.indexOf(p.name) : -1; if (k >= 0 && (b < 0 || k < b)) { b = k; who = p; } })); }
         const key = kind === 'goal' || kind === 'red' || kind === 'sub' || kind === 'injury';
         div.className = `lc-row lc-${kind}${key ? ' is-key' : ''}${side ? ' lc-' + side : ''}`;
         let crest = ''; try { crest = club ? clubCrestSVG(club) : ''; } catch (e) {}
         const score = kind === 'goal' && lm ? `<b class="lc-score">${lm.homeScore} - ${lm.awayScore}</b>` : '';
         div.innerHTML = `<span class="lc-min">${this.matchClock()}</span><span class="lc-ic">${IC[kind]}</span>`
+            + (who ? `<span class="lc-face">${playerFaceSVG(who)}</span>` : '')
             + (crest ? `<span class="lc-crest">${crest}</span>` : '') + `<span class="lc-txt">${text}</span>${score}`; // FIX #89
         const container = document.getElementById('live-commentary');
         container.prepend(div);
@@ -26919,17 +26863,17 @@ simulateAIBypassMatchday(otherMatches) {
                             }).join('') || ('<span style="font-size:11px;color:#475569">' + t('Aucun match joué') + '</span>')}
                         </div>
                         <span style="width:1px;height:11px;background:rgba(255,255,255,.15)"></span>
-                        <span style="font-family:Teko,sans-serif;font-size:19px;color:#f8fafc;line-height:1">${r.opp.force || '?'}</span>
-                        <span style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.1em;font-weight:700">Force</span>
+                        <span style="font-family:Teko,sans-serif;font-size:19px;color:#f8fafc;line-height:1">${r.opp.force ? Math.round(r.opp.force) : '?'}</span>
+                        <span style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.1em;font-weight:700">${t('Force')}</span>
                     </div>
                     <p class="pm-sub" style="margin-top:8px">${r.hasScout
                         ? t('Rapport complet du recruteur chef')
                         : t("Sans recruteur : estimation approximative")}</p>
                 </div>
                 <div class="pm-body">
-                    <div class="pm-block">
+                    <div class="pm-block is-how">
                         <h4>${t('Comment ils jouent')}</h4>
-                        ${[r.lines[r.tac.style], r.chanLines[r.tac.chan] || r.chanLines.mixed, r.pressLines[r.tac.press], r.lineLines[r.tac.line]].filter(Boolean).map(x => `<p>${t(x)}</p>`).join('')}
+                        ${[r.lines[r.tac.style], r.chanLines[r.tac.chan] || r.chanLines.mixed, r.pressLines[r.tac.press], r.lineLines[r.tac.line]].map((x, i) => x ? `<p><i style="background-image:url(img/r3/${['ball', 'target', 'bolt', 'shield'][i]}.webp)"></i>${t(x)}</p>` : '').join('')}
                     </div>
                     <div class="pm-block">
                         <h4>${t('Les hommes à surveiller')}</h4>
@@ -26944,9 +26888,9 @@ simulateAIBypassMatchday(otherMatches) {
                     </div>
                 </div>
                 <div class="pm-foot" style="display:flex;gap:8px">
-                    <button type="button" class="pm-back" onclick="app.abortPreMatch()" aria-label="Retour">
+                    <button type="button" class="pm-back" onclick="app.abortPreMatch()" aria-label="${t('Retour')}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M15 18l-6-6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        Retour
+                        ${t('Retour')}
                     </button>
                     <button type="button" class="pm-go" style="flex:1" onclick="app.showLineups()">${t('Compositions')}</button>
                 </div>
@@ -28054,6 +27998,7 @@ simulateAIBypassMatchday(otherMatches) {
         try { if (winner.isUser) { SFX.goal(); } else SFX.ooh(); } catch (e) {}
         this.renderShootoutBoard();
         document.getElementById('btn-end-match').classList.remove('hidden');
+        this.fullTimeScene(winner);
     }
 
     renderShootoutBoard() {
@@ -28123,6 +28068,7 @@ simulateAIBypassMatchday(otherMatches) {
 
     renderShoutMenu(open) {
         let m = document.getElementById('shout-menu');
+        document.documentElement.classList.toggle('shout-on', !!open);
         if (!open) { if (m) m.remove(); return; }
         const box = document.getElementById('pitch-container') || document.getElementById('view-match');
         if (!box) return;
@@ -28424,7 +28370,7 @@ simulateAIBypassMatchday(otherMatches) {
                 <button onclick="app.toggleLiveTacticsModal()" class="sp-close" aria-label="${t('Fermer')}">${icon('close','w-4 h-4')}</button>
             </div>
             ${this.formationStripHTML(tac.formation, true)}
-            <div class="tb lt-tb"><div class="tb-pitch">${this.tacBoardSVG(tac)}</div><div class="tb-rows">${this.tacRowsHTML(tac, true)}</div></div>
+            <div class="tb lt-tb"><div class="tb-pitch">${this.tacBoardSVG(tac, true)}</div><div class="tb-rows">${this.tacRowsHTML(tac, true)}</div></div>
             <button onclick="app.toggleLiveTacticsModal()" class="lt-go">${t('Reprendre le match')}</button>`;
     }
 
@@ -28451,6 +28397,7 @@ simulateAIBypassMatchday(otherMatches) {
 
     finishLiveMatch() {
         this.dismissAssistantTip();
+        document.getElementById('ft26')?.remove();
         this.togglePitchFull(false);   // le terrain quitte le plein écran avant l'écran des résultats
         // Coup de sifflet final : sifflet long, puis l'ambiance retombe.
         SFX.whistle(true);
@@ -29372,31 +29319,15 @@ simulateAIBypassMatchday(otherMatches) {
         modal.id = 'end-season-modal';
         modal.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm';
         modal.innerHTML = `
-            <div class="bg-ui-900 border border-white/10 rounded-2xl w-full max-w-sm mx-4 shadow-2xl overflow-hidden">
-                <div class="bg-gradient-to-r from-yellow-600 to-yellow-400 px-4 py-4 text-center">
-                    <div class="mb-1 flex justify-center">${icon('trophy','w-9 h-9')}</div>
-                    <div class="font-teko text-2xl text-white uppercase tracking-wider">${t('Fin de la saison')} ${this.currentSeason || 1}</div>
-                </div>
-                <div class="p-5 text-center">
-                    <div class="w-16 h-16 mx-auto mb-3">${clubCrestSVG(this.userClubName || 'Club')}</div>
-                    <p class="text-slate-300 text-sm mb-1">${t('Votre club termine à la')}</p>
-                    <p class="font-teko text-5xl text-white font-black leading-none mb-1">${finalRank}<span class="text-2xl text-slate-400">${t('e place')}</span></p>
-                    <p class="text-emerald-400 font-bold text-sm mt-3">Prime de championnat : +${formatMoney(prizeMoney)}</p>
-                    ${this.seasonAwards ? `<p class="text-yellow-400 font-bold text-xs mt-2 inline-flex items-center gap-1.5">${icon('medal','w-3 h-3')} ${t('Gala des trophées')} : ${this.seasonAwards.paid > 0 ? tf('+{amount} de primes', { amount: formatMoney(this.seasonAwards.paid) }) : t('aucun lauréat chez vous')}</p>` : ''}
-                </div>
-                <div class="px-5 pb-5 flex flex-col gap-3">
-                    ${this.seasonAwards ? `<button onclick="app.showAwardsModal()"
-                        class="w-full py-3 bg-gradient-to-r from-yellow-600 to-amber-400 text-white font-bold rounded-xl text-sm transition-opacity hover:opacity-90">
-                        <span class="inline-flex items-center justify-center gap-2">${icon('medal','w-4 h-4')} ${t('Voir les trophées de la saison')}</span>
-                    </button>` : ''}
-                    <button onclick="document.getElementById('end-season-modal').remove(); app.enterOffseason();"
-                        class="w-full py-3 bg-brand-500 hover:bg-brand-400 text-white font-bold rounded-xl text-sm transition-colors">
-                        ${t('Démarrer la saison suivante')}
-                    </button>
-                    <button onclick="document.getElementById('end-season-modal').remove(); app.showSeasonEndStandby();"
-                        class="w-full py-2 bg-white/5 hover:bg-white/10 text-slate-400 font-bold rounded-xl text-sm transition-colors">
-                        ${t("Consulter les stats d'abord")}
-                    </button>
+            <div class="es-box${finalRank === 1 ? ' is-champ' : ''}">
+                <div class="es-l"><span class="es-cup" style="background-image:url(img/r3/${finalRank === 1 ? 'cup' : finalRank <= 3 ? 'medal' : 'ball'}.webp)"></span><span class="es-cr">${clubCrestSVG(this.userClubName || 'Club')}</span></div>
+                <div class="es-r"><small>${t('Fin de la saison')} ${this.currentSeason || 1}</small>
+                    <p class="es-rk">${finalRank}<em>${finalRank === 1 && (this.lang || 'fr') === 'fr' ? 're place' : t('e place')}</em></p>
+                    <div class="es-gain"><i style="background-image:url(img/r3/cash.webp)"></i><span>${t('Prime de championnat')}</span><b>+${formatMoney(prizeMoney)}</b></div>
+                    ${this.seasonAwards && this.seasonAwards.paid > 0 ? `<div class="es-gain"><i style="background-image:url(img/r3/star.webp)"></i><span>${t('Gala des trophées')}</span><b>+${formatMoney(this.seasonAwards.paid)}</b></div>` : ''}
+                    <button onclick="document.getElementById('end-season-modal').remove(); app.enterOffseason();" class="btn-primary u-go">${t('Démarrer la saison suivante')}</button>
+                    <div class="es-two">${this.seasonAwards ? `<button onclick="app.showAwardsModal()" class="btn-secondary">${t('Voir les trophées de la saison')}</button>` : ''}
+                    <button onclick="document.getElementById('end-season-modal').remove(); app.showSeasonEndStandby();" class="btn-secondary">${t("Consulter les stats d'abord")}</button></div>
                 </div>
             </div>`;
         document.body.appendChild(modal);
@@ -30061,7 +29992,7 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
 
         const chip = x => `
             <div class="fin-chip">
-                <span class="fin-dot" style="background:${x.color}"></span>
+                ${window.R3 ? `<span class="fin-art" style="--c:${x.color}">${R3.art({ ticketing: 'crown', tv: 'mega', bonus: 'cup', campus: 'gift', sponsors: 'cash' }[x.key])}</span>` : `<span class="fin-dot" style="background:${x.color}"></span>`}
                 <span class="fin-chip-label">${x.label}</span>
                 <span class="fin-chip-val">${formatMoney(x.value)}</span>
             </div>`;
@@ -30072,7 +30003,7 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
                     <div class="fin-hero-label">${t('Solde du mois (projeté)')}</div>
                     <div class="fin-hero-val">${positive ? '+' : '−'}${formatMoney(Math.abs(projected))}</div>
                 </div>
-                <div class="fin-hero-ic">${icon(positive ? 'coin' : 'alert', 'w-7 h-7')}</div>
+                <div class="fin-hero-ic">${window.R3 ? R3.art(positive ? 'coin3' : 'cash') : icon(positive ? 'coin' : 'alert', 'w-7 h-7')}</div>
             </div>
 
             <div class="fin-bars">
@@ -30333,7 +30264,7 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
             let nextOpp = isHome ? userFixture.away : userFixture.home;
             
             // 1. Infos des équipes (Noms, Logos, OVR)
-            document.getElementById('dash-home-name').innerHTML = `${myClub.name}<br><span class="text-[10px] text-brand-500 font-normal tracking-widest">OVR ${myClub.force}</span>`;
+            document.getElementById('dash-home-name').innerHTML = `${myClub.name}<br><span class="text-[10px] text-brand-500 font-normal tracking-widest">OVR ${Math.round(myClub.force)}</span>`;
             document.getElementById('dash-home-logo').innerHTML = clubCrestSVG(myClub.name);
             const cafBadge = userFixture.type && userFixture.type.startsWith('CAF') ? `<br><span style="font-size:11px;color:#facc15;">${t('Continental')}</span>` : '';
 
@@ -30357,11 +30288,11 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
                     fxType === 'CONF'        ? t('Conf. africaine') :
                     t('Championnat');
             }
-            document.getElementById('dash-away-name').innerHTML = `${nextOpp.name}<br><span class="text-[10px] text-slate-500 font-normal tracking-widest">OVR ${nextOpp.force}</span>${cafBadge}`;
+            document.getElementById('dash-away-name').innerHTML = `${nextOpp.name}<br><span class="text-[10px] text-slate-500 font-normal tracking-widest">OVR ${Math.round(nextOpp.force)}</span>${cafBadge}`;
             document.getElementById('dash-away-logo').innerHTML = clubCrestSVG(nextOpp.name);
 
             // 2. Différence de niveau (OVR)
-            let diff = myClub.force - nextOpp.force; // Positif si vous êtes plus fort
+            let diff = Math.round(myClub.force) - Math.round(nextOpp.force); // Positif si vous êtes plus fort
             let diffEl = document.getElementById('dash-next-diff');
             if (diffEl) {
                 diffEl.innerText = diff > 0 ? `+${diff}` : diff;
@@ -30664,13 +30595,15 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
         box.innerHTML = `
             <div class="flex items-center justify-between mb-2 mt-1">
                 <span class="acc-title">${t('Résultats')} &bull; ${this.formatMatchdayDate(md)}</span>
-                <span class="badge-status badge-neutral">${rows.length} matchs</span>
+                <span class="badge-status badge-neutral">${rows.length} ${t('matchs')}</span>
             </div>
             <div class="rd-list">${rows.map(line).join('')}</div>`;
     }
 
     renderStandings(forcedLeagueId = null) {
-        const viewLeagueId = forcedLeagueId || document.getElementById('standings-league-selector').value || this.userLeagueId;
+        // première ouverture d'une carrière : le championnat du joueur, pas le premier de la liste
+        const mine = this._stFor !== this.userClubName; this._stFor = this.userClubName;
+        const viewLeagueId = forcedLeagueId || (!mine && document.getElementById('standings-league-selector').value) || this.userLeagueId;
         const leagueData = this.globalData[viewLeagueId];
 
         // Le <select> masqué reste la source de vérité (lu ailleurs dans le moteur)
@@ -30775,68 +30708,19 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
             });
         });
 
-        let topScorers = [...allPlayers].sort((a, b) => b.goals - a.goals).slice(0, 5);
-        let topAssisters = [...allPlayers].sort((a, b) => b.assists - a.assists).slice(0, 5);
-
+        const top5 = k => [...allPlayers].filter(p => p[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, 5);
         let statsContainer = document.getElementById('standings-stats-container');
         if (!statsContainer) {
-            const viewStandings = document.getElementById('view-standings');
             statsContainer = document.createElement('div');
             statsContainer.id = 'standings-stats-container';
-            statsContainer.className = 'grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6';
-            viewStandings.appendChild(statsContainer);
+            (document.getElementById('std-pane-summary') || document.getElementById('view-standings')).appendChild(statsContainer);
         }
-
-        statsContainer.innerHTML = `
-            <div class="panel-glass rounded-2xl p-6">
-                <h4 class="font-teko text-2xl text-white uppercase mb-4 flex items-center gap-2">
-                    <span class="text-brand-500">${icon('ball','w-4 h-4')}</span> ${t('Meilleurs Buteurs')}
-                </h4>
-                <div class="flex flex-col gap-2">
-                    ${topScorers.map((p, i) => `
-                        <div onclick="app.openPlayerCard('${p.id}')" class="flex items-center justify-between p-2 rounded-lg bg-ui-800/50 border border-white/5 hover:bg-white/5 transition-colors cursor-pointer">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="text-slate-500 font-bold text-xs w-3 shrink-0">${i+1}.</span>
-                                <div class="w-8 h-8 rounded-full bg-ui-900 border border-white/10 overflow-hidden shrink-0">${playerFaceSVG(p)}</div>
-                                <div class="w-5 h-5 shrink-0">${clubCrestSVG(p.teamName)}</div>
-                                <div class="min-w-0">
-                                    <p class="text-sm font-bold text-white leading-none truncate">${p.name}</p>
-                                    <p class="text-[10px] text-slate-400 uppercase mt-1 truncate">${p.teamName}</p>
-                                </div>
-                            </div>
-                            <div class="flex flex-col items-end shrink-0">
-                                <span class="font-teko text-xl text-brand-500 font-bold leading-none">${p.goals}</span>
-                                <span class="text-[10px] text-slate-500 uppercase">Buts</span>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-            </div>
-            <div class="panel-glass rounded-2xl p-6">
-                <h4 class="font-teko text-2xl text-white uppercase mb-4 flex items-center gap-2">
-                    <span class="text-emerald-500">${icon('target','w-4 h-4')}</span> ${t('Meilleurs Passeurs')}
-                </h4>
-                <div class="flex flex-col gap-2">
-                    ${topAssisters.map((p, i) => `
-                        <div onclick="app.openPlayerCard('${p.id}')" class="flex items-center justify-between p-2 rounded-lg bg-ui-800/50 border border-white/5 hover:bg-white/5 transition-colors cursor-pointer">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="text-slate-500 font-bold text-xs w-3 shrink-0">${i+1}.</span>
-                                <div class="w-8 h-8 rounded-full bg-ui-900 border border-white/10 overflow-hidden shrink-0">${playerFaceSVG(p)}</div>
-                                <div class="w-5 h-5 shrink-0">${clubCrestSVG(p.teamName)}</div>
-                                <div class="min-w-0">
-                                    <p class="text-sm font-bold text-white leading-none truncate">${p.name}</p>
-                                    <p class="text-[10px] text-slate-400 uppercase mt-1 truncate">${p.teamName}</p>
-                                </div>
-                            </div>
-                            <div class="flex flex-col items-end shrink-0">
-                                <span class="font-teko text-xl text-emerald-500 font-bold leading-none">${p.assists}</span>
-                                <span class="text-[10px] text-slate-500 uppercase">Passes</span>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-            </div>
-        `;
+        const mineNow = this.userClubName;
+        statsContainer.innerHTML = [['goals', t('Meilleurs Buteurs')], ['assists', t('Meilleurs Passeurs')]].map(([k, title]) => {
+            const l = top5(k);
+            return l.length ? `<div class="tw-poster"><div class="tw-title"><b>${title}</b></div><div class="tw-row is-5">${l.map((p, i) =>
+                this.posterCard(p, { club: p.teamName, big: p[k], star: i === 0, mine: p.teamName === mineNow, sub: t(p.position) })).join('')}</div></div>` : '';
+        }).join('');
         this.setStandingsPane(this._standingsPane || 'table');
     }
 
@@ -30928,7 +30812,8 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
         const wages = sq.reduce((s, p) => s + (p.wage || 0), 0);
         const out = sq.filter(p => p.injuryDays > 0 || p.suspensionDays > 0).length;
         const ending = sq.filter(p => this.contractEndingSoon(p)).length;
-        const tile = (lbl, val, sub, tone) => `<div class="sm-kpi${tone ? ' is-' + tone : ''}"><span>${lbl}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+        const KI = ['kit', 'star', 'clock', 'cash', 'medic', 'clip']; let ki = 0;
+        const tile = (lbl, val, sub, tone) => `<div class="sm-kpi${tone ? ' is-' + tone : ''}"><i class="kpi-ic" style="background-image:url(img/r3/${KI[ki++]}.webp)"></i><span>${lbl}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
         const LINES = [['all', t('Tous')], ['GB', 'GB'], ['DEF', 'DEF'], ['MIL', 'MIL'], ['ATT', 'ATT']];
         const SORTS = [['ovr', t('Note')], ['pos', t('Poste')], ['age', t('Âge')], ['energy', t('Forme')], ['value', t('Valeur')]];
         head.innerHTML = `
@@ -30983,8 +30868,8 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
                 <span class="c-age">${p.age || '?'}</span>
                 <span class="c-ovr">${ovrRing(p.ovr, { size: 30 })}</span>
                 <span class="c-pot">${p.pot || '—'}</span>
-                <span class="c-bar"><small>${en}%</small>${bar(en, eCol)}</span>
-                <span class="c-bar"><small>${mo}%</small>${bar(mo, mCol)}</span>
+                <span class="c-bar is-en"><small>${en}%</small>${bar(en, eCol)}</span>
+                <span class="c-bar is-mo"><small>${mo}%</small>${bar(mo, mCol)}</span>
                 <span class="c-st">${st.join('')}</span>
                 <span class="c-val">${formatMoney(value(p))}</span>
                 <span class="c-ctr${ctr ? ' is-warn' : ''}">${this.contractLabel ? this.contractLabel(p) : ''}</span>
@@ -31281,15 +31166,15 @@ CONTRACT_OFFERS(player) {
             id: 'standard',
             name: 'Prolongation simple',
             duration: veteran ? 1 : 2,
-            desc: "La hausse habituelle, sur une duree courte. Aucun engagement de votre part.",
+            desc: "La hausse habituelle, sur une durée courte. Aucun engagement de votre part.",
             wage: player.wage + base,
             clauses: {}
         },
         {
             id: 'long',
-            name: 'Engagement longue duree',
+            name: 'Engagement longue durée',
             duration: veteran ? 2 : 4,
-            desc: "Vous le bloquez pour longtemps et vous ne revenez pas a la table chaque annee. En echange, il exige plus.",
+            desc: "Vous le bloquez pour longtemps et vous ne revenez pas à la table chaque année. En échange, il exige plus.",
             wage: player.wage + Math.floor(base * 1.35),
             clauses: {},
             morale: 4, trust: 7
@@ -31337,14 +31222,14 @@ openContractOffers(player) {
             <div class="pm-head" style="position:relative">
                 <button type="button" class="sp-close" data-close="1" style="position:absolute;top:0;inset-inline-end:0" aria-label="${t('Fermer')}">&#10005;</button>
                 <span class="pm-badge">${icon('renew', 'w-3 h-3')} ${t('Renouvellement de contrat')}</span>
-                <h3 class="pm-title">${player.name}</h3>
-                <p class="ms-note" style="margin-top:4px">${tf('Salaire actuel : {wage}/mois — OVR {ovr}, {age} ans.', { wage: formatMoney(player.wage), ovr: player.ovr, age: player.age })}</p>
+                <div class="co-who">${faceAvatar(player, 62)}<div><h3 class="pm-title">${player.name}</h3>
+                <p class="ms-note" style="margin-top:4px">${tf('Salaire actuel : {wage}/mois — OVR {ovr}, {age} ans.', { wage: formatMoney(player.wage), ovr: player.ovr, age: player.age })}</p></div></div>
             </div>
-            <div class="sp-body">
+            <div class="sp-body co-grid">
                 ${offers.map(o => `
                     <div class="co-card">
-                        <div class="co-h"><b>${t(o.name)}</b><span>${formatMoney(o.wage)}/${t('mois')}</span></div>
-                        <p class="co-c">${o.duration} ${o.duration > 1 ? t('saisons') : t('saison')} &bull; ${t('jusqu\'a la fin de la saison')} ${(this.currentSeason || 1) + o.duration - 1}</p>
+                        <div class="co-top"><b>${o.duration}</b><small>${o.duration > 1 ? t('saisons') : t('saison')}</small></div>
+                        <div class="co-h"><b>${t(o.name)}</b><span>${formatMoney(o.wage)}<small>/${t('mois')}</small></span></div>
                         <p class="co-d">${t(o.desc)}</p>
                         ${o.clauses.matchBonus ? `<p class="co-c">${tf('Prime de {amount} par titularisation.', { amount: formatMoney(o.clauses.matchBonus) })}</p>` : ''}
                         ${o.clauses.release ? `<p class="co-c">${tf('Clause libératoire fixée à {amount}.', { amount: formatMoney(o.clauses.release) })}</p>` : ''}
@@ -31385,52 +31270,57 @@ renderInbox() {
     const msgs = this.messages || [];
     if (msgs.length === 0) {
         container.innerHTML = (this._inboxTabs || '') + `
-            <div class="flex flex-col items-center justify-center py-12 text-slate-600">
-                <div class="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center mb-3">${icon('clipboard', 'w-7 h-7')}</div>
-                <p class="text-xs uppercase font-bold tracking-widest">${t('Aucun message')}</p>
+            <div class="u-empty"><i style="background-image:url(img/r3/mail.webp)"></i>
+                <p>${t('Aucun message')}</p>
             </div>`;
         return;
     }
 
-    // Chaque type de message a son icône et sa couleur : on identifie la nature
-    // d'un message avant de le lire, au lieu d'un mur de texte uniforme.
+    // Chaque message vient de quelqu'un : un visage, un nom de fonction, une bulle. Ceux qui
+    // attendent une réponse passent devant ; les autres gardent leur ordre.
     const KIND = {
-        offer:          { ic: 'renew',    col: 'text-emerald-400', bg: 'bg-emerald-500/10', bd: 'border-emerald-500/30', lbl: t('Offre reçue') },
-        transfer:       { ic: 'renew',    col: 'text-brand-400',   bg: 'bg-brand-500/10',   bd: 'border-brand-500/30',   lbl: t('Recrutement') },
-        loanRequest:    { ic: 'renew',    col: 'text-sky-400',     bg: 'bg-sky-500/10',     bd: 'border-sky-500/30',     lbl: t('Demande de prêt') },
-        job_offer:      { ic: 'captain',  col: 'text-brand-400',   bg: 'bg-brand-500/10',   bd: 'border-brand-500/40',   lbl: t('Proposition') },
-        warning:        { ic: 'alert',    col: 'text-red-400',     bg: 'bg-red-500/10',     bd: 'border-red-500/30',     lbl: t('Alerte') },
-        contract_alert: { ic: 'clipboard',col: 'text-red-400',     bg: 'bg-red-500/10',     bd: 'border-red-500/30',     lbl: t('Contrat') },
-        ego:            { ic: 'megaphone',col: 'text-red-400',     bg: 'bg-red-500/10',     bd: 'border-red-500/30',     lbl: t('Vestiaire') },
-        morale:         { ic: 'megaphone',col: 'text-amber-400',   bg: 'bg-amber-500/10',   bd: 'border-amber-500/30',   lbl: t('Vestiaire') },
-        tier:           { ic: 'medal',    col: 'text-yellow-400',  bg: 'bg-yellow-500/10',  bd: 'border-yellow-500/30',  lbl: t('Palier') },
-        award:          { ic: 'trophy',   col: 'text-yellow-400',  bg: 'bg-yellow-500/10',  bd: 'border-yellow-500/30',  lbl: t('Distinction') },
-        goal:           { ic: 'target',   col: 'text-emerald-400', bg: 'bg-emerald-500/10', bd: 'border-emerald-500/30', lbl: t('Objectif') },
-        daily:          { ic: 'calm',     col: 'text-brand-400',   bg: 'bg-brand-500/10',   bd: 'border-brand-500/30',   lbl: t('Quotidien') },
-        news:           { ic: 'clipboard',col: 'text-slate-400',   bg: 'bg-white/5',        bd: 'border-white/5',        lbl: t('Info') },
-        adOffer:        { ic: 'renew',    col: 'text-emerald-400', bg: 'bg-emerald-500/10', bd: 'border-emerald-500/25', lbl: t('Bonus') }
+        offer:          { who: 'Directeur sportif', suit: 'navy',  art: 'cash',   c: '#34d399', lbl: t('Offre reçue') },
+        transfer:       { who: 'Directeur sportif', suit: 'navy',  art: 'scout',  c: '#f97316', lbl: t('Recrutement') },
+        loanRequest:    { who: 'Directeur sportif', suit: 'navy',  art: 'clip',   c: '#38bdf8', lbl: t('Demande de prêt') },
+        job_offer:      { who: 'Président',         suit: 'noir', art: 'clip', c: '#f97316', lbl: t('Proposition') },
+        warning:        { who: 'Président',         suit: 'noir', art: 'mega', c: '#f87171', lbl: t('Alerte') },
+        contract_alert: { who: 'Secrétaire du club', suit: 'navy', art: 'clip',   c: '#f87171', lbl: t('Contrat') },
+        ego:            { who: 'Capitaine',         player: 1,     art: 'mega',   c: '#f87171', lbl: t('Vestiaire') },
+        morale:         { who: 'Capitaine',         player: 1,     art: 'heart',  c: '#fbbf24', lbl: t('Vestiaire') },
+        tier:           { who: 'Président',         suit: 'noir', art: 'medal', c: '#facc15', lbl: t('Palier') },
+        award:          { who: 'Président',         suit: 'noir', art: 'cup', c: '#facc15', lbl: t('Distinction') },
+        goal:           { who: 'Président',         suit: 'noir', art: 'target', c: '#34d399', lbl: t('Objectif') },
+        daily:          { who: 'Partenaire du club', suit: 'navy', art: 'gift',   c: '#f97316', lbl: t('Quotidien') },
+        academy:        { who: "Responsable de l'académie", suit: 'navy', art: 'cap', c: '#34d399', lbl: t('Académie') },
+        news:           { who: 'Secrétaire du club', suit: 'navy', art: 'mail',   c: '#94a3b8', lbl: t('Info') },
+        adOffer:        { who: 'Partenaire du club', suit: 'navy', art: 'gift',   c: '#34d399', lbl: t('Bonus') }
     };
+    const face = (k, m) => {
+        try {
+            if (m.clubName) return clubCrestSVG(m.clubName);
+            const p = m.playerId && (this.userSquad || []).find(x => x.id === m.playerId);
+            if (p) return playerFaceSVG(p, { club: this.userClubName });
+            if (k.player) { const c = (this.userSquad || []).find(x => x.id === this.captainId) || (this.userSquad || []).slice().sort((a, b) => (b.age || 0) - (a.age || 0))[0]; if (c) return playerFaceSVG(c, { club: this.userClubName }); }
+            const seed = crestSeed(this.userClubName + k.who);
+            return managerPortraitSVG(k.who + this.userClubName, MANAGER_SUITS[k.suit] ? k.suit : 'navy', { variant: seed % 4, age: 45 + seed % 15 });
+        } catch (e) { return R3.art(k.art); }
+    };
+    const wants = m => m.type === 'offer' || m.type === 'loanRequest' || m.type === 'job_offer' || m.type === 'adOffer' || (m.euro && this.euroOffer);
+    const sorted = msgs.filter(wants).concat(msgs.filter(m => !wants(m)));
 
-    container.innerHTML = (this._inboxTabs || '') + msgs.map(m => {
+    container.innerHTML = (this._inboxTabs || '') + sorted.map(m => {
         const k = KIND[m.type] || KIND.news;
         const isOffer = m.type === 'offer';
         const isLoanReq = m.type === 'loanRequest';
         const isJobOffer = m.type === 'job_offer';
         const isAdOffer = m.type === 'adOffer';
-        const hasAction = isOffer || isLoanReq || isJobOffer || isAdOffer;
 
         return `
-        <div class="panel-glass rounded-xl p-3 mb-2 border ${m.read && !hasAction ? 'border-white/5 opacity-60' : k.bd}">
-            <div class="flex items-start gap-3">
-                <span class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center ${k.bg} ${k.col}">
-                    ${icon(k.ic, 'w-5 h-5')}
-                </span>
-                <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-2 mb-1">
-                        <span class="text-[10px] uppercase font-bold tracking-widest ${k.col}">${k.lbl}</span>
-                        ${!m.read ? `<span class="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0"></span>` : ''}
-                    </div>
-                    <p class="text-white text-xs leading-relaxed">${this.messageText(m)}</p>
+        <div class="mp-row ${m.read && !wants(m) ? 'is-read' : 'is-new'} ${wants(m) ? 'is-ask' : ''}" style="--c:${k.c}">
+            <span class="mp-face ${m.clubName ? 'is-club' : ''}">${face(k, m)}<i>${R3.art(k.art)}</i></span>
+            <div class="mp-bubble">
+                    <div class="mp-top"><b>${t(k.who)}</b><small>${k.lbl}</small></div>
+                    <p>${this.messageText(m)}</p>
 
                     ${isJobOffer && m.clubName ? `
                     <div class="flex items-center gap-2 mt-2.5">
@@ -31464,7 +31354,6 @@ renderInbox() {
                         <button onclick="app.claimAdOffer('${m.id}')" class="flex-1 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest text-white bg-emerald-500 hover:bg-emerald-400 transition-colors">&#9654; ${t('Regarder')}</button>
                         <button onclick="app.dismissAdOffer('${m.id}')" class="flex-1 btn-secondary py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest">${t('Ignorer')}</button>
                     </div>` : ''}
-                </div>
             </div>
         </div>`;
     }).join('');
@@ -31500,7 +31389,8 @@ reputationStars() {
     // générés restent cohérents avec la zone géographique du club.
     _userRegion() {
         const league = LEAGUES.find(l => l.clubs.includes(this.userClubName));
-        return (league && REGIONAL_NAMES[league.region]) ? league.region : 'francophone';
+        const region = league ? league.region : (this.globalData?.[this.userLeagueId]?.region);   // club créé par le joueur : sa ligue
+        return REGIONAL_NAMES[region] ? region : 'francophone';
     }
 
     // ══ COHÉRENCE OVR / ATTRIBUTS DES JEUNES ═════════════════════════════
@@ -32356,6 +32246,46 @@ reputationStars() {
             </div>`;
     }
 
+    // Une carte d'affiche (même dessin que le onze de la journée), réutilisée partout.
+    posterCard(p, o = {}) {
+        const id = p.id ? String(p.id).replace(/'/g, "\\'") : '';
+        return `
+        <button type="button" class="tw-card${o.mine ? ' is-mine' : ''}${o.star ? ' is-star' : ''}" style="--c:${clubKit(o.club).base}" ${id ? `onclick="app.openPlayerCard('${id}')"` : ''}>
+            <span class="tw-crest">${clubCrestSVG(o.club)}</span>
+            <b class="tw-note">${o.big}</b>
+            <span class="tw-kit">${kitSVG(o.club)}</span>
+            <span class="tw-face">${playerFaceSVG({ ...p, id: p.id || p.name, age: p.age || 26, position: p.position || 'ATT' }, { club: o.club })}</span>
+            <span class="tw-id"><b>${p.name.split(' ').pop()}</b><small>${o.sub || ''}</small></span>
+        </button>`;
+    }
+
+    // Les cinq trophées côte à côte, le Ballon d'Or au centre : trophée, tenant, prime.
+    awardStageHtml(aw, scale) {
+        const art = { ballonDor: trophySVG('ballon', true), soulierDor: trophySVG('boot', true), gantDor: trophySVG('glove', true), espoirDor: trophySVG('star', true), passeurDor: R3.art('medal') };
+        const defs = this.awardDefs();
+        return `<div class="ts-stage">${['passeurDor', 'soulierDor', 'ballonDor', 'gantDor', 'espoirDor'].map(k => {
+            const w = aw && aw[k], head = w && this.awardHeadline(k, w);
+            return `<div class="ts-one${k === 'ballonDor' ? ' is-hero' : ''}${w && w.isUser ? ' is-mine' : ''}">
+                <span class="ts-cup">${art[k]}</span>
+                <small>${t(defs.find(d => d.key === k).label)}</small>
+                ${w ? `<span class="ts-who"><i class="ts-face">${playerFaceSVG({ id: w.id || w.name, name: w.name, age: w.age || 26, position: w.position || this.awardFallbackPos(k) })}</i><i class="ts-crest">${clubCrestSVG(w.club)}</i></span>
+                <b>${w.name.split(' ').pop()}</b><em>${head.v} ${head.u}</em>` : '<span class="ts-who is-empty">?</span>'}
+                <strong>${formatMoney(this.awardAmount(k, scale))}</strong>
+            </div>`; }).join('')}</div>`;
+    }
+
+    // Course au Ballon d'Or en affiches, puis le meilleur buteur de chaque championnat.
+    awardRaceHtml(aw) {
+        if (!aw) return '';
+        const top = (aw.nominees || []).map((n, i) => this.posterCard(n, { club: n.club, big: Math.round(n.score), star: i === 0, mine: n.isUser, sub: n.goals ? `${n.goals} ${t('buts')}` : t(n.position || '') })).join('');
+        const sc = Object.entries(aw.leagueScorers || {}).map(([lid, d]) => [lid, (d.podium || [])[0]]).filter(([, p]) => p && p.goals > 0)
+            .sort((a, b) => (b[0] === this.userLeagueId) - (a[0] === this.userLeagueId) || b[1].goals - a[1].goals);
+        return `${top ? `<div class="tw-poster"><div class="tw-title"><b>${t("Top 5 Ballon d'Or")}</b></div><div class="tw-row is-5">${top}</div></div>` : ''}
+            ${sc.length ? `<section class="lg-card mb-3"><h4>${t('Buteurs par championnat')}</h4><div class="ts-sc">${sc.map(([lid, p]) => `
+                <div class="lgx-rec${lid === this.userLeagueId || p.isUser ? ' is-mine' : ''}"><span class="lgx-face">${playerFaceSVG({ id: p.id || p.name, name: p.name, age: 26, position: 'ATT' })}<i>${clubCrestSVG(p.club)}</i></span>
+                <span class="lgx-name"><b>${p.name.split(' ').pop()}</b><small>${lid.replace('_D2', ' 2')}</small></span><strong>${p.goals}</strong></div>`).join('')}</div></section>` : ''}`;
+    }
+
     // Cérémonie de fin de saison
     showAwardsModal(awards) {
         awards = awards || this.seasonAwards;
@@ -32363,65 +32293,16 @@ reputationStars() {
         const existing = document.getElementById('awards-modal');
         if (existing) existing.remove();
 
-        const defs = this.awardDefs();
-        const scale = awards.scale || 1;
-        const cards = this.awardCardHtml(defs.find(d => d.key === 'ballonDor'), awards.ballonDor, scale, true, 'hero')
-            + ['soulierDor', 'passeurDor', 'gantDor', 'espoirDor']
-                .map(k => this.awardCardHtml(defs.find(d => d.key === k), awards[k], scale, true)).join('');
-
-        const scorersRows = Object.entries(awards.leagueScorers || {}).map(([lid, d]) => {
-            const p = (d.podium || [])[0];
-            const mine = lid === this.userLeagueId;
-            return `
-            <tr class="border-b border-white/5 ${mine ? 'bg-brand-500/5' : ''}">
-                <td class="py-1.5 px-2 text-[10px] ${mine ? 'text-brand-400 font-bold' : 'text-slate-400'}">${d.leagueName}</td>
-                <td class="py-1.5 px-2 text-xs ${p && p.isUser ? 'text-yellow-400 font-bold' : 'text-white'}">${p ? p.name : '—'}</td>
-                <td class="py-1.5 px-2 text-[10px] text-slate-500 truncate">${p ? p.club : ''}</td>
-                <td class="py-1.5 px-2 text-end font-teko text-base text-white">${p ? p.goals : '—'}</td>
-            </tr>`;
-        }).join('');
-
-        const podium = (awards.nominees || []).map((n, i) => `
-            <div class="flex items-center gap-2 py-1 border-b border-white/5 last:border-0">
-                <span class="font-teko text-sm w-4 ${i === 0 ? 'text-yellow-400' : 'text-slate-600'}">${i + 1}</span>
-                <div class="min-w-0 flex-1">
-                    <div class="text-xs ${n.isUser ? 'text-yellow-400 font-bold' : 'text-white'} truncate">${n.name}</div>
-                    <div class="text-[10px] text-slate-500 truncate">${n.club} &bull; ${n.goals} b. / ${n.assists} p.</div>
-                </div>
-                <span class="font-teko text-base text-slate-300">${Math.round(n.score)}</span>
-            </div>`).join('');
-
         const modal = document.createElement('div');
         modal.id = 'awards-modal';
-        modal.className = 'fixed inset-0 z-[9999] flex items-start justify-center bg-black/85 backdrop-blur-sm overflow-y-auto py-6';
+        modal.className = 'fixed inset-0 z-[9999] flex items-start justify-center bg-black/85 backdrop-blur-sm overflow-y-auto py-3';
         modal.innerHTML = `
-            <div class="bg-ui-900 border border-white/10 rounded-2xl w-full max-w-2xl mx-4 shadow-2xl overflow-hidden">
-                <div class="bg-gradient-to-r from-yellow-600 to-amber-400 px-4 py-4 flex items-center justify-between">
-                    <div>
-                        <div class="font-teko text-2xl text-white uppercase tracking-wider flex items-center justify-center gap-2">${icon('medal','w-6 h-6')} ${t('Gala des Trophées Africains')}</div>
-                        <div class="text-[10px] text-white/80">${tf('Saison {s} · coefficient sponsors ×{x}', { s: awards.season, x: scale })}</div>
-                    </div>
-                    <button onclick="document.getElementById('awards-modal').remove()" class="bg-white/20 hover:bg-white/30 text-white text-xs font-bold px-3 py-1.5 rounded-lg">${t('Fermer')}</button>
-                </div>
-                <div class="p-4">
-                    ${awards.paid > 0 ? `<div class="mb-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-center">
-                        <span class="text-emerald-400 font-bold text-sm">${t('Primes encaissées : +')}${formatMoney(awards.paid)}</span>
-                        <span class="block text-[10px] text-slate-400">${(awards.rewards || []).map(r => `${r.icon} ${r.player} (${formatMoney(r.amount)})`).join(' &bull; ') || ''}</span>
-                    </div>` : `<div class="mb-3 text-center text-xs text-slate-500">${t("Aucun de vos joueurs n'a été distingué cette saison. Les primes vont à leurs clubs.")}</div>`}
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-4">${cards}</div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div class="bg-ui-800 rounded-lg p-3 border border-white/5">
-                            <h5 class="font-teko text-base text-white uppercase mb-2 flex items-center gap-2">${icon('medal','w-4 h-4')} ${t("Top 5 Ballon d'Or")}</h5>
-                            ${podium || emptyState('medal', 'Aucune donnée', 'py-4')}
-                        </div>
-                        <div class="bg-ui-800 rounded-lg p-3 border border-white/5">
-                            <h5 class="font-teko text-base text-white uppercase mb-2 flex items-center gap-2">${icon('ball','w-4 h-4')} ${t('Meilleur buteur par championnat')}</h5>
-                            <div class="flex flex-col gap-1.5">${scorersRows}</div>
-                        </div>
-                    </div>
-                </div>
+            <div class="ts-gala">
+                <div class="ts-gala-h"><b>${t('Gala des Trophées Africains')}</b><span>${t('Saison')} ${awards.season}</span>
+                    ${awards.paid > 0 ? `<strong>+${formatMoney(awards.paid)}</strong>` : ''}
+                    <button type="button" class="sp-close" onclick="document.getElementById('awards-modal').remove()" aria-label="${t('Fermer')}">&#10005;</button></div>
+                ${this.awardStageHtml(awards, awards.scale || 1)}
+                ${this.awardRaceHtml(awards)}
             </div>`;
         document.body.appendChild(modal);
     }
@@ -32430,67 +32311,7 @@ reputationStars() {
     // individuel des saisons passées, injecté dans l'onglet Héritage.
     awardsPanelHtml() {
         const live = this.computeSeasonAwards();
-        const defs = this.awardDefs();
         const scale = this.awardMoneyScale();
-
-        // Hierarchie : le Ballon d'Or occupe toute la premiere ligne, les quatre
-        // autres distinctions se partagent la seconde. Cinq cartes identiques
-        // dans une grille de trois colonnes laissaient un trou et mettaient la
-        // recompense reine au meme niveau que les autres.
-        const liveCards = live
-            ? this.awardCardHtml(defs.find(d => d.key === 'ballonDor'), live.ballonDor, scale, false, 'hero')
-              + ['soulierDor', 'passeurDor', 'gantDor', 'espoirDor']
-                .map(k => this.awardCardHtml(defs.find(d => d.key === k), live[k], scale, false)).join('')
-            : '';
-
-        const scorersRows = live ? Object.entries(live.leagueScorers).map(([lid, d]) => {
-            const p = (d.podium || [])[0];
-            const mine = lid === this.userLeagueId;
-            return `
-            <div class="flex items-center gap-2 p-2 rounded-xl ${mine ? 'bg-brand-500/10 ring-1 ring-brand-500/30' : 'bg-ui-800/40'}">
-                <span class="text-[10px] font-bold w-8 shrink-0 ${mine ? 'text-brand-400' : 'text-slate-500'}">${lid}</span>
-                ${p ? `<span class="w-6 h-6 rounded-full overflow-hidden bg-ui-900 border border-white/10 shrink-0">${playerFaceSVG({ id: p.name, name: p.name, age: 26, position: 'ATT' })}</span>
-                <span class="w-5 h-5 shrink-0">${clubCrestSVG(p.club)}</span>
-                <span class="text-xs truncate flex-1 ${p.isUser ? 'text-yellow-400 font-bold' : 'text-white'}">${p.name}</span>
-                <span class="font-teko text-lg text-white shrink-0 tnum">${p.goals}</span>`
-                : `<span class="text-[10px] text-slate-600 flex-1">${t('Aucun buteur')}</span>`}
-            </div>`;
-        }).join('') : '';
-
-        const maxScore = live && live.nominees && live.nominees.length ? Math.max(...live.nominees.map(n => n.score)) : 1;
-        const race = live ? (live.nominees || []).map((n, i) => `
-            <div class="flex items-center gap-2 p-2 rounded-xl ${n.isUser ? 'bg-brand-500/10 ring-1 ring-brand-500/30' : 'bg-ui-800/40'} ${i ? 'mt-1.5' : ''}">
-                <span class="font-teko text-base w-5 h-5 shrink-0 flex items-center justify-center rounded-lg ${
-                    i === 0 ? 'bg-yellow-400/20 text-yellow-400' : i === 1 ? 'bg-slate-300/15 text-slate-300'
-                    : i === 2 ? 'bg-amber-700/25 text-amber-500' : 'text-slate-600'}">${i + 1}</span>
-                <span class="w-7 h-7 rounded-full overflow-hidden bg-ui-900 border border-white/10 shrink-0">${playerFaceSVG({ id: n.name, name: n.name, age: 26, position: n.position || 'ATT' })}</span>
-                <span class="w-5 h-5 shrink-0">${clubCrestSVG(n.club)}</span>
-                <div class="min-w-0 flex-1">
-                    <div class="text-xs truncate ${n.isUser ? 'text-yellow-400 font-bold' : 'text-white'}">${n.name}</div>
-                    <!-- Buts / passes / matchs en pastilles chiffrées -->
-                    <div class="flex gap-1 mt-1">
-                        ${[[n.goals, '#f97316'], [n.assists, '#10b981'], [n.apps, '#64748b']].map(([v, col]) => `
-                            <span class="flex items-center gap-1 px-1.5 rounded-lg bg-ui-900">
-                                <span class="w-1 h-1 rounded-full" style="background:${col}"></span>
-                                <span class="text-[10px] font-bold text-white tnum">${v}</span>
-                            </span>`).join('')}
-                    </div>
-                </div>
-                <div class="w-12 shrink-0 text-end">
-                    <div class="font-teko text-lg text-white leading-none tnum">${Math.round(n.score)}</div>
-                    <div class="h-1 bg-ui-900 rounded-full overflow-hidden mt-1">
-                        <div class="h-full rounded-full" style="width:${Math.round(n.score / maxScore * 100)}%;background:${n.isUser ? '#f97316' : '#475569'}"></div>
-                    </div>
-                </div>
-            </div>`).join('') : '';
-
-        // Barème des primes, calibré sur le budget actuel
-        const grid = defs.map(d => `
-            <div class="flex items-center gap-2 py-1.5 border-b border-white/5 last:border-0">
-                <span class="w-6 h-6 shrink-0 rounded-lg bg-yellow-500/10 text-yellow-400 flex items-center justify-center">${d.icon}</span>
-                <span class="text-[10px] text-slate-400 flex-1 truncate">${t(d.label)}</span>
-                <span class="font-teko text-base text-emerald-400 tnum">${formatMoney(this.awardAmount(d.key, scale))}</span>
-            </div>`).join('');
 
         // Palmarès individuel des saisons archivées
         const hist = (this.history || []).filter(h => h.awards);
@@ -32510,9 +32331,9 @@ reputationStars() {
                     <div class="pi-season">
                         <div class="pi-head"><b>S${h.season}</b><span class="${a.paid > 0 ? 'is-paid' : ''}">${a.paid > 0 ? '+' + formatMoney(a.paid) : t('Aucune prime')}</span></div>
                         <div class="pi-grid">
-                            ${win(a.ballonDor, "Ballon d'Or", 'ballon')}
-                            ${win(a.soulierDor, "Soulier d'Or", 'boot')}
-                            ${win(a.gantDor, "Gant d'Or", 'glove')}
+                            ${win(a.ballonDor, t("Ballon d'Or"), 'ballon')}
+                            ${win(a.soulierDor, t("Soulier d'Or"), 'boot')}
+                            ${win(a.gantDor, t("Gant d'Or"), 'glove')}
                             ${win(a.espoirDor, t('Espoir'), 'star')}
                         </div>
                     </div>`;
@@ -32520,33 +32341,9 @@ reputationStars() {
             </div>`;
 
         return `
-        <div class="panel-glass rounded-xl p-4 mb-4 border border-white/5">
-            <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-                <h4 class="font-teko text-xl text-white uppercase flex items-center gap-2">${icon('medal','w-4 h-4')} ${t('Course aux trophées')} ${this.seasonAwards ? '' : t('(en direct)')}</h4>
-                <span class="text-[10px] text-slate-500">${tf('Saison {s} · coefficient sponsors ×{x}', { s: this.currentSeason || 1, x: scale })}</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-4">${liveCards}</div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div class="bg-ui-800 rounded-lg p-3 border border-white/5">
-                    <h5 class="font-teko text-base text-white uppercase mb-2 flex items-center gap-2">${icon('medal','w-4 h-4')} ${t("Top 5 Ballon d'Or")}</h5>
-                    ${race || emptyState('target', 'Aucune donnée pour l&rsquo;instant', 'py-4')}
-                </div>
-                <div class="bg-ui-800 rounded-lg p-3 border border-white/5">
-                    <h5 class="font-teko text-base text-white uppercase mb-2 flex items-center gap-2">${icon('ball','w-4 h-4')} ${t('Buteurs par championnat')}</h5>
-                    <div class="flex flex-col gap-1.5">${scorersRows}</div>
-                </div>
-                <div class="bg-ui-800 rounded-lg p-3 border border-white/5">
-                    <h5 class="font-teko text-base text-white uppercase mb-2 flex items-center gap-2">${icon('medal','w-4 h-4')} Barème des primes</h5>
-                    ${grid}
-                    <p class="text-[10px] text-slate-600 mt-2">Montants recalculés en direct selon votre budget, votre réputation et la richesse de votre championnat. Versés uniquement si le lauréat est chez vous.</p>
-                </div>
-            </div>
-        </div>
-
-        <div class="panel-glass rounded-xl p-4 mb-4 border border-white/5">
-            <h4 class="font-teko text-xl text-white uppercase mb-3">${icon('medal','w-5 h-5')} Palmarès individuel</h4>
-            ${histHtml}
-        </div>`;
+        ${this.awardStageHtml(live, scale)}
+        ${this.awardRaceHtml(live)}
+        ${hist.length ? `<section class="lg-card"><h4>${t('Palmarès individuel')}</h4>${histHtml}</section>` : ''}`;
     }
 
     // Version compacte archivée dans l'historique : on ne garde que les
@@ -32709,7 +32506,7 @@ reputationStars() {
         // Refonte : une carte par saison au lieu d'un tableau de 5 colonnes.
         // Le classement final devient le repère visuel principal (gros chiffre
         // + couleur), le reste tient en une ligne d'écussons.
-        let palmares;
+        let palmares, vitrineHtml = '';
         if (this.history.length === 0) {
             palmares = emptyState('trophy', t('Le palmarès se remplira à la fin de votre première saison'), 'py-6');
         } else {
@@ -32732,80 +32529,38 @@ reputationStars() {
                         <span class="tr-ss">${ss.length ? ss.slice(0, 4).join(' · ') : t('À conquérir')}</span>
                     </div>`).join('')}</div>
             </div>`;
-            palmares = vitrine + `<div class="flex flex-col gap-2">
-                ${this.history.map(h => {
-                    const isChamp = h.userLeagueChampion === h.userClubName;
-                    const cafMine = h.cafWinner === h.userClubName;
-                    const r = h.userRank;
-                    const rankCls = r === 1 ? 'text-yellow-400' : r && r <= 3 ? 'text-emerald-400' : r && r <= 10 ? 'text-slate-300' : 'text-red-400';
-                    const ringCls = r === 1 ? 'border-yellow-400/50 bg-yellow-500/10'
-                                  : r && r <= 3 ? 'border-emerald-500/40 bg-emerald-500/10'
-                                  : 'border-white/10 bg-ui-900';
-                    return `
-                    <div class="flex items-center gap-3 p-3 rounded-xl border ${isChamp ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-white/5 bg-ui-800/40'}">
-                        <!-- Classement final : le repère visuel dominant -->
-                        <div class="w-14 h-14 shrink-0 rounded-xl border ${ringCls} flex flex-col items-center justify-center">
-                            <span class="font-teko text-2xl leading-none ${rankCls}">${r || '—'}</span>
-                            <span class="text-[10px] text-slate-500 uppercase leading-none mt-0.5">${r === 1 ? t('Champion') : t('place')}</span>
-                        </div>
-
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-2 mb-1.5">
-                                <span class="badge-status badge-neutral">S${h.season}</span>
-                                ${h.userPoints !== null ? `<span class="text-[10px] text-slate-500">${h.userPoints} pts</span>` : ''}
-                                ${isChamp ? `<span class="badge-status badge-warning">${icon('trophy','w-3 h-3')} ${t('Titre')}</span>` : ''}
-                                ${cafMine ? `<span class="badge-status badge-brand">${icon('trophy','w-3 h-3')} Continental</span>` : ''}
-                                ${h.afconWinner ? `<span class="badge-status" style="background:rgba(234,179,8,.15);color:#fde047;border-color:rgba(234,179,8,.3)">${icon('trophy','w-3 h-3')} CAN : ${h.afconWinner}</span>` : ''}
-                            </div>
-                            <!-- Vainqueurs : écussons seuls, le nom est au survol.
-                                 Trois noms de clubs par ligne saturaient la carte. -->
-                            <div class="flex items-center gap-2">
-                                <span class="w-6 h-6 shrink-0" title="${t('Champion :')} ${h.userLeagueChampion}">${clubCrestSVG(h.userLeagueChampion)}</span>
-                                ${h.cafWinner ? `<span class="w-6 h-6 shrink-0" title="${t('Vainqueur continental :')} ${h.cafWinner}">${clubCrestSVG(h.cafWinner)}</span>` : ''}
-                                ${h.topScorer ? `<span class="flex items-center gap-1 ms-auto shrink-0" title="${t('Meilleur buteur :')} ${h.topScorer.name}">
-                                    <span class="w-5 h-5 rounded-full overflow-hidden bg-ui-900 border border-white/10">${playerFaceSVG({ id: h.topScorer.name, name: h.topScorer.name, age: 26, position: 'ATT' })}</span>
-                                    <b class="font-teko text-base text-brand-400 tnum">${h.topScorer.goals}</b>
-                                </span>` : ''}
-                            </div>
-                        </div>
-                    </div>`;
-                }).join('')}
-            </div>`;
+            vitrineHtml = vitrine;
+            palmares = `<div class="lgx-seasons">${this.history.map(h => {
+                const r = h.userRank, cups = [
+                    h.userLeagueChampion === h.userClubName && ['league', t('Championnat')],
+                    h.cafWinner === h.userClubName && ['caf', t('Ligue Elite Africaine')]
+                ].filter(Boolean);
+                return `
+                <div class="lgx-season${r === 1 ? ' is-gold' : ''}">
+                    <span class="lgx-rank ${r === 1 ? 'is-gold' : r && r <= 3 ? 'is-green' : ''}"><b>${r || '—'}</b></span>
+                    <span class="lgx-when"><b>${t('Saison')} ${h.season}</b><small>${h.userPoints != null ? h.userPoints + ' pts' : ''}</small></span>
+                    <span class="lgx-cups">${cups.map(([k, l]) => `<i title="${l}">${trophySVG(k, true)}</i>`).join('')}</span>
+                    <span class="lgx-who"><i>${h.userLeagueChampion ? clubCrestSVG(h.userLeagueChampion) : ''}</i><span><small>${t('Champion')}</small><b>${h.userLeagueChampion || '—'}</b></span></span>
+                    ${h.topScorer ? `<span class="lgx-who"><i class="is-face">${playerFaceSVG({ id: h.topScorer.name, name: h.topScorer.name, age: 26, position: 'ATT' })}</i><span><small>${t('Meilleur buteur')} · ${h.topScorer.goals}</small><b>${h.topScorer.name}</b></span></span>` : '<span></span>'}
+                    ${h.afconWinner ? `<span class="lgx-can">CAN : ${h.afconWinner}</span>` : ''}
+                </div>`;
+            }).join('')}</div>`;
         }
 
         // ---------- 2. RECORDS DE TOUS LES TEMPS ----------
         const pool = onlyMine ? registry.filter(r => r.isUserClub) : registry;
-        const board = (title, idx, unit) => {
-            const top = [...pool].sort((a, b) => b.car[idx] - a.car[idx]).filter(r => r.car[idx] > 0).slice(0, 8);
-            if (top.length === 0) return `
-                <div class="bg-ui-800 rounded-lg p-3 border border-white/5">
-                    <h5 class="font-teko text-base text-white uppercase mb-2 flex items-center gap-2">${title}</h5>
-                    ${emptyState('clock', t('Cumuls dès la fin de la 1re saison'), 'py-4')}
-                </div>`;
-            return `
-            <div class="bg-ui-800 rounded-lg p-3 border border-white/5">
-                <h5 class="font-teko text-base text-white uppercase mb-2 flex items-center gap-2">${title}</h5>
-                ${top.map((r, i) => `
-                    <div class="flex items-center gap-2 py-1.5 ${i < top.length - 1 ? 'border-b border-white/5' : ''}">
-                        <!-- Podium : les trois premiers portent une médaille colorée -->
-                        <span class="font-teko text-sm w-5 h-5 shrink-0 flex items-center justify-center rounded-lg ${
-                            i === 0 ? 'bg-yellow-400/20 text-yellow-400'
-                            : i === 1 ? 'bg-slate-300/15 text-slate-300'
-                            : i === 2 ? 'bg-amber-700/25 text-amber-500'
-                            : 'text-slate-600'}">${i + 1}</span>
-                        <div class="w-7 h-7 rounded-full bg-ui-900 border border-white/10 overflow-hidden shrink-0 ${r.active ? '' : 'grayscale opacity-60'}">${playerFaceSVG({ id: r.id || r.name, name: r.name, age: 28, position: r.pos || 'MIL' })}</div>
-                        <div class="w-4 h-4 shrink-0">${clubCrestSVG(r.club)}</div>
-                        <div class="min-w-0 flex-1">
-                            <div class="text-xs text-white truncate">${r.name}${r.active ? '' : ' <span class="text-slate-600 text-[10px]">retraité</span>'}</div>
-                            <!-- Barre de proportion : on voit l'écart au leader, pas juste le rang -->
-                            <div class="h-1 bg-ui-900 rounded-full overflow-hidden mt-1 max-w-[120px]">
-                                <div class="h-full rounded-full" style="width:${Math.round(r.car[idx] / (top[0].car[idx] || 1) * 100)}%;background:${r.isUserClub ? '#f97316' : '#475569'}"></div>
-                            </div>
-                        </div>
-                        <span class="font-teko text-lg text-white shrink-0 tnum">${r.car[idx]}</span>
-                    </div>`).join('')}
-            </div>`;
-        };
+        const BOARDS = [['Buteurs', 1, 'ball'], ['Passeurs', 2, 'target'], ['Matchs joués', 0, 'boot']];
+        const bi = BOARDS[this._legacyBoard || 0][1];
+        const top = [...pool].sort((a, b) => b.car[bi] - a.car[bi]).filter(r => r.car[bi] > 0).slice(0, 8);
+        const boardHtml = `
+            <div class="lgx-tabs">${BOARDS.map(([l, , ic], i) => `<button type="button" class="${i === (this._legacyBoard || 0) ? 'is-on' : ''}" onclick="app._legacyBoard=${i};app.renderLegacy()">${R3.art(ic)}<span>${t(l)}</span></button>`).join('')}</div>
+            ${top.length ? `<div class="lgx-board">${top.map((r, i) => `
+                <div class="lgx-rec${r.isUserClub ? ' is-mine' : ''}">
+                    <b class="lgx-pos p${i + 1}">${i + 1}</b>
+                    <span class="lgx-face${r.active ? '' : ' is-old'}">${playerFaceSVG({ id: r.id || r.name, name: r.name, age: 28, position: r.pos || 'MIL' })}<i>${clubCrestSVG(r.club)}</i></span>
+                    <span class="lgx-name"><b>${r.name}</b>${r.active ? '' : `<small>${t('retraité')}</small>`}<em><i style="width:${Math.round(r.car[bi] / (top[0].car[bi] || 1) * 100)}%"></i></em></span>
+                    <strong>${r.car[bi]}</strong>
+                </div>`).join('')}</div>` : emptyState('clock', t('Cumuls dès la fin de la 1re saison'), 'py-4')}`;
 
         // ---------- 3. FIN DE CARRIÈRE ----------
         const veterans = this.userSquad
@@ -32815,35 +32570,17 @@ reputationStars() {
 
         const veteranHtml = veterans.length === 0
             ? emptyState('clock', t("Aucun joueur n'approche de la fin de carrière"), 'py-6')
-            : `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                ${veterans.map(({ p, risk }) => {
-                    const lab = this.retirementLabel(risk);
-                    const car = p.car || [0, 0, 0, 0];
-                    return `
-                    <div class="bg-ui-800 rounded-lg p-3 border border-white/5 flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-full bg-ui-900 border border-white/10 overflow-hidden shrink-0">${playerFaceSVG(p)}</div>
-                        <div class="min-w-0 flex-1">
-                            <div class="text-white text-xs font-bold truncate">${p.name}</div>
-                            <div class="text-[10px] ${posColor(p.position,'text')} uppercase font-bold">${p.position} &bull; ${p.age} ans</div>
-                            <!-- Carrière en pastilles : matchs, buts, passes -->
-                            <div class="flex gap-1 mt-1.5">
-                                ${[['M', car[0], '#64748b'], ['B', car[1], '#f97316'], ['P', car[2], '#10b981']].map(([l, v, col]) => `
-                                    <span class="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-ui-900" title="${l}">
-                                        <span class="w-1 h-1 rounded-full" style="background:${col}"></span>
-                                        <span class="text-[10px] font-bold text-white tnum">${v}</span>
-                                    </span>`).join('')}
-                            </div>
-                        </div>
-                        <div class="text-end shrink-0 w-16">
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg uppercase ${lab.cls}">${lab.txt}</span>
-                            <div class="font-teko text-lg text-white leading-none mt-1">${Math.round(risk * 100)}%</div>
-                            <div class="h-1 bg-ui-900 rounded-full overflow-hidden mt-1">
-                                <div class="h-full" style="width:${Math.round(risk*100)}%;background:${risk>0.6?'#ef4444':risk>0.3?'#f59e0b':'#10b981'}"></div>
-                            </div>
-                        </div>
-                    </div>`;
-                }).join('')}
-            </div>`;
+            : `<div class="lgx-vets">${veterans.map(({ p, risk }) => {
+                const lab = this.retirementLabel(risk), car = p.car || [0, 0, 0, 0], pc = Math.round(risk * 100);
+                return `
+                <div class="lgx-vet">
+                    <span class="lgx-face">${playerFaceSVG(p)}</span>
+                    <span class="lgx-name"><b>${p.name}</b><small class="${posColor(p.position, 'text')}">${t(p.position)} · ${p.age} ${t('ans')}</small>
+                        <span class="lgx-car"><i>${R3.art('boot')}${car[0]}</i><i>${R3.art('ball')}${car[1]}</i><i>${R3.art('target')}${car[2]}</i></span></span>
+                    <span class="lgx-risk"><strong>${pc}%</strong><small class="${lab.cls}">${lab.txt}</small></span>
+                    <em><i style="width:${pc}%;background:${risk > 0.6 ? '#ef4444' : risk > 0.3 ? '#f59e0b' : '#10b981'}"></i></em>
+                </div>`;
+            }).join('')}</div>`;
 
         const recentlyRetired = this.history.filter(h => h.retired && h.retired.length > 0).slice(0, 3);
 
@@ -32946,44 +32683,29 @@ reputationStars() {
             </div>
 
             <div class="tac-pane hidden" id="leg-pane-honours">
-                <div class="lg-grid">
-                    <section class="lg-card"><h4>${t('Saison par saison')}</h4>${palmares}</section>
-                    <section class="lg-card">
-                        <div class="lg-card-head">
-                            <h4>${t('Records de tous les temps')}</h4>
-                            <div class="lg-pills">
-                                <button onclick="app.setLegacyScope(false)" class="${onlyMine ? '' : 'is-on'}">${t('Afrique')}</button>
-                                <button onclick="app.setLegacyScope(true)" class="${onlyMine ? 'is-on' : ''}">${t('Mon club')}</button>
-                            </div>
+                ${vitrineHtml}
+                <section class="lg-card mb-3"><h4>${t('Saison par saison')}</h4>${palmares}</section>
+                <section class="lg-card">
+                    <div class="lg-card-head">
+                        <h4>${t('Records de tous les temps')}</h4>
+                        <div class="lg-pills">
+                            <button onclick="app.setLegacyScope(false)" class="${onlyMine ? '' : 'is-on'}">${t('Afrique')}</button>
+                            <button onclick="app.setLegacyScope(true)" class="${onlyMine ? 'is-on' : ''}">${t('Mon club')}</button>
                         </div>
-                        <div class="lg-boards">
-                            ${board(`${icon('ball', 'w-3.5 h-3.5')} ${t('Buteurs')}`, 1, 'b')}
-                            ${board(`${icon('target', 'w-3.5 h-3.5')} ${t('Passeurs')}`, 2, 'p')}
-                            ${board(`${icon('boot', 'w-3.5 h-3.5')} ${t('Matchs joués')}`, 0, 'm')}
-                        </div>
-                    </section>
-                </div>
+                    </div>
+                    ${boardHtml}
+                </section>
             </div>
 
             <div class="tac-pane hidden" id="leg-pane-squad">
                 <section class="lg-card">
                     <h4>${t('Fin de carrière')}</h4>
-                    <p class="lg-sub">${t("Risque de retraite à l'issue de la saison, à l'âge qu'ils auront alors.")}</p>
                     ${veteranHtml}
                     ${recentlyRetired.length > 0 ? `
                     <div class="mt-4 pt-3 border-t border-white/5">
                         <h5 class="font-teko text-base text-slate-300 uppercase mb-2">${t('Ils ont raccroché')}</h5>
-                        ${recentlyRetired.map(h => `
-                            <div class="mb-2">
-                                <span class="badge-status badge-neutral mb-1">${t('Saison')} ${h.season}</span>
-                                <div class="flex flex-wrap gap-2 mt-1.5">
-                                    ${h.retired.map(n => `
-                                        <span class="flex items-center gap-1.5 bg-ui-900 rounded-full ps-1 pe-2.5 py-1">
-                                            <span class="w-5 h-5 rounded-full overflow-hidden bg-ui-800 grayscale opacity-70 shrink-0">${playerFaceSVG({ id: n, name: n, age: 35, position: 'MIL' })}</span>
-                                            <span class="text-[10px] text-slate-400">${n}</span>
-                                        </span>`).join('')}
-                                </div>
-                            </div>`).join('')}
+                        <div class="rt-grid">${recentlyRetired.flatMap(h => h.retired.map(n => `
+                            <div class="rt-one"><span>${playerFaceSVG({ id: n, name: n, age: 35, position: 'MIL' })}</span><b>${n.replace(/\s*\(.*$/, '').split(' ').pop()}</b><small>${t('Saison')} ${h.season}</small></div>`)).join('')}</div>
                     </div>` : ''}
                 </section>
             </div>`;
@@ -33316,44 +33038,22 @@ reputationStars() {
             const timeColor = o.playChance >= 65 ? '#34d399' : o.playChance >= 35 ? '#fbbf24' : '#f87171';
             const timeLabel = o.playChance >= 65 ? 'Titulaire' : o.playChance >= 35 ? 'Rotation' : 'Banc';
             return `
-            <div style="background:#111827; border:1px solid rgba(255,255,255,0.07); border-radius:12px; padding:12px; margin-bottom:8px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <div style="min-width:0;">
-                        <div style="color:#fff; font-weight:700; font-size:12px;">${o.clubName}</div>
-                        <div style="color:#64748b; font-size:11px; margin-top:2px;">Force ${o.force} &bull; 11e homme OVR ${o.bar}</div>
-                    </div>
-                    <div style="text-align:end; flex-shrink:0;">
-                        <div style="color:${timeColor}; font-weight:800; font-size:13px;">${o.playChance}%</div>
-                        <div style="color:${timeColor}; font-size:10.5px; text-transform:uppercase; letter-spacing:0.05em;">${timeLabel}</div>
-                    </div>
-                </div>
-                <div style="display:flex; gap:10px; margin-top:8px; font-size:11px; color:#94a3b8;">
-                    <span>${icon('coin','w-3.5 h-3.5')} ${t('Indemnité')} ${formatMoney(o.fee)}</span>
-                    <span>${icon('receipt','w-3.5 h-3.5')} ${t('Salaire pris en charge :')} ${Math.round(o.wageShare * 100)}%</span>
-                </div>
-                <button data-club="${o.clubName}" data-opt="0" style="width:100%; margin-top:10px; padding:10px; border:none; border-radius:8px;
-                        background:#ea580c; color:#fff; font-size:11px; font-weight:700; text-transform:uppercase;
-                        letter-spacing:0.05em; cursor:pointer;">${t('Prêter à')} ${o.clubName}</button>
-                <button data-club="${o.clubName}" data-opt="1" style="width:100%; margin-top:6px; padding:10px; border:1px solid rgba(56,189,248,.4); border-radius:8px;
-                        background:rgba(56,189,248,.12); color:#7dd3fc; font-size:11px; font-weight:700; text-transform:uppercase;
-                        letter-spacing:0.05em; cursor:pointer;">${t("Prêt avec option d'achat")}</button>
-                <p style="margin:6px 0 0; font-size:10.5px; color:#64748b; line-height:1.4;">${t("L'option rapporte tout de suite, mais l'emprunteur pourra garder le joueur au prix d'aujourd'hui.")}</p>
+            <div class="ln-card">
+                <div class="ln-h"><span class="ln-cr">${clubCrestSVG(o.clubName)}</span><div><b>${o.clubName}</b><small>${t('Force')} ${Math.round(o.force)}</small></div>
+                    <span class="ln-ring" style="--p:${o.playChance};--c:${timeColor}"><b>${o.playChance}%</b></span></div>
+                <div class="ln-m"><em style="color:${timeColor}">${t(timeLabel)}</em><span>${icon('coin','w-4 h-4')} ${formatMoney(o.fee)}</span><span title="${t('Salaire pris en charge :')}">${icon('receipt','w-4 h-4')} ${Math.round(o.wageShare * 100)}%</span></div>
+                <button type="button" class="ln-go" data-club="${o.clubName}" data-opt="0">${t('Prêter')}</button>
+                <button type="button" class="ln-go is-opt" data-club="${o.clubName}" data-opt="1">${t("Prêt avec option d'achat")}</button>
             </div>`;
         }).join('');
 
         overlay.innerHTML = `
-            <div style="max-width:460px; width:100%; max-height:85vh; overflow-y:auto; background:#0f172a;
-                        border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:20px;
-                        box-shadow:0 20px 60px rgba(0,0,0,0.6);">
-                <h3 style="color:#fff; font-size:16px; font-weight:800; margin:0;">${icon('handshake','w-5 h-5')} Prêter ${player.name}</h3>
-                <p style="color:#94a3b8; font-size:11px; line-height:1.6; margin:6px 0 14px;">
-                    ${player.age} ans &bull; ${player.position} &bull; OVR ${player.ovr} (POT ${player.pot || '?'})<br>
-                    ${t("Prêt d'une saison. Sa progression au retour dépendra du")} <b style="color:#e2e8f0;">${t('temps de jeu réel')}</b> ${t('obtenu.')}
-                </p>
-                ${rows}
-                <button data-act="cancel" style="width:100%; margin-top:6px; padding:10px; border-radius:10px;
-                        border:1px solid rgba(255,255,255,0.1); background:transparent; color:#94a3b8;
-                        font-size:11px; font-weight:700; text-transform:uppercase; cursor:pointer;">${t('Annuler')}</button>
+            <div class="ln-box">
+                <div class="ln-top">${faceAvatar(player, 62)}<div><h3>${t('Prêter')} ${player.name}</h3>
+                    <p>${player.age} ${t('ans')} &bull; ${player.position} &bull; OVR ${player.ovr} (POT ${player.pot || '?'})</p></div>
+                    <button type="button" class="sp-close" data-act="cancel" aria-label="${t('Fermer')}">&#10005;</button></div>
+                <div class="ln-grid">${rows}</div>
+                <p class="ln-foot">${t("L'option rapporte tout de suite, mais l'emprunteur pourra garder le joueur au prix d'aujourd'hui.")}</p>
             </div>`;
 
         overlay.addEventListener('click', (e) => {
@@ -33607,11 +33307,8 @@ reputationStars() {
         if (this.loansOut.length === 0) {
             container.innerHTML = this.renderLoansInPanel() + `
                 <div class="panel-glass rounded-xl p-4 mb-4 border border-white/5">
-                    <h4 class="font-teko text-lg text-white uppercase">${icon('handshake','w-5 h-5')} Prêts sortants</h4>
-                    <p class="text-xs text-slate-400 mt-1">
-                        Aucun joueur prêté. Envoyez vos jeunes de l'académie chercher du temps de jeu ailleurs :
-                        ils reviendront plus forts. Le bouton « Prêter » se trouve sur chaque fiche de joueur (Académie et Effectif).
-                    </p>
+                    <h4 class="font-teko text-lg text-white uppercase">${t('Prêts sortants')}</h4>
+                    <div class="lg-empty is-art">${R3.art('cap')}<b>0</b></div>
                 </div>`;
             return;
         }
@@ -34225,12 +33922,19 @@ renderCAF() {
 
     // ── VUE : AUCUNE DONNÉE ──────────────────────────────────────────────────
     if (!this.cafData) {
+        const table = [...((this.globalData[this.userLeagueId] || {}).standings || [])].sort((a, b) => ((b.points || 0) - (a.points || 0)) || (((b.gf || 0) - (b.ga || 0)) - ((a.gf || 0) - (a.ga || 0))));
+        const mine = table.findIndex(c => c.isUser || c.name === this.userClubName);
+        const show = table.slice(0, 4).map((c, i) => [c, i]);
+        if (mine > 3) show[3] = [table[mine], mine];
         container.innerHTML = `
         <div class="caf-wrapper">
-            <div class="caf-locked-screen">
-                <div class="caf-locked-icon">${icon('globe','w-10 h-10')}</div>
-                <div class="caf-locked-title">${t('Ligue Elite Africaine')}</div>
-                <p class="caf-locked-sub">${t('La compétition continentale se lance en fin de saison. Terminez dans le')} <strong style="color:#f97316">Top 2</strong> ${t('de votre ligue pour y participer.')}</p>
+            <div class="cafx-hero is-lock">
+                <div class="cafx-big">${trophySVG('caf', true)}</div>
+                <div class="cafx-htxt"><b>${t('Ligue Elite Africaine')}</b>
+                    <p><strong>Top 2</strong> ${t('de votre ligue pour y participer.')}</p></div>
+                <div class="cafx-race">${show.map(([c, i]) => `
+                    <div class="cafx-rrow${i < 2 ? ' is-q' : ''}${i === mine ? ' is-me' : ''}"><i>${i + 1}</i><span>${clubCrestSVG(c.name)}</span><b>${c.name}</b><em>${c.points || 0}</em></div>`).join('')}
+                </div>
             </div>
         </div>`;
         return;
@@ -34251,24 +33955,16 @@ renderCAF() {
     const STEPS = [['groupes', t('Poules')], ['huitiemes', t('8es')], ['quarts', t('Quarts')], ['semis', t('Demies')], ['finale', t('Finale')]];
     const curStep = winner ? STEPS.length : Math.max(0, STEPS.findIndex(st => st[0] === phase));
     html += `
-    <div class="cafx-head">
-        <span class="cafx-cup">${icon('trophy', 'w-6 h-6')}</span>
-        <div class="cafx-title"><b>${t('Ligue Elite Africaine')}</b>
-            <small>${isLocked ? tf('Prochaine phase : J{n}', { n: phaseUnlock }) : t('Phase en cours')} · J${currentMd}</small></div>
+    <div class="cafx-hero${winner ? ' is-won' : ''}">
+        <div class="cafx-big">${trophySVG('caf', true)}</div>
+        <div class="cafx-htxt">${winner
+            ? `<small>${t("Champion d'Afrique")}</small><b>${winner}</b>`
+            : `<b>${t('Ligue Elite Africaine')}</b><small>${isLocked ? tf('Prochaine phase : J{n}', { n: phaseUnlock }) : t('Phase en cours')} · J${currentMd}</small>`}</div>
+        ${winner ? `<span class="cafx-wcrest">${clubCrestSVG(winner)}</span>` : ''}
         <div class="cafx-steps">${STEPS.map((st, i) => `<span class="${i < curStep ? 'is-done' : i === curStep ? 'is-cur' : ''}"><i></i>${st[1]}</span>`).join('')}</div>
     </div>`;
     if (!isUserInCAF) html += `<div class="cafx-note is-bad">${t("Votre club n'est pas qualifié cette saison — terminez")} <b>${t('Top 2')}</b> ${t('de votre championnat pour participer.')}</div>`;
     else if (this.cafData.userEliminated) html += `<div class="cafx-note is-bad">${t('Votre club est éliminé')} — ${t('vous pouvez suivre la suite de la compétition en spectateur.')}</div>`;
-
-    // ── VAINQUEUR ────────────────────────────────────────────────────────────
-    if (winner) {
-        html += `
-        <div class="cafx-winner">
-            <span class="cafx-winner-crest">${clubCrestSVG(winner)}</span>
-            <div><small>${t("Champion d'Afrique")}</small><b>${winner}</b></div>
-            <span class="cafx-winner-cup">${icon('trophy', 'w-10 h-10')}</span>
-        </div>`;
-    }
 
     // ── PHASE DE GROUPES : 8 cartes compactes (votre poule d'abord) ──────────
     const abbr = n => { const w = String(n).replace(/[^A-Za-zÀ-ÿ0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
@@ -34309,22 +34005,16 @@ renderCAF() {
             const cmd = Math.max(...playedCafMd);
             const cafRows = cafFx.filter(f => f.played && f.matchday === cmd);
             if (cafRows.length) {
-                html += `<div class="caf-section-title">Résultats &bull; ${this.formatMatchdayDate(cmd)}</div>`;
-                html += `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:24px">`;
+                html += `<div class="caf-section-title">${t('Résultats')} &bull; ${this.formatMatchdayDate(cmd)}</div>`;
+                html += `<div class="cafx-res">`;
                 cafRows.forEach(f => {
                     const hw = f.homeScore > f.awayScore, aw = f.awayScore > f.homeScore;
                     const mine = f.home.isUser || f.away.isUser;
                     html += `
-                    <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:${mine ? 'rgba(249,115,22,0.08)' : 'rgba(255,255,255,0.03)'};border:1px solid ${mine ? 'rgba(249,115,22,0.25)' : 'rgba(255,255,255,0.05)'}">
-                        <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;justify-content:flex-end;text-align:end">
-                            <span style="font-size:11px;${hw ? 'color:#fff;font-weight:700' : 'color:#94a3b8'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.home.name}</span>
-                            <span style="width:20px;height:20px;flex-shrink:0">${clubCrestSVG(f.home.name)}</span>
-                        </div>
-                        <div style="flex-shrink:0;padding:2px 8px;border-radius:8px;background:#0a0e17;color:#fff;font-family:'Teko',sans-serif;font-size:15px">${f.homeScore}-${f.awayScore}</div>
-                        <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px">
-                            <span style="width:20px;height:20px;flex-shrink:0">${clubCrestSVG(f.away.name)}</span>
-                            <span style="font-size:11px;${aw ? 'color:#fff;font-weight:700' : 'color:#94a3b8'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.away.name}</span>
-                        </div>
+                    <div class="cafx-m${mine ? ' is-me' : ''}">
+                        <span class="cafx-mt${hw ? ' is-w' : ''}"><i>${clubCrestSVG(f.home.name)}</i>${f.home.name}</span>
+                        <b>${f.homeScore} - ${f.awayScore}</b>
+                        <span class="cafx-mt${aw ? ' is-w' : ''}"><i>${clubCrestSVG(f.away.name)}</i>${f.away.name}</span>
                     </div>`;
                 });
                 html += `</div>`;
@@ -34350,24 +34040,13 @@ renderCAF() {
         });
         const cafScorers = [...cafPlayers].sort((a, b) => (b.cafGoals || 0) - (a.cafGoals || 0)).slice(0, 5);
         const cafAssisters = [...cafPlayers].sort((a, b) => (b.cafAssists || 0) - (a.cafAssists || 0)).slice(0, 5);
-        const cafPlayerRow = (p, stat, color) => `
-            <div onclick="app.openPlayerCard('${p.id}')" class="flex items-center justify-between p-2 rounded-lg bg-ui-800/50 border border-white/5 hover:bg-white/5 transition-colors cursor-pointer">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-8 h-8 rounded-full bg-ui-900 border border-white/10 overflow-hidden shrink-0">${playerFaceSVG(p)}</div>
-                    <div class="w-5 h-5 shrink-0">${clubCrestSVG(p.teamName)}</div>
-                    <div class="min-w-0">
-                        <p class="text-sm font-bold text-white leading-none truncate">${p.name}</p>
-                        <p class="text-[10px] text-slate-400 uppercase mt-1 truncate">${p.teamName}</p>
-                    </div>
-                </div>
-                <span class="font-teko text-xl font-bold leading-none shrink-0" style="color:${color}">${stat}</span>
-            </div>`;
+        const cafPlayerRow = (p, stat, i) => `
+            <div onclick="app.openPlayerCard('${p.id}')" class="cafx-p${i ? '' : ' is-first'}">
+                <span class="cafx-pf">${playerFaceSVG(p)}</span><span class="cafx-pc">${clubCrestSVG(p.teamName)}</span>
+                <span class="cafx-pn"><b>${p.name}</b><small>${p.teamName}</small></span><em>${stat}</em></div>`;
         if (cafScorers.length || cafAssisters.length) {
-            html += `<div class="caf-section-title">Meilleurs buteurs &amp; passeurs continentaux</div>`;
-            html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:24px">`;
-            html += `<div class="caf-group-card" style="padding:14px"><div class="flex flex-col gap-2">${cafScorers.map(p => cafPlayerRow(p, p.cafGoals || 0, '#f59e0b')).join('') || `<p class="text-[11px] text-slate-500 italic">${t('Pas encore de buteur en Ligue Elite Africaine.')}</p>`}</div></div>`;
-            html += `<div class="caf-group-card" style="padding:14px"><div class="flex flex-col gap-2">${cafAssisters.map(p => cafPlayerRow(p, p.cafAssists || 0, '#34d399')).join('') || `<p class="text-[11px] text-slate-500 italic">${t('Pas encore de passeur en Ligue Elite Africaine.')}</p>`}</div></div>`;
-            html += `</div>`;
+            const board = (img, title, list, key, none) => `<div class="cafx-board"><div class="cafx-bh"><i style="background-image:url(img/r3/${img}.webp)"></i>${title}</div>${list.filter(p => p[key]).map((p, i) => cafPlayerRow(p, p[key], i)).join('') || `<p class="cafx-none">${none}</p>`}</div>`;
+            html += `<div class="cafx-boards">${board('soulier', t('Meilleurs buteurs'), cafScorers, 'cafGoals', t('Pas encore de buteur en Ligue Elite Africaine.'))}${board('boot', t('Meilleurs passeurs'), cafAssisters, 'cafAssists', t('Pas encore de passeur en Ligue Elite Africaine.'))}</div>`;
         }
     }
 
@@ -34384,7 +34063,7 @@ renderCAF() {
             if (kind === 'single') { if (m.hG !== undefined) { gh = m.hG; ga = m.aG; } }
             else if (m.hG !== undefined) {
                 gh = (m.hG || 0) + (m.aG2 || 0); ga = (m.aG || 0) + (m.hG2 || 0);
-                legs = `${m.hG}-${m.aG} · ${m.hG2 ?? '?'}-${m.aG2 ?? '?'}${m.penalties ? ' · ' + (m.penaltyScore ? m.penaltyScore + ' t.a.b.' : 't.a.b.') : ''}`;
+                legs = `${m.hG}-${m.aG} · ${m.hG2 ?? '?'}-${m.aG2 ?? '?'}${m.penalties ? ' · ' + (m.penaltyScore ? m.penaltyScore + ' ' + t('t.a.b.') : t('t.a.b.')) : ''}`;
             }
             const w = m.winner ? m.winner.name : (extra && extra.winner) || null;
             return `<div class="cbk-tie${(m.home.name === me || m.away.name === me) ? ' has-me' : ''}">
@@ -34556,11 +34235,9 @@ renderMarketFiltered(posFilter = 'ALL', maxPrice = Infinity, minOvr = 0) {
                         <span>${isFree ? t('Signer') : t('Acheter')}</span>
                         <span>${isFree ? formatMoney(this.freeAgentFee(p)) : formatMoney(p.price)}</span>
                     </button>
-                    ${isFree ? `<p class="text-[10px] ${quotaLeft > 0 ? 'text-slate-500' : 'text-red-400'} text-center mt-1">${
-                        quotaLeft > 0
-                            ? `${t('Prime à la signature')} &bull; ${quotaLeft}/${FREE_AGENT_QUOTA} ${t('signature(s) restante(s)')}`
-                            : t("Quota d'agents libres épuisé cette saison")
-                    }</p>` : ''}`
+                    ${isFree ? (quotaLeft > 0
+                        ? `<span class="fa-pips" title="${quotaLeft}/${FREE_AGENT_QUOTA} ${t('signature(s) restante(s)')}">${Array.from({ length: FREE_AGENT_QUOTA }, (_, i) => `<i class="${i < quotaLeft ? 'is-on' : ''}"></i>`).join('')}</span>`
+                        : `<p class="text-[10px] text-red-400 text-center mt-1">${t("Quota d'agents libres épuisé cette saison")}</p>`) : ''}`
         });
     });
 
@@ -34814,7 +34491,8 @@ generateFreeAgents() {
     if (!savedData) return false;
 
     try {
-        const data = JSON.parse(migrateClubNamesV3(savedData));   // noms de clubs inventés (1.0.19)
+        const lu = migrateClubNamesV3(savedData);   // noms de clubs inventés (1.0.19)
+        const data = window.AECMPack ? AECMPack.migrate(lu) : JSON.parse(lu);   // noms choisis dans l'éditeur (pack26.js)
         
         // Restauration des variables simples
         this.globalData = this.fattenWorld(data.globalData);
@@ -35903,7 +35581,7 @@ generateFreeAgents() {
     modal.classList.remove('hidden');
     document.getElementById('modal-team-name').textContent = team.name;
     document.getElementById('modal-team-crest').innerHTML = clubCrestSVG(team.name);
-    document.getElementById('modal-team-force').textContent = `Force: ${team.force} • ${team.squad.length} joueurs`;
+    document.getElementById('modal-team-force').textContent = `${t('Force')} ${Math.round(team.force)} • ${team.squad.length} ${t('joueurs')}`;
     document.getElementById('modal-squad-list').innerHTML = rows;
     }
 
@@ -36109,7 +35787,7 @@ generateFreeAgents() {
                                     <p class="text-[10px] text-slate-500">${c.leagueName} &bull; ${c.rank}${c.rank === 1 ? 'er' : 'e'} &bull; ${c.points} pts</p>
                                 </div>
                             </div>
-                            <div class="font-teko text-xl text-white shrink-0">${c.force}</div>
+                            <div class="font-teko text-xl text-white shrink-0">${Math.round(c.force)}</div>
                         </button>`).join('') : `<p class="text-xs text-slate-500 italic">${t('Aucun club ne correspond.')}</p>`}
                 </div>
             </div>`;
@@ -36211,7 +35889,7 @@ generateFreeAgents() {
                 if (h.userLeagueChampion === entry.clubName) cTrophies++;
                 if (h.cafWinner === entry.clubName) cTrophies++;
             });
-            const period = entry.seasonEnd ? `Saison ${entry.seasonStart} → ${entry.seasonEnd}` : `${t('Depuis la saison')} ${entry.seasonStart}`;
+            const period = entry.seasonEnd ? `${t('Saison')} ${entry.seasonStart} → ${entry.seasonEnd}` : `${t('Depuis la saison')} ${entry.seasonStart}`;
             return `
             <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-ui-800/50 border border-white/5">
                 <div class="flex items-center gap-3 min-w-0">
@@ -36265,7 +35943,7 @@ generateFreeAgents() {
                             <div class="flex-1 h-1.5 bg-ui-900 rounded-full overflow-hidden max-w-[140px]">
                                 <div class="h-full bg-brand-500" style="width:${this.reputation || 30}%"></div>
                             </div>
-                            <span class="text-[10px] text-slate-400">Réputation ${this.reputation || 30}</span>
+                            <span class="text-[10px] text-slate-400">${t('Réputation')} ${this.reputation || 30}</span>
                         </div>
                     </div>
                 </div>
@@ -36273,7 +35951,7 @@ generateFreeAgents() {
 
             <div class="panel-glass rounded-2xl p-5 border border-white/10 mb-4">
                 <h4 class="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">${t('Attributs')}</h4>
-                <p class="text-[10px] text-slate-500 mb-3">${t('Ces notes progressent lentement avec vos résultats, la tenue du vestiaire et vos recrutements — elles ne se réinitialisent jamais.')}</p>
+
                 <div class="flex flex-col gap-3">
                     ${attrRow(t('Tactique'), attrs.tactique, 'target')}
                     ${attrRow(t('Gestion'), attrs.gestion, 'megaphone')}
@@ -36286,41 +35964,17 @@ generateFreeAgents() {
 
             <div class="tac-pane hidden" id="mgr-pane-career">
             <div class="panel-glass rounded-2xl p-5 border border-white/10 mb-4">
-                <h4 class="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">${t('Paliers de carrière')}</h4>
-                <p class="text-[10px] text-slate-500 mb-3">${this.careerPoints || 0} ${t('points')} &bull; ${t('victoires, titres et podiums')}</p>
-                <div class="flex flex-col gap-2">
+                <div class="lg-card-head"><h4>${t('Paliers de carrière')}</h4><span class="mt-pts">${this.careerPoints || 0}</span></div>
+                <div class="mt-road">
                     ${(() => {
-                        // FIX (même piège récurrent) : le paramètre de boucle du
-                        // .map() ci-dessous s'appelle `t` et masquerait la
-                        // fonction globale t() — labels/descriptions traduits
-                        // AVANT la boucle, jamais appelés depuis l'intérieur.
-                        const tierLabels = CAREER_TIERS.map(x => t(x.label));
-                        const tierDescs  = CAREER_TIERS.map(x => t(x.desc));
-                        const doneLabel  = t('Obtenu');
-                        return CAREER_TIERS.map((tier, idx) => {
-                        const done = (this.careerTiersDone || []).includes(tier.id);
-                        const pts = this.careerPoints || 0;
-                        const pct = Math.min(100, Math.round(pts / tier.points * 100));
-                        const isLegend = tier.reward === 'legend';
-                        return `
-                        <div class="flex items-center gap-3 p-2.5 rounded-xl border ${done
-                            ? (isLegend ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-emerald-500/30 bg-emerald-500/5')
-                            : 'border-white/5 bg-ui-800/40'}">
-                            <div class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg ${done
-                                ? (isLegend ? 'text-yellow-400' : 'text-emerald-400') : 'text-slate-600'}">
-                                ${icon(isLegend ? 'trophy' : 'medal', 'w-5 h-5')}
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <p class="text-xs font-bold ${done ? 'text-white' : 'text-slate-400'} truncate">${tierLabels[idx]}</p>
-                                <p class="text-[10px] text-slate-500 truncate">${tierDescs[idx]}</p>
-                                ${done ? '' : `<div class="h-1 bg-ui-900 rounded-full overflow-hidden mt-1.5">
-                                    <div class="h-full bg-brand-500" style="width:${pct}%"></div>
-                                </div>`}
-                            </div>
-                            <span class="text-[10px] font-bold shrink-0 ${done ? 'text-emerald-400' : 'text-slate-500'}">
-                                ${done ? doneLabel : `${pts}/${tier.points}`}
-                            </span>
-                        </div>`;
+                        const pts = this.careerPoints || 0, next = CAREER_TIERS.find(x => !(this.careerTiersDone || []).includes(x.id));
+                        const gain = x => x.reward === 'cash' ? '+' + formatMoney(x.value) : x.reward === 'rep' ? `+${x.value} ${t('Réputation')}` : x.reward === 'academy' ? `+${x.value} ${t('Académie')}` : t('Légende');
+                        const pic = { cash: 'cash', rep: 'mega', academy: 'cap', legend: 'crown' };
+                        return CAREER_TIERS.map(x => {
+                            const done = (this.careerTiersDone || []).includes(x.id), pct = done ? 100 : Math.min(100, Math.round(pts / x.points * 100));
+                            return `<div class="mt-one${done ? ' is-done' : x === next ? ' is-next' : ''}">
+                                <span class="mt-ring" style="--p:${pct}"><i>${R3.art(pic[x.reward])}</i>${done ? `<em>${icon('check', 'w-3 h-3')}</em>` : ''}</span>
+                                <b>${t(x.label)}</b><small>${gain(x)}</small><u>${done ? t('Obtenu') : `${pts}/${x.points}`}</u></div>`;
                         }).join('');
                     })()}
                 </div>
@@ -36331,17 +35985,9 @@ generateFreeAgents() {
                  simplement que ça s'activera sur l'app. -->
             <div class="panel-glass rounded-2xl p-5 border border-white/10 mb-4">
                 <div class="sec-head"><span>${t('Classements')}</span></div>
-                <p class="text-[10px] text-slate-500 mb-3">${PlayGames.signedIn ? `${t('Connecté')}${PlayGames.displayName ? ` — ${PlayGames.displayName}` : ''}.` : t("Connectez-vous pour comparer votre carrière à celle des autres managers.")}</p>
-                <div class="flex flex-col gap-2">
-                    ${LEADERBOARDS.map(lb => `
-                        <button onclick="PlayGames.showLeaderboard('${lb.id}')" class="w-full flex items-center gap-3 p-3 rounded-xl border border-white/5 bg-ui-800/40 hover:bg-white/5 transition-colors text-start">
-                            <span class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg text-brand-400 bg-brand-500/10">${icon(lb.icon, 'w-5 h-5')}</span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block text-xs font-bold text-white">${lb.label}</span>
-                                <span class="block text-[10px] text-slate-500">${t('Votre score :')} ${lb.getScore(this)}</span>
-                            </span>
-                            <span class="text-[10px] uppercase font-bold tracking-widest text-slate-500">Voir &rarr;</span>
-                        </button>`).join('')}
+                <div class="mt-lb">
+                    ${LEADERBOARDS.map((lb, i) => `
+                        <button type="button" onclick="PlayGames.showLeaderboard('${lb.id}')"><i>${R3.art(i ? 'mega' : 'cup')}</i><b>${lb.getScore(this)}</b><small>${t(lb.label)}</small></button>`).join('')}
                 </div>
                 ${!PlayGames.signedIn ? `
                 <button onclick="PlayGames.signIn().then(() => app.renderManagerView())" class="w-full mt-3 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest bg-white/5 text-slate-300 hover:bg-white/10 transition-colors">
@@ -36373,7 +36019,7 @@ generateFreeAgents() {
             </div>
 
             <div class="panel-glass rounded-2xl p-5 border border-white/10 mb-4">
-                <div class="sec-head"><span>${t('Langue')}</span></div>
+                <div class="sec-head"><span>${R3.art('mega', 'w-6 h-6')} ${t('Langue')}</span></div>
                 <div class="grid grid-cols-3 gap-2">
                     ${LANG_AVAILABLE.map(([code, label]) => `
                         <button onclick="app.setLanguage('${code}')"
@@ -36388,7 +36034,7 @@ generateFreeAgents() {
                  attribut data-theme sur <html>, quelques variables CSS
                  redéfinissent les surfaces/textes les plus courants. -->
             <div class="panel-glass rounded-2xl p-5 border border-white/10 mb-4">
-                <div class="sec-head"><span>${t('Apparence')}</span></div>
+                <div class="sec-head"><span>${R3.art('star', 'w-6 h-6')} ${t('Apparence')}</span></div>
                 <div class="grid grid-cols-2 gap-2">
                     <button onclick="app.setTheme('dark')" class="flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold transition-colors ${(this.theme || 'dark') === 'dark' ? 'bg-brand-500 text-white' : 'bg-ui-900 text-slate-400 hover:bg-white/5'}">
                         <svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4"><path d="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95Z"/></svg>
@@ -36399,11 +36045,10 @@ generateFreeAgents() {
                         ${t('Clair')}
                     </button>
                 </div>
-                <p class="text-[10px] text-slate-500 mt-2">${t('Le mode clair est encore en cours de finition sur certains écrans.')}</p>
             </div>
 
             <div class="panel-glass rounded-2xl p-5 border border-white/10 mb-4">
-                <div class="sec-head"><span>${t('Ambiance sonore')}</span></div>
+                <div class="sec-head"><span>${R3.art('bolt', 'w-6 h-6')} ${t('Ambiance sonore')}</span></div>
                 <div class="flex items-center gap-3 mb-4">
                     <button onclick="app.toggleSound()" class="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center transition-colors ${this.soundOn !== false ? 'bg-brand-500/15 text-brand-400' : 'bg-ui-900 text-slate-600'}">
                         ${this.soundOn !== false
@@ -36418,10 +36063,10 @@ generateFreeAgents() {
                         </div>
                     </div>
                 </div>
-                <button onclick="app.replayTutorial()" class="w-full py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-widest bg-ui-900 text-slate-400 hover:text-white hover:bg-white/5 transition-colors">
+                <button onclick="app.replayTutorial()" class="st-half w-full py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-widest bg-ui-900 text-slate-400 hover:text-white hover:bg-white/5 transition-colors">
                     ${t('Revoir le tutoriel')}
                 </button>
-                <button onclick="app.replayShopTutorial()" class="w-full mt-2 py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-widest bg-ui-900 text-slate-400 hover:text-white hover:bg-white/5 transition-colors">
+                <button onclick="app.replayShopTutorial()" class="st-half w-full mt-2 py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-widest bg-ui-900 text-slate-400 hover:text-white hover:bg-white/5 transition-colors">
                     ${t('Revoir le tutoriel de la boutique')}
                 </button>
                 ${(() => {
@@ -36440,10 +36085,12 @@ generateFreeAgents() {
 
             <!-- CRÉDITS DES ANIMATIONS — la licence Creative Commons du pack japonais exige ce crédit. -->
             <div class="panel-glass rounded-2xl p-5 mb-4">
-                <div class="sec-head"><span>${t('Crédits des animations')}</span></div>
+                <div class="sec-head"><span>${R3.art('clip', 'w-6 h-6')} ${t('Crédits')}</span></div>
+                <details class="st-more"><summary>${t('Détails')}</summary><div class="mt-2">
                 <p class="text-[10px] text-slate-400 leading-relaxed">${t('Mouvements des joueurs captés sur de vrais athlètes :')}</p>
                 <p class="text-[10px] text-slate-500 leading-relaxed mt-1">This motion capture data is licensed by mocapdata.com, Eyes, JAPAN Co. Ltd. under the Creative Commons Attribution 2.1 Japan License (CC BY-SA 2.1 JP). http://mocapdata.com/</p>
                 <p class="text-[10px] text-slate-500 leading-relaxed mt-1">CMU Graphics Lab Motion Capture Database — mocap.cs.cmu.edu (NSF EIA-0196217). Mixamo — Adobe.</p>
+                <p class="text-[10px] text-slate-500 leading-relaxed mt-1">Sound effects: freesound.org (itmightgetloud, mrrap4food, AxelTheCocker02, Bansemer, Rosa-Orenes256, SpliceSound, bittermelonheart, musita182, Ancient.Sounds, Zott820, Jace, Fupicat) · Kenney.nl — CC0.</p></div></details>
             </div>
 
             <!-- SAUVEGARDE — la section manquait : le moteur de sauvegarde
@@ -36452,7 +36099,7 @@ generateFreeAgents() {
                  servir. Placée juste avant la zone de danger : on propose
                  d'abord de mettre à l'abri, on propose d'effacer ensuite. -->
             <div class="panel-glass rounded-2xl p-5 border border-white/10 mb-4">
-                <div class="sec-head"><span>${t('Sauvegarde')}</span></div>
+                <div class="sec-head"><span>${R3.art('shield', 'w-6 h-6')} ${t('Sauvegarde')}</span></div>
                 <div id="backup-panel"></div>
             </div>
 
@@ -36461,9 +36108,8 @@ generateFreeAgents() {
                  avant dans la barre latérale ET dans le menu "Plus", où un
                  appui accidentel effaçait la partie. -->
             <div class="panel-glass rounded-2xl p-5 border border-red-500/25 mb-4">
-                <div class="sec-head"><span>${t('Zone de danger')}</span></div>
-                <p class="text-[10px] text-slate-500 mb-3">${t('Efface définitivement votre carrière : effectif, palmarès, budget et progression. Cette action est irréversible.')}</p>
-                <button onclick="app.deleteSave()" class="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest bg-red-600/15 text-red-400 hover:bg-red-600 hover:text-white transition-colors">
+                <div class="sec-head"><span>${R3.art('medic', 'w-6 h-6')} ${t('Zone de danger')}</span></div>
+                <button onclick="app.deleteSave()" class="st-del w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest bg-red-600/15 text-red-400 hover:bg-red-600 hover:text-white transition-colors">
                     ${t('Effacer ma partie et recommencer')}
                 </button>
             </div>`;
