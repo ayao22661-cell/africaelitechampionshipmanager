@@ -1,3 +1,11 @@
+# Indonésien, turc et russe — version 1.0.60 (code 60) (31/12/2026)
+
+- **Trois langues de plus** : lang-id.js, lang-tr.js, lang-ru.js (2 976 textes chacun), rappels du coach (notify26.js) et Nouveautés compris. Le jeu passe de 10 à 13 langues.
+- **Titres en russe** : Teko n'a pas d'alphabet cyrillique ; vendor/fonts.css prend celui d'Inter, déjà embarqué, à 72 %.
+- **Choix de la carrière au premier écran** (slots26.js) : à chaque ouverture, « Jouer » ou « Nouvelle carrière » ; plus besoin de passer par Réglages > Sauvegarde. Si les deux emplacements sont pris, on peut en recommencer un (confirmation). Seule exception : retour dans les 10 minutes. La cinématique attend le choix.
+- **Textes mal traduits, toutes langues** (translateUIText, t) : le français passe avant les index inverses. Au classement, la colonne des victoires affichait « A » (Extérieur) au lieu de « W ».
+- **Postes traduits** : GB, DEF, MIL, ATT, BU, DD, DG, AID, AIG, et BP/BC, restaient en français partout. Durées « 47j » traduites.
+
 # Tous les écrans en images — version 1.0.59 (code 59) (31/12/2026)
 
 La 1.0.58 n'a pas été publiée : son contenu est dans la 1.0.59.

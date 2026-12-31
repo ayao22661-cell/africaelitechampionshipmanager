@@ -900,13 +900,14 @@ body{background:#0a0e17;color:#e2e8f0;font-family:'Inter',sans-serif;font-size:1
     (function () {
         var sp = document.getElementById('aecm-splash');
         try { if (sessionStorage.getItem('AECM_SPLASH')) { sp.remove(); return; } sessionStorage.setItem('AECM_SPLASH', '1'); } catch (e) {}
-        // appli quittée il y a moins de 12 h : ni intro ni choix de carrière, le jeu se rouvre où il était (reprise26.js)
+        // appli quittée il y a moins de 12 h : pas d'intro, le jeu se rouvre où il était (reprise26.js), derrière
+        // le choix de la carrière ; moins de 10 min (Android l'a fermée pendant un message) : sans ce choix
         var quick = false;
         try {
             var sk = 'AECM_Screen_' + (localStorage.getItem('AECM_SLOT') === '2' ? 2 : 1), br = window.AndroidBridge;
             var scr = JSON.parse((br && br.readState ? br.readState(sk) : localStorage.getItem(sk)) || 'null');
             quick = !!scr && Date.now() - scr.t < 432e5 && Date.now() >= scr.t;
-            if (quick) { sp.classList.add('is-quick'); sessionStorage.setItem('AECM_INTRO_DONE', '1'); sessionStorage.setItem('AECM_SLOT_PICKED', '1'); }
+            if (quick) { sp.classList.add('is-quick'); sessionStorage.setItem('AECM_INTRO_DONE', '1'); if (Date.now() - scr.t < 6e5) sessionStorage.setItem('AECM_SLOT_PICKED', '1'); }
         } catch (e) { quick = false; }
         var t0 = Date.now(), done = false, loaded = false;
         function close() { if (done) return; done = true; sp.classList.add('is-out'); setTimeout(function () { sp.remove(); }, 650); }

@@ -263,9 +263,15 @@ function tf(key, vars) {
     return out;
 }
 
+// Une traduction peut ressembler à un mot français du jeu : en anglais « D » (draw) est aussi la
+// lettre française de la défaite. Elle sort alors avec une marque invisible (I18N_DONE), et la
+// traduction automatique de l'écran ne la retraduit pas une seconde fois (match nul affiché « L »).
+const I18N_DONE = '\u2060';
 function t(key, lang) {
     const l = lang || CURRENT_LANG || 'fr';
-    return i18nLookup(l, key) || I18N.fr[key] || key;
+    const out = i18nLookup(l, key) || I18N.fr[key] || key;
+    if (l !== 'fr' && out !== key) { const again = i18nLookup(l, out); if (again !== undefined && again !== out) return out + I18N_DONE; }
+    return out;
 }
 
 // Applique la langue à tout le "chrome" statique du HTML (attributs
@@ -399,13 +405,21 @@ function translateUIText(raw, lang) {
     if (typeof raw !== 'string') return raw;
     const s = raw.trim();
     if (!s || s.length > 400) return raw;
+    const rb = I18N_REVERSE_BY[I18N_FROM_LANG];
+    const done = s.endsWith(I18N_DONE);
+    if (done && !rb) return raw;         // déjà traduit par t()
     if (!/\p{L}/u.test(s)) return raw;   // nombres, symboles seuls
     // Les gabarits multi-lignes laissent des retours à la ligne et de
     // l'indentation AU MILIEU d'une même phrase : on cherche d'abord tel quel,
     // puis sur la version à espaces normalisés, sinon aucune clé ne matcherait.
-    const flat = s.replace(/\s+/g, ' ');
-    const rb = I18N_REVERSE_BY[I18N_FROM_LANG];
-    const frKey = (rb && (rb[s] || rb[flat])) || I18N_REVERSE[s] || I18N_REVERSE[flat] || s;
+    const flat = (done ? s.slice(0, -1) : s).replace(/\s+/g, ' ');
+    // Le texte français passe AVANT les index inverses : « V » (victoire) était lu comme l'abréviation
+    // espagnole de « Extérieur », et la colonne des victoires s'affichait « A » en anglais.
+    const isFr = k => I18N.en && I18N.en[k] !== undefined;
+    const own = lang !== 'fr' && !rb && I18N_REVERSE_BY[lang];
+    if (own && !isFr(s) && !isFr(flat) && own[flat]) return raw;   // déjà dans la bonne langue
+    const frKey = !done && isFr(s) ? s : !done && isFr(flat) ? flat
+        : (rb && (rb[s] || rb[flat])) || I18N_REVERSE[s] || I18N_REVERSE[flat] || s;
     // Clé technique (« nav.home_mobile ») : son texte français vit dans
     // lang-fr.js. Sans ça, revenir au français affichait la clé brute.
     const frText = (I18N.fr && I18N.fr[frKey] !== undefined) ? I18N.fr[frKey] : frKey;
@@ -9855,7 +9869,7 @@ function playerCardHTML(p, opts = {}) {
     const known = opts.known !== false;
     const ovr = p.ovr || 0;
     const tier = !known ? 'is-unk' : ovr >= 85 ? 'is-elite' : ovr >= 75 ? 'is-gold' : ovr >= 65 ? 'is-silver' : 'is-bronze';
-    let pos = p.exactPosition || p.position || '';
+    let pos = p.exactPosition ? playerRole(p).short : p.position || '';
     const nat = p.nationality && typeof p.nationality === 'object' ? p.nationality : null;
     const club = opts.club || p.fromClub || '';
     let crest = ''; try { crest = club ? clubCrestSVG(club) : ''; } catch (e) {}
@@ -20549,7 +20563,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
             stage.innerHTML = `
                 <div class="pkx-walk">
                     <div class="pkx-chip pkx-flag">${nat && nat.name && nat.name !== '—' ? t(nat.name) : ''}</div>
-                    <div class="pkx-chip pkx-pos">${p.exactPosition || p.position || ''}</div>
+                    <div class="pkx-chip pkx-pos">${playerRole(p).short}</div>
                     <div class="pkx-chip pkx-ovr">0</div>
                 </div>`;
             const chips = stage.querySelectorAll('.pkx-chip');
@@ -23407,7 +23421,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     <div class="w-14 h-14 rounded-xl overflow-hidden bg-gradient-to-b from-white/10 to-transparent border border-white/10 shrink-0">${playerFaceSVG(p)}</div>
                     <div class="min-w-0 flex-1">
                         <p class="text-sm font-bold text-white truncate">${p.name}${isReserve ? ` <span class="badge-status badge-info align-middle">${t('Académie')}</span>` : ''}</p>
-                        <p class="text-[10px] text-slate-500">${p.position}${p.exactPosition ? ` &bull; ${p.exactPosition}` : ''} &bull; ${p.age || '?'} ${t('ans')}${p.nationality ? ` &bull; ${p.nationality.flag} ${p.nationality.name}` : ''}</p>
+                        <p class="text-[10px] text-slate-500">${p.position}${p.exactPosition ? ` &bull; ${playerRole(p).short}` : ''} &bull; ${p.age || '?'} ${t('ans')}${p.nationality ? ` &bull; ${p.nationality.flag} ${p.nationality.name}` : ''}</p>
                         <p class="text-[10px] text-slate-500">Né le ${formatPlayerBirth(p)}</p>
                     </div>
                     <div class="shrink-0 text-center">
@@ -23430,7 +23444,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     let role = ''; try { role = playerRole(p).name || ''; } catch (e) {}
                     const fin = (() => { try { return this.contractEndingSoon(p); } catch (e) { return false; } })();
                     const rows = [
-                        [t('Poste'), (p.exactPosition || p.position || '') + (role ? ' · ' + t(role) : '')],
+                        [t('Poste'), t(playerRole(p).short) + (role ? ' · ' + t(role) : '')],
                         [t('Valeur'), p.price ? `<b class="pc-val">${formatMoney(p.price)}</b>` : '—'],
                         [t('Âge'), (p.age || '?') + ' ' + t('ans')],
                         [t('Salaire'), p.wage ? formatMoney(p.wage) + ' / ' + t('mois') : '—'],
@@ -23603,7 +23617,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
     logTransfer(p, from, to, fee) {
         if (!p) return;
         if (!Array.isArray(this.transferFeed)) this.transferFeed = [];
-        this.transferFeed.unshift({ n: p.name, pos: p.exactPosition || p.position || '', ovr: p.ovr || 0,
+        this.transferFeed.unshift({ n: p.name, pos: playerRole(p).short, ovr: p.ovr || 0,
             from: from || null, to, fee: fee || 0, md: this.matchday || 0, s: this.season || 1 });
         if (this.transferFeed.length > 60) this.transferFeed.length = 60;
     }
@@ -30644,7 +30658,7 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
         // Paysage (coquille de gestion) : vrai tableau, toutes les colonnes, comme
         // dans les jeux de gestion. Le portrait garde ses lignes-cartes.
         if (document.documentElement.classList.contains('land')) {
-            const H = [t('Club'), 'J', 'V', 'N', 'D', 'BP', 'BC', '+/-', 'Pts', t('Forme')];
+            const H = [t('Club'), 'J', 'V', 'N', 'D', 'BP', 'BC', '+/-', 'Pts', t('forme')];
             const n = leagueData.standings.length;
             const rows = leagueData.standings.map((s, i) => {
                 const diff = s.gf - s.ga;
@@ -30854,7 +30868,7 @@ processCAFKnockoutStats(home, away, hG, aG, matchType, index) {
             const mCol = mo < 40 ? '#ef4444' : mo < 65 ? '#f59e0b' : '#38bdf8';
             let role = ''; try { role = playerRole(p).short; } catch (e) { role = p.position; }
             const st = [];
-            if (p.injuryDays > 0) st.push(`<i class="st bad" title="${t('Blessé')}">${icon('injury', 'w-3 h-3')}${p.injuryDays}j</i>`);
+            if (p.injuryDays > 0) st.push(`<i class="st bad" title="${t('Blessé')}">${icon('injury', 'w-3 h-3')}${p.injuryDays} ${t('j.')}</i>`);
             if (p.suspensionDays > 0) st.push(`<i class="st bad" title="${t('Suspendu')}">${icon('redCard', 'w-3 h-3')}${p.suspensionDays}</i>`);
             if (p.egoStatus === 'wants_transfer') st.push(`<i class="st bad">${t('Veut partir')}</i>`);
             else if (p.egoStatus === 'wants_playtime') st.push(`<i class="st warn">${t('Veut jouer')}</i>`);
@@ -31073,7 +31087,7 @@ contractLabel(p) {
     const season = this.currentSeason || 1;
     const left = CONTRACTS.seasonsLeft(c, season);
     if (left > 0) return `${left + 1} ${left + 1 > 1 ? t('saisons') : t('saison')}`;
-    return `${CONTRACTS.daysLeft(c, season, this.matchday, this.seasonLength)}j`;
+    return `${CONTRACTS.daysLeft(c, season, this.matchday, this.seasonLength)} ${t('j.')}`;
 }
 
 // Denouement des contrats de VOTRE effectif — appele une seule fois, a la
@@ -35530,7 +35544,7 @@ generateFreeAgents() {
     const rows = sorted.map(p => {
         const pc = posColor(p.position);
         const potColor = p.pot >= 88 ? 'text-yellow-400' : p.pot >= 82 ? 'text-emerald-400' : 'text-slate-400';
-        const injBadge = p.injuryDays > 0 ? `<span class="text-red-400 text-[10px] inline-flex items-center gap-0.5">${icon('injury','w-2.5 h-2.5')}${p.injuryDays}j</span>` : '';
+        const injBadge = p.injuryDays > 0 ? `<span class="text-red-400 text-[10px] inline-flex items-center gap-0.5">${icon('injury','w-2.5 h-2.5')}${p.injuryDays} ${t('j.')}</span>` : '';
         return `
             <div onclick="app.openPlayerCard('${p.id}')" class="flex items-center justify-between p-2 rounded-lg bg-ui-800/50 border border-white/5 hover:bg-white/5 transition-colors cursor-pointer">
                 <div class="flex items-center gap-3 min-w-0">

@@ -110,6 +110,7 @@ html.land #main-header .sm-continue {
     clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%);
 }
 html.land #main-header .sm-continue .sm-c-txt { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
+html.land[lang="ru"] #main-header .sm-continue .sm-c-txt b { font-size: 15px; }
 html.land #main-header .sm-continue b { font-family: 'Teko', sans-serif; font-size: 22px; font-weight: 600; letter-spacing: .02em; }
 html.land #main-header .sm-continue small { font-size: 10.5px; font-weight: 700; opacity: .9; }
 html.land #main-header .sm-continue svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3; }

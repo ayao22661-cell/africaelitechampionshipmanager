@@ -6,10 +6,18 @@
 // ═══════════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
-    const VERSION = '1.0.59';
+    const VERSION = '1.0.60';
     // Une note peut porter sa traduction par langue (es, pt, hi…) ; sinon fr pour le
     // français et en pour toutes les autres langues.
     const NOTES = [
+        { v: '1.0.60', fr: ["Le jeu parle maintenant indonésien, turc et russe : {n} langues au total (Réglages)","Au démarrage, choisis ta carrière : reprendre ou en commencer une nouvelle","Corrections de bugs"],
+          en: ["The game now speaks Indonesian, Turkish and Russian: {n} languages in total (Settings)","At launch, choose your career: resume it or start a new one","Bug fixes"],
+          es: ["El juego ya habla indonesio, turco y ruso: {n} idiomas en total (Ajustes)","Al abrir el juego, elige tu carrera: continúa o empieza una nueva","Corrección de errores"],
+          pt: ["O jogo agora fala indonésio, turco e russo: {n} idiomas no total (Configurações)","Ao abrir o jogo, escolha sua carreira: continue ou comece uma nova","Correções de bugs"],
+          ar: ["اللعبة تتحدث الآن الإندونيسية والتركية والروسية: {n} لغة إجمالًا (الإعدادات)","عند فتح اللعبة، اختر مسيرتك: تابعها أو ابدأ مسيرة جديدة","إصلاح الأخطاء"],
+          id: ["Game ini sekarang tersedia dalam bahasa Indonesia: menu, laga, komentar, dan pengingat","Saat game dibuka, pilih kariermu: lanjutkan atau mulai yang baru","Perbaikan bug"],
+          tr: ["Oyun artık Türkçe: menüler, maçlar, anlatım ve hatırlatmalar","Oyunu açınca kariyerini seç: devam et ya da yenisine başla","Hata düzeltmeleri"],
+          ru: ["Игра теперь на русском: меню, матчи, комментарии и напоминания","При запуске выбери карьеру: продолжи или начни новую","Исправление ошибок"] },
         { v: '1.0.59', fr: ["Onze de la journée en affiche : une carte par joueur, avec son maillot et sa note","Trophées, bilan, calendrier, pass de saison, carrière et héritage : tout en images, sans longs textes","« Noter le jeu » se trouve maintenant en haut de l’accueil","Corrections de bugs"],
           en: ["Team of the week as a poster: one card per player, with his kit and rating","Trophies, season review, calendar, season pass, career and legacy: all in pictures, no long texts","“Rate the game” is now at the top of the home screen","Missing translations fixed"],
           es: ["El once de la jornada en cartel: una carta por jugador, con su camiseta y su nota","Trofeos, balance, calendario, pase de temporada, carrera e historia: todo en imágenes, sin textos largos","«Valorar el juego» está ahora arriba en la pantalla de inicio","Traducciones que faltaban, corregidas"],
@@ -152,7 +160,7 @@
         if (!a) return;
         if (!a.userClubName) { if (tries > 30) { clearInterval(id); if (!seen) markSeen(); } return; }
         if (seen === VERSION) { clearInterval(id); return; }
-        if (document.getElementById('aecm-splash') || document.getElementById('sm-intro') || document.querySelector('#setup-modal:not(.hidden)')) return;
+        if (document.getElementById('aecm-splash') || document.getElementById('sm-intro') || document.getElementById('sl26-pick') || document.querySelector('#setup-modal:not(.hidden)')) return;
         clearInterval(id);
         if (!seen && !a.matchday) { markSeen(); return; }   // nouvelle carrière : rien à annoncer
         setTimeout(show, 600);

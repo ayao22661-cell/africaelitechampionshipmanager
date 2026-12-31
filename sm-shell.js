@@ -747,7 +747,7 @@
         // la cinématique attend que la partie soit chargée (nom du club, prochain match)
         // Tout premier lancement (aucune carrière) : pas de cinématique, on va droit au contrat pour
         // ne pas faire attendre le chargement 3D aux nouveaux joueurs. Elle passe dès la 2e ouverture.
-        { let n = 0; const id = setInterval(() => { n++; const a = window.app; const ready = a && a.userClubName && a.fixtures && a.fixtures.length; if (ready || n > 60) { clearInterval(id); if (ready) playIntro(); } }, 120); }
+        { let n = 0; const id = setInterval(() => { if (window.AECMSlots && AECMSlots.pending()) return; n++; const a = window.app; const ready = a && a.userClubName && a.fixtures && a.fixtures.length; if (ready || n > 60) { clearInterval(id); if (ready) playIntro(); } }, 120); }
         watchMain(); queueHub();
         if (!hookApp()) { const id = setInterval(() => { if (hookApp()) { clearInterval(id); sync(); } }, 200); }
         sync();
