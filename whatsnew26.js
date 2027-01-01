@@ -6,10 +6,18 @@
 // ═══════════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
-    const VERSION = '1.0.60';
+    const VERSION = '1.0.61';
     // Une note peut porter sa traduction par langue (es, pt, hi…) ; sinon fr pour le
     // français et en pour toutes les autres langues.
     const NOTES = [
+        { v: '1.0.61', fr: ["Matchs plus réalistes : ballon au pied, dribbles et feintes, demi-tours, courses en courbes","Gardiens : nouveaux plongeons et arrêts","Match plus fluide et image plus nette","Pied fort des joueurs, fiche joueur en onglets, énergie des remplaçants dans la tactique","Corrections de bugs"],
+          en: ["More realistic matches: close ball control, dribbles and feints, sharp turns, curved runs","Goalkeepers: new dives and saves","Smoother matches and a sharper picture","Players’ strong foot, player card in tabs, substitutes’ energy in tactics","Bug fixes"],
+          es: ["Partidos más realistas: balón pegado al pie, regates y fintas, giros, carreras en curva","Porteros: nuevas estiradas y paradas","Partidos más fluidos e imagen más nítida","Pie bueno de los jugadores, ficha del jugador en pestañas, energía de los suplentes en la táctica","Corrección de errores"],
+          pt: ["Partidas mais realistas: bola colada no pé, dribles e fintas, giros, corridas em curva","Goleiros: novos mergulhos e defesas","Partidas mais fluidas e imagem mais nítida","Pé bom dos jogadores, ficha do jogador em abas, energia dos reservas na tática","Correções de bugs"],
+          ar: ["مباريات أكثر واقعية: الكرة ملتصقة بالقدم، مراوغات وخدع، استدارات وجري في منحنيات","حراس المرمى: ارتماءات وتصديات جديدة","مباريات أكثر سلاسة وصورة أوضح","القدم القوية للاعبين، بطاقة اللاعب في تبويبات، وطاقة البدلاء في شاشة الخطة","إصلاح الأخطاء"],
+          id: ["Laga lebih realistis: bola menempel di kaki, dribel dan gerak tipu, putaran, lari melengkung","Kiper: lompatan dan penyelamatan baru","Laga lebih mulus dan gambar lebih tajam","Kaki terkuat pemain, kartu pemain dalam tab, energi pemain cadangan di taktik","Perbaikan bug"],
+          tr: ["Daha gerçekçi maçlar: ayağa yapışan top, çalımlar ve aldatmalar, dönüşler, kavisli koşular","Kaleciler: yeni uçuşlar ve kurtarışlar","Daha akıcı maçlar ve daha net görüntü","Oyuncuların güçlü ayağı, sekmeli oyuncu kartı, taktikte yedeklerin enerjisi","Hata düzeltmeleri"],
+          ru: ["Более реалистичные матчи: мяч у ноги, дриблинг и финты, развороты, бег по дуге","Вратари: новые броски и сейвы","Более плавные матчи и чёткая картинка","Сильная нога игроков, карточка игрока по вкладкам, энергия запасных в тактике","Исправление ошибок"] },
         { v: '1.0.60', fr: ["Le jeu parle maintenant indonésien, turc et russe : {n} langues au total (Réglages)","Au démarrage, choisis ta carrière : reprendre ou en commencer une nouvelle","Corrections de bugs"],
           en: ["The game now speaks Indonesian, Turkish and Russian: {n} languages in total (Settings)","At launch, choose your career: resume it or start a new one","Bug fixes"],
           es: ["El juego ya habla indonesio, turco y ruso: {n} idiomas en total (Ajustes)","Al abrir el juego, elige tu carrera: continúa o empieza una nueva","Corrección de errores"],

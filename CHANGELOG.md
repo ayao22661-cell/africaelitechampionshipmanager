@@ -1,3 +1,13 @@
+# Match plus vivant — version 1.0.61 (code 61) (01/01/2027)
+
+- Match : ballon collé au pied, dribbles (passement, elastico, croqueta, semelle, stop-and-go, zigzag), courses en courbes, crochets et demi-tours, contrôles orientés, passes et frappes en pivot.
+- Gardien : grands plongeons, arrêts vers l’avant, face-à-face ; ballon en main mieux calé.
+- Engagement : l'équipe qui encaisse engage (avant : simple alternance), tirage au sort au début, l'autre équipe en 2e période.
+- Coups de pied arrêtés, poteau, filets et engagement corrigés (adversaires dans leur camp).
+- Animations dépliées à la demande (moins de mémoire) ; plus de perte de définition en match, plafond de 30 i/s réévalué.
+- Pied fort, fiche joueur en onglets, énergie et bouton Fiche des remplaçants dans la tactique.
+- 56 gestes violents retirés des fichiers d’animation.
+
 # Indonésien, turc et russe — version 1.0.60 (code 60) (31/12/2026)
 
 - **Trois langues de plus** : lang-id.js, lang-tr.js, lang-ru.js (2 976 textes chacun), rappels du coach (notify26.js) et Nouveautés compris. Le jeu passe de 10 à 13 langues.

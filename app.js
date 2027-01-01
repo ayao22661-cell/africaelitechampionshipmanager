@@ -7827,7 +7827,9 @@ const MATCHSIM = {
                     if (p.role !== 'GK') p.tx = T.dir > 0 ? Math.min(p.tx, 48.5) : Math.max(p.tx, 51.5);
                 });
             });
-            this.kickoffSide = this.kickoffSide === 'H' ? 'A' : 'H';
+            // RÈGLE : l'équipe qui vient d'ENCAISSER engage ; la 2e période revient à celle qui n'a pas donné le coup
+            // d'envoi. Avant : simple alternance, le buteur engageait une fois sur deux.
+            if (this.nextKick) { this.kickoffSide = this.nextKick; this.nextKick = null; }
             setSide(this.kickoffSide || 'H');
             // ... et l'équipe qui ne donne pas le coup d'envoi reste hors du rond central (9,15 m)
             const recv = this.team(this.other(this.ball.side));
@@ -18797,6 +18799,13 @@ if (badge) {
             <defs>${head('tm-f', 'rgba(255,255,255,.6)')}${head('tm-b', 'rgba(255,255,255,.38)')}</defs>${out}</svg>`;
     }
 
+    // La fiche s'ouvre depuis la Tactique (avant : il fallait passer par l'Effectif). La sélection est levée.
+    openCardFromTactics(id) {
+        this.swapSelectedId = null;
+        this.renderTacticsView();
+        this.openPlayerCard(id);
+    }
+
     renderBenchStrip() {
         const pitch = document.getElementById('tactics-pitch-layer');
         const box = pitch && pitch.parentElement;
@@ -18823,7 +18832,7 @@ if (badge) {
             <div class="smb-head">
                 <b>${t('Banc')}</b>
                 <span>${selP ? `${t('Échanger')} <em>${selP.name.split(' ').pop()}</em> ${t('avec…')}` : t('Touchez un joueur, puis un autre pour les échanger')}</span>
-                ${selP ? `<button type="button" onclick="app.swapSelectedId=null;app.renderTacticsView()">${t('Annuler')}</button>` : ''}
+                ${selP ? `<div class="smb-acts"><button type="button" class="is-card" onclick="app.openCardFromTactics('${selP.id}')">${t('Fiche')}</button><button type="button" onclick="app.swapSelectedId=null;app.renderTacticsView()">${t('Annuler')}</button></div>` : ''}
             </div>
             <div class="smb-row">${bench.map(chip).join('') || `<span class="smb-empty">${t('Banc vide')}</span>`}</div>`;
         this.initSquadDrag();
@@ -18891,6 +18900,7 @@ if (badge) {
                         <div class="flex-1 h-1 bg-ui-900 rounded-full overflow-hidden">
                             <div class="h-full rounded-full" style="width:${Math.round(p.energy)}%;background:${eCol}"></div>
                         </div>
+                        <em class="pl-en" style="color:${eCol}">${Math.round(p.energy ?? 100)}%</em>
                         <span class="font-teko text-lg text-white leading-none tnum">${p.ovr}</span>
                     </div>
                 </div>
@@ -23411,6 +23421,11 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
         const isReserve = Array.isArray(this.academy) && this.academy.some(a => a.id === id);
         const matchLabel = isReserve ? 'Réserve' : 'Matchs';
 
+        // Sous-onglets (retour de Yao : « trop d'info d'un coup ») : la fiche rouvre sur l'onglet où l'on était.
+        let infoProfil = '', infoContrat = '';
+        const mineP = (this.userSquad || []).some(x => x.id === p.id);
+        const cur = this._pcTab && this._pcTab.id === p.id ? this._pcTab.k : 'etat';
+        const pane = (k, html) => `<div class="pc-pane" data-pc="${k}"${k === cur ? '' : ' hidden'}>${html}</div>`;
         const wrap = document.createElement('div');
         wrap.id = 'player-card-modal';
         wrap.className = 'fixed inset-0 z-[150] flex items-end sm:items-center justify-center';
@@ -23445,6 +23460,7 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     const fin = (() => { try { return this.contractEndingSoon(p); } catch (e) { return false; } })();
                     const rows = [
                         [t('Poste'), t(playerRole(p).short) + (role ? ' · ' + t(role) : '')],
+                        ...(typeof footLabel === 'function' ? [[t('Pied fort'), footLabel(p)]] : []),
                         [t('Valeur'), p.price ? `<b class="pc-val">${formatMoney(p.price)}</b>` : '—'],
                         [t('Âge'), (p.age || '?') + ' ' + t('ans')],
                         [t('Salaire'), p.wage ? formatMoney(p.wage) + ' / ' + t('mois') : '—'],
@@ -23452,7 +23468,9 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                         [t('Potentiel'), this.potLabel(p)],
                         [t('Matchs au club'), p.gamesForClub || 0]
                     ];
-                    return `<div class="pc-info">${rows.map(r => `<div><span>${r[0]}</span><em>${r[1]}</em></div>`).join('')}</div>`;
+                    const li = a => `<div class="pc-info">${a.map(r => `<div><span>${r[0]}</span><em>${r[1]}</em></div>`).join('')}</div>`, cut = [t('Valeur'), t('Salaire'), t('Contrat')];
+                    infoProfil = li(rows.filter(r => !cut.includes(r[0]))); infoContrat = li(rows.filter(r => cut.includes(r[0])));
+                    return '';
                 })()}
                 ${(() => {
                     // Joueur d'un autre club ou libre : on le suit, on lit le rapport,
@@ -23468,7 +23486,8 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                     </div>`;
                 })()}
                 <div class="overflow-y-auto px-4 py-3 flex-1">
-                    ${(() => {
+                    <div class="pc-tabs" role="tablist">${[['etat', 'État'], ['profil', 'Profil'], ['stats', 'Statistiques'], ['contrat', 'Contrat']].map(([k, n]) => `<button type="button" role="tab" data-pc="${k}" aria-selected="${k === cur}" class="${k === cur ? 'is-on' : ''}" onclick="app.playerCardTab('${p.id}','${k}')">${t(n)}</button>`).join('')}</div>
+                    ${pane('etat', `                    ${(() => {
                         // Tuiles d'état (moral, forme, disponibilité, confiance de jeu)
                         const mo = Math.round(p.morale ?? 70), en = Math.round(p.energy ?? 100);
                         const tone = v => v >= 70 ? 'is-good' : v >= 45 ? 'is-mid' : 'is-low';
@@ -23490,32 +23509,13 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                         </div>`;
                     })()}
                     ${document.documentElement.classList.contains('land') ? `<p class="sm-attr-title">${t('Attributs')}<span>${p.ovr || ''}</span></p><div class="sm-attrs">${statRings(p, true)}</div>` : ''}
-                    ${(() => {
-                        const c = p.contract && p.contract.clauses;
-                        if (!c || (!c.release && !c.matchBonus)) return '';
-                        const lines = [];
-                        if (c.release) lines.push(tf('Clause libératoire : {amount}', { amount: formatMoney(c.release) }));
-                        if (c.matchBonus) lines.push(tf('Prime de match : {amount}', { amount: formatMoney(c.matchBonus) }));
-                        return `<div class="ss-block"><div class="ss-head">${t('Clauses du contrat')}</div>${lines.map(l => `<p class="ss-desc" style="margin-top:0">${l}</p>`).join('')}</div>`;
-                    })()}
-                    ${(() => {
-                        const titles = p.afconTitles || 0;
-                        const caps = p.intlCaps || 0;
-                        if (!titles && !caps) return '';
-                        return `<div class="ss-block">
-                            <div class="ss-head">${t('Sélection nationale')}</div>
-                            <div class="flex items-center gap-2 flex-wrap">
-                                ${caps ? `<span class="badge-status badge-neutral">${icon('medal','w-3 h-3')} ${caps} cape${caps > 1 ? 's' : ''}</span>` : ''}
-                                ${titles ? `<span class="badge-status" style="background:rgba(234,179,8,.15);color:#fde047;border-color:rgba(234,179,8,.3)">${icon('trophy','w-3 h-3')} ${titles}× Champion d'Afrique</span>` : ''}
-                            </div>
-                        </div>`;
-                    })()}
-                    ${this.playerCompHTML(p)}
-                    ${this.playerGoalHTML(p)}
-                    ${this.mentorSelectorHTML(p)}
-                    ${((this.userSquad || []).some(x => x.id === p.id)) ? this.squadStatusSelectorHTML(p) : ''}
                     ${document.documentElement.classList.contains('land') ? '' : `<p class="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">${t('Statistiques')}</p>
                     <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 mb-3">${statGrid(p, true)}</div>`}
+                    `)}
+                    ${pane('profil', `${infoProfil}
+                    ${this.mentorSelectorHTML(p)}`)}
+                    ${pane('stats', `
+                    ${this.playerCompHTML(p)}
                     <div class="p-3 rounded-xl bg-ui-800/40 border border-white/5 mb-3">
                         <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">${t('Total carrière')}</p>
                         <p class="text-xs text-slate-300">${car[0]} ${t('matchs')} &bull; ${car[1]} ${t('buts')} &bull; ${car[2]} ${t('passes')}${car[3] ? ` &bull; ${car[3]} ${t('saison')}${car[3] > 1 ? 's' : ''}` : ''}</p>
@@ -23533,6 +23533,31 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                             </div>`).join('')}
                         </div>
                     </div>` : ''}
+                    ${(() => {
+                        const titles = p.afconTitles || 0;
+                        const caps = p.intlCaps || 0;
+                        if (!titles && !caps) return '';
+                        return `<div class="ss-block">
+                            <div class="ss-head">${t('Sélection nationale')}</div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                ${caps ? `<span class="badge-status badge-neutral">${icon('medal','w-3 h-3')} ${caps} cape${caps > 1 ? 's' : ''}</span>` : ''}
+                                ${titles ? `<span class="badge-status" style="background:rgba(234,179,8,.15);color:#fde047;border-color:rgba(234,179,8,.3)">${icon('trophy','w-3 h-3')} ${titles}× Champion d'Afrique</span>` : ''}
+                            </div>
+                        </div>`;
+                    })()}
+                    `)}
+                    ${pane('contrat', `${infoContrat}
+                    ${(() => {
+                        const c = p.contract && p.contract.clauses;
+                        if (!c || (!c.release && !c.matchBonus)) return '';
+                        const lines = [];
+                        if (c.release) lines.push(tf('Clause libératoire : {amount}', { amount: formatMoney(c.release) }));
+                        if (c.matchBonus) lines.push(tf('Prime de match : {amount}', { amount: formatMoney(c.matchBonus) }));
+                        return `<div class="ss-block"><div class="ss-head">${t('Clauses du contrat')}</div>${lines.map(l => `<p class="ss-desc" style="margin-top:0">${l}</p>`).join('')}</div>`;
+                    })()}
+                    ${this.playerGoalHTML(p)}
+                    ${mineP ? this.squadStatusSelectorHTML(p) : ''}
+                    `)}
                 </div>
                 <div class="p-4 pt-2 shrink-0 border-t border-white/5">
                     ${this.playerActionsHTML(p)}
@@ -23540,6 +23565,15 @@ const offerAmount = Math.floor(maxOffer * (0.85 + Math.random() * 0.35));
                 </div>
             </div>`;
         document.body.appendChild(wrap);
+        SFX.select && SFX.select();
+    }
+
+    playerCardTab(id, k) {
+        this._pcTab = { id, k };
+        const m = document.getElementById('player-card-modal'); if (!m) return;
+        m.querySelectorAll('.pc-pane').forEach(e => { e.hidden = e.dataset.pc !== k; });
+        m.querySelectorAll('.pc-tabs button').forEach(b => { const on = b.dataset.pc === k; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on); });
+        const sc = m.querySelector('.overflow-y-auto'); if (sc) sc.scrollTop = 0;
         SFX.select && SFX.select();
     }
 
@@ -24285,6 +24319,7 @@ simulateAIBypassMatchday(otherMatches) {
         
         this.updateLiveStatus('En Cours'); // FIX #95
         this.logCommentary(t("L'arbitre siffle le coup d'envoi. C'est parti !"), "text-brand-400 border-brand-500/20");
+        MATCHSIM.koFirst = MATCHSIM.nextKick = Math.random() < 0.5 ? 'H' : 'A';   // tirage au sort
         this.animatePitch('center');
 
         this.applyTempo();   // règle MATCHSIM.TICK avant de lancer l'horloge
@@ -24947,6 +24982,7 @@ simulateAIBypassMatchday(otherMatches) {
         this.updateLiveStatus('Prolong.');
         this.logCommentary(`${icon('clock')} ${t('Toujours rien pour départager les deux clubs — on joue la prolongation (2 × 15 min).')}`, "text-amber-400 font-bold text-center mt-2");
         this.showNotification(t("Prolongation ! Un 6e remplacement vous est accordé."), "warning");
+        MATCHSIM.koFirst = MATCHSIM.nextKick = Math.random() < 0.5 ? 'H' : 'A';
         this.animatePitch('center');
     }
 
@@ -25648,6 +25684,7 @@ simulateAIBypassMatchday(otherMatches) {
         // MI-TEMPS (après les arrêts de jeu de la 1re période) — FIX #89
         if (this.liveMatch.minute === 45 + this.liveMatch.stoppage.first) {
             this.logCommentary(t("Mi-temps. Les équipes rentrent aux vestiaires."), "text-slate-500 italic text-center mt-2");
+            MATCHSIM.nextKick = MATCHSIM.koFirst === 'H' ? 'A' : 'H';
             this.animatePitch('center');
             // Le vestiaire : on rend la main au coach avant la reprise.
             if (!this.liveMatch.talkDone && (this.liveMatch.home.isUser || this.liveMatch.away.isUser)) {
@@ -25660,6 +25697,7 @@ simulateAIBypassMatchday(otherMatches) {
             const etHalf = this.liveMatch.regulationMax + 15 + (this.liveMatch.stoppage.extraFirst || 0);
             if (this.liveMatch.minute === etHalf) {
                 this.logCommentary(t("Fin de la première période de prolongation."), "text-slate-500 italic text-center mt-2");
+                MATCHSIM.nextKick = MATCHSIM.koFirst === 'H' ? 'A' : 'H';
                 this.animatePitch('center');
             }
         }
@@ -25749,7 +25787,7 @@ simulateAIBypassMatchday(otherMatches) {
         const isUser = lm && (home ? lm.home.isUser : lm.away.isUser);
         let o;
         if (isUser) o = { men: this.userTactics.mentality, line: this.userTactics.line, press: this.userTactics.pressing, style: this.userTactics.style, chan: this.userTactics.attackSide || 'mixed' };
-        else if (MATCHSIM.active) { const T = MATCHSIM.team(home ? 'H' : 'A'); o = { men: T.mentality, line: T.line, press: T.press, style: T.style, chan: T.chan }; }
+        else if (MATCHSIM.active) { const T = MATCHSIM.team(home ? 'H' : 'A'); o = { men: T.mentality, line: T.line, press: T.press, style: T.style, chan: T.chan0 || T.chan }; }
         else { const tc = MATCHSIM.styleFor(home ? lm.home : lm.away, false, null) || {}; o = { men: tc.mentality, line: tc.line, press: tc.press, style: tc.style, chan: tc.chan }; }
         let nAtt = 2, nDef = 4;
         try {
@@ -26154,6 +26192,7 @@ simulateAIBypassMatchday(otherMatches) {
     // partenaires viennent à lui — PUIS seulement, engagement.
     afterGoalScene(isHome) {
         const celeb = 3800;
+        MATCHSIM.nextKick = isHome ? 'A' : 'H';               // celui qui encaisse engage
         if (!MATCHSIM.active) { setTimeout(() => this.animatePitch('center'), 900); return; }
         MATCHSIM.celebrate(isHome ? 'H' : 'A', MATCHSIM.lastShooter, celeb);
         this.holdClock(celeb + Math.round(MATCHSIM.TICK * 1.1) + 400);

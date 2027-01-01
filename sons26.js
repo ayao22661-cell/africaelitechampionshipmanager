@@ -47,6 +47,31 @@
     swap('reward', () => play('recompense', 0.5) && play('pieces', 0.35, { at: 0.12 }));
     swap('whistle', long => long ? play('sifflet_long', 0.4) && play('sifflet_long', 0.4, { at: 0.62 }) && play('sifflet_long', 0.45, { at: 1.24, rate: 0.62 / 0.66 }) : play('sifflet', 0.4, { vary: 0.05 }));
     swap('kick', (v = 0.75) => play(Math.random() < 0.5 ? 'frappe1' : 'frappe2', v, { vary: 0.16 }));
+    // ── LE BALLON ── touche, rebond, gants, poteau et filet (31 déc. 2026). La touche et le rebond viennent des vraies
+    // frappes enregistrées, ralenties et étouffées ; gants, poteau et filet sont fabriqués.
+    function soft(vol, rate, cut) {
+        if (!SFX.enabled) return; const c = SFX.init(), n = Math.random() < 0.5 ? 'frappe1' : 'frappe2'; if (!c || !buf[n]) return;
+        const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        s.buffer = buf[n]; s.playbackRate.value = rate * (0.92 + Math.random() * 0.16); f.type = 'lowpass'; f.frequency.value = cut; g.gain.value = vol;
+        s.connect(f); f.connect(g); g.connect(SFX.master); s.start();
+    }
+    const gate = (n, ms) => { const t = performance.now(); if (t - (last[n] || 0) < ms) return false; last[n] = t; return true; };
+    SFX.touch = v => { if (gate('touch', 130)) soft(v * 1.5, 1.25, 1500); };
+    SFX.bounce = v => { if (gate('bounce', 120)) soft(v * 1.6, 0.8, 900); };
+    SFX.gloves = v => { soft(v, 1.05, 2200); SFX.noise(0.07, 1500, 0.8, v * 0.5); };
+    SFX.post = v => { soft(v, 1.4, 6000); [[523, 0.55], [1187, 0.4], [2090, 0.22], [3310, 0.12]].forEach(([f, d], i) => SFX.tone(f, d, 'sine', v * 0.22 / (i + 1))); };
+    // filet : le claquement des mailles tendues, puis un froissement qui s'éteint
+    SFX.net = v => {
+        if (!SFX.enabled) return; const c = SFX.init(); if (!c) return;
+        const D = 0.95, N = Math.floor(c.sampleRate * D), b = c.createBuffer(1, N, c.sampleRate), d = b.getChannelData(0); let e = 0;
+        for (let i = 0; i < N; i++) {
+            const t = i / c.sampleRate; if (Math.random() < 0.012) e = 0.5 + Math.random() * 0.5; e *= 0.992;          // grains : les mailles qui frottent
+            d[i] = (Math.random() * 2 - 1) * (Math.exp(-t * 26) * 0.9 + e * Math.exp(-t * 4.6) * Math.min(1, t / 0.02));
+        }
+        const s = c.createBufferSource(), h = c.createBiquadFilter(), l = c.createBiquadFilter(), g = c.createGain();
+        s.buffer = b; h.type = 'highpass'; h.frequency.value = 900; l.type = 'lowpass'; l.frequency.setValueAtTime(8500, c.currentTime); l.frequency.exponentialRampToValueAtTime(2600, c.currentTime + D);
+        g.gain.value = v; s.connect(h); h.connect(l); l.connect(g); g.connect(SFX.master); s.start(); soft(v * 0.5, 0.7, 700);
+    };
     swap('miss', () => !once('ooh', 1500) || play('ooh', 0.55, { rate: 0.96 }));
     swap('ooh', () => !once('ooh', 1500) || play('ooh', 0.8, { vary: 0.06 }));
     swap('applause', (a = 1) => !once('bravo', 1200) || play('bravo', Math.min(0.9, 0.35 + a * 0.3), { vary: 0.06 }));

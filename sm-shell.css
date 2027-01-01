@@ -3536,3 +3536,19 @@ html.land .rd-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1
 /* arabe, ourdou : scores, montants et noms latins dans le bon sens */
 .cal-res, .bl-res b, .rd-score { direction: ltr; unicode-bidi: isolate; } .ct b:not(.cal-res):not(.cal-diff), .tw-id b, .ts-one > b, .ts-one > strong, .mt-one small, .rt-one b, .lgx-name > b { unicode-bidi: plaintext; }
 html.land #view-settings .grid.grid-cols-3 button { font-size: 11px !important; padding-inline: 0 !important; overflow: hidden; }
+
+/* ═══ FICHE JOUEUR : SOUS-ONGLETS ═══ plats, sans bordure ; une seule partie visible à la fois */
+.pc-tabs { position: sticky; top: -14px; z-index: 5; display: flex; gap: 4px; margin: -4px 0 12px; padding: 4px; border-radius: 12px; background: #0a0e17; }
+.pc-tabs button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 6px; border: 0; border-radius: 9px; background: transparent; color: #94a3b8; font: 700 12px/1.1 Inter, system-ui, sans-serif; }
+.pc-tabs button.is-on { background: #f97316; color: #fff; }
+.pc-pane[hidden] { display: none !important; }
+#player-card-modal .pc-pane .pc-info { padding: 0 0 12px !important; }
+#player-card-modal .pc-pane .pc-info > div { padding: 9px 12px; font-size: 13px; background: #1f2937; border-radius: 9px; margin-bottom: 4px; }
+html.land #player-card-modal > .relative { height: 92dvh; }
+/* Tactique : énergie des réservistes et accès à la fiche */
+.pl-en { display: none; font: 800 10.5px/1 Inter, system-ui, sans-serif; font-style: normal; }
+html.land #tactics-reservistes .pl-en { display: inline; }
+.smb-acts { display: flex; gap: 4px; }
+.smb-head .smb-acts button { min-height: 30px; padding: 0 9px; }
+.smb-head .smb-acts .is-card { background: #f97316; color: #fff; }
+.smb-head:has(.smb-acts) { max-width: 160px; }
