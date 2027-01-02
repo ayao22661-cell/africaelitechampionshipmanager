@@ -3552,3 +3552,7 @@ html.land #tactics-reservistes .pl-en { display: inline; }
 .smb-head .smb-acts button { min-height: 30px; padding: 0 9px; }
 .smb-head .smb-acts .is-card { background: #f97316; color: #fff; }
 .smb-head:has(.smb-acts) { max-width: 160px; }
+
+/* Match : pas de flou derrière les boutons posés sur la 3D. Le téléphone le recalculait à chaque image ; leurs fonds sont déjà presque opaques. */
+html.in-match .panel-glass, html.in-match .sm-rail button, html.in-match .sm-ticker, html.in-match .sm-strip, html.in-match #pitch-shout-btn, html.in-match #shout-menu, html.in-match .k26-btn, html.in-match #k26-btn,
+html.in-match #view-match [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

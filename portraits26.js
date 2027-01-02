@@ -58,7 +58,7 @@
         else el.innerHTML = '<img class="is-new" src="' + s + '" alt="">';
     });
     let tm = 0;
-    const plan = ms => { if (!tm && dead < 8) tm = setTimeout(() => { tm = 0; run(); }, ms || 90); };
+    const plan = ms => { if (!tm && dead < 8) tm = setTimeout(() => { tm = 0; run(); }, window.app && app.liveMatch && app.liveMatch.interval ? 2500 : ms || 90); };
     async function run() {
         if (busy) return;
         const M = window.Match3D, a = window.app;

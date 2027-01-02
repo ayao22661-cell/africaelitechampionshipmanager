@@ -5392,8 +5392,8 @@ const MATCHSIM = {
         const chans = ['mixed', 'flanks', 'middle', 'right', 'left'];
         return {
             style: styles[h % 3],
-            mentality: ments[(h >> 3) % 3],
-            chan: chans[(h >> 6) % 5],
+            mentality: ments[(h >>> 3) % 3],
+            chan: chans[(h >>> 6) % 5],
             press: force >= 78 ? 'all' : force >= 70 ? 'half' : 'area',
             line:  force >= 78 ? 'high' : force >= 70 ? 'normal' : 'low'
         };
@@ -6303,8 +6303,9 @@ const MATCHSIM = {
         const me = T.mentality, st = T.style;
         const mB = me === 'offensive' ? 1 : me === 'defensive' ? -1 : 0;
         const lB = T.line === 'high' ? 1 : T.line === 'low' ? -1 : 0;
-        const push = (st === 'possession' ? 5 : st === 'direct' ? 2 : 0) + mB * 2 + lB * 1.5;
-        const quick = st === 'possession' ? (me === 'offensive' ? 800 : me === 'defensive' ? 1150 : 950)
+        const push = (st === 'possession' ? 5 : st === 'direct' ? 2 : 0) + mB * 4 + lB * 1.5;
+        const br = this._br26, run = br && this.now() < br.until && T === this.team(br.key);
+        const quick = st === 'counter' ? (run ? 1000 : 1900) : st === 'possession' ? (me === 'offensive' ? 800 : me === 'defensive' ? 1150 : 950)
             : st === 'direct' ? 1600 : 0;
         const prog = me === 'offensive' ? 1.3 : me === 'defensive' ? 0.7 : 1;
         const follow = st === 'possession' ? 0.36 + mB * 0.05 : st === 'direct' ? 0.26 : 0.20;
@@ -6590,11 +6591,11 @@ const MATCHSIM = {
             action = r < 0.27 ? 'long' : r < 0.43 ? 'short' : r < 0.59 ? 'carry'
                 : r < 0.74 ? 'through' : r < 0.86 ? 'switch' : r < 0.95 ? 'dribble' : 'recycle';
         } else { // contre-attaque : temporisation puis accélération franche
-            const fast = this.phase === 'transition';
+            const fast = this.phase === 'transition' || (FG && this.brk && this.brk[key] > 0) || (FG && this._br26 && this._br26.key === key && this.now() < this._br26.until);
             action = fast
                 ? (r < 0.34 ? 'through' : r < 0.56 ? 'long' : r < 0.80 ? 'dribble' : 'carry')
-                : (r < 0.34 ? 'short' : r < 0.50 ? 'carry' : r < 0.64 ? 'switch'
-                    : r < 0.78 ? 'recycle' : r < 0.90 ? 'through' : 'long');
+                : (r < 0.28 ? 'short' : r < 0.43 ? 'carry' : r < 0.55 ? 'switch'
+                    : r < 0.64 ? 'recycle' : r < 0.84 ? 'through' : 'long');
         }
 
         // (moteur physique : hors de son tiers et sans adversaire sur le dos, le retrait volontaire
@@ -6861,6 +6862,7 @@ const MATCHSIM = {
                 const k = (T.mentality === 'offensive' ? 3.2 : T.mentality === 'defensive' ? 1.6 : 2.4) * (carrier.role === 'ATT' ? 1.3 : 1);
                 s -= (-progress - 3) * k;
             }
+            if (this.tacPass && this.engine === 'fga') s += this.tacPass(T, carrier, q, action);      // identité de jeu : longueur de passe et couloir (jeu26.js)
             s += Math.random() * 6;
             if (s > bestScore) { bestScore = s; best = q; }
         });
@@ -6875,7 +6877,9 @@ const MATCHSIM = {
         this.phase = 'transition';
         // (lisait W.tac.style, qui n'existe pas : toutes les équipes partaient 2 tours)
         this.brk[winner] = W.style === 'counter' ? 6 : W.style === 'direct' ? 4 : 2;
-        this.cpress[loser] = W.style === 'counter' ? 5 : 4;
+        // contre-pressing : c'est le perdant qui décide (avant, on lisait le style de celui qui récupère)
+        const Lz = this.team(loser);
+        this.cpress[loser] = this.engine !== 'fga' ? (W.style === 'counter' ? 5 : 4) : Lz.press === 'all' ? 6 : Lz.press === 'area' ? 0 : Lz.style === 'possession' ? 5 : Lz.style === 'counter' ? 1 : 3;
         // RÉCUPÉRATION HAUTE (moteur physique) : gagné dans le camp adverse, le ballon est déjà près
         // du but — on attaque tout de suite, quel que soit le style. C'est ce que paie le pressing.
         if (this.engine === 'fga') {
@@ -7935,12 +7939,14 @@ const MATCHSIM = {
                 this.later(Math.max(0, delay - 140), () => this.note('pass', k, taker.i, { to: shooter.i, action: 'cross', hit: 140 }));
                 this.later(Math.max(0, delay - 200), () => { this.ball.hard = false; });
                 this.lastShot = this.shotQuality(T, shooter.x, shooter.y);
+                const edge = !!this.cornerRoutine && this.cornerRoutine(k) === 'edge';
+                if (edge) { this.lastShot.quality = this.shotQuality(T, T.atkX - T.dir * 8, 50).quality * 0.95; this.lastShot.style = 'power'; }      // frappe dégagée à l'entrée : même valeur qu'une tête au milieu des corps
                 this.ball.fixed = false; this.ball.hard = false;
                 this.ball.fly = {
-                    fromX: sp.x, fromY: sp.y, side: k, idx: shooter.i, t0, dur: crossDur, peak: 3.4,
+                    fromX: sp.x, fromY: sp.y, side: k, idx: shooter.i, t0, dur: crossDur, peak: edge ? 1.2 : 3.4,
                     then: function () {
                         this.ball.idx = shooter.i; this.ball.side = k;
-                        this.shoot(k, shooter, { lead: 160, peak: 1.2 + Math.random() * 1.0, head: true });
+                        this.shoot(k, shooter, edge ? { lead: 260, style: 'power' } : { lead: 160, peak: 1.2 + Math.random() * 1.0, head: true });
                     }
                 };
                 this.phase = 'setpiece';
@@ -7988,11 +7994,12 @@ const MATCHSIM = {
                 const fast = this.phase === 'transition' || (this.brk && this.brk[k] > 0) || (T.style === 'counter' && Math.random() < 0.35);
                 const wide = T.chan === 'flanks' || T.chan === 'left' || T.chan === 'right';
                 const tech = this.rate(k, shooter, 'dri');
+                const crossK = this.crossShare ? this.crossShare(T) : (wide ? 0.34 : 0.18);    // part des occasions conclues sur un centre : la tactique (jeu26.js)
                 const r2 = Math.random();
                 if (fast && r2 < 0.55) fin = 'oneOnOne';
                 else if (roll >= 0.9) fin = Math.random() < 0.55 ? 'curl' : 'power';
-                else if (r2 < (wide ? 0.34 : 0.18)) fin = 'cross';
-                else if (r2 < (wide ? 0.34 : 0.18) + this.clamp((tech - 60) / 80, 0.05, 0.35)) fin = 'solo';
+                else if (r2 < crossK) fin = 'cross';
+                else if (r2 < crossK + this.clamp((tech - 60) / 80, 0.05, 0.35)) fin = 'solo';
                 if (fin === 'oneOnOne') dm = 8 + Math.random() * 6;
                 else if (fin === 'cross') dm = 6 + Math.random() * 5;
                 else if (fin === 'curl' || fin === 'power') dm = 18 + Math.random() * 8;
@@ -8282,7 +8289,9 @@ const MATCHSIM = {
             place(key, taker, bx - dir * 2.2, by < 50 ? 4.5 : 95.5, true);
             const striker = (strikerIdx != null && this.live(T.p[strikerIdx]) && T.p[strikerIdx] !== taker && T.p[strikerIdx].role !== 'GK')
                 ? T.p[strikerIdx] : outT.slice().sort((a, b) => (b.x - a.x) * dir)[0];
-            const sSpot = { x: gx - dir * 8, y: 50 + (Math.random() * 6 - 3) };
+            // la routine travaillée se voit : premier poteau, second poteau, retrait à l'entrée de la surface, ou corner joué court
+            const rt = this.cornerRoutine ? this.cornerRoutine(key) : null, ns = by < 50 ? -1 : 1;
+            const sSpot = rt === 'near' ? { x: gx - dir * 5, y: 50 + ns * 6 } : rt === 'far' ? { x: gx - dir * 6.5, y: 50 - ns * 8 } : rt === 'edge' ? { x: gx - dir * 17, y: 50 + ns * 3 } : { x: gx - dir * 8, y: 50 + (Math.random() * 6 - 3) };
             place(key, striker, sSpot.x, sSpot.y, true);
             // les plus proches viennent dans la surface ; les deux derniers restent à l'entrée pour la reprise
             const boxSpots = [
@@ -8290,6 +8299,7 @@ const MATCHSIM = {
                 { x: gx - dir * 11,   y: 46 }, { x: gx - dir * 11.5, y: 55 },
                 { x: gx - dir * 19,   y: 33 }, { x: gx - dir * 19,   y: 67 }
             ];
+            if (rt === 'short') boxSpots[ns < 0 ? 4 : 5] = { x: gx - dir * 8, y: 50 + ns * 37 };      // un partenaire vient à côté du tireur
             const placedA = match(key, outT.filter(p => p !== striker), boxSpots);
             placedA.forEach(o => place(key, o.p, o.s.x, o.s.y));
             // défense : marquage individuel sur les attaquants de la surface, deux hommes aux poteaux, un à l'entrée
@@ -8377,7 +8387,10 @@ const MATCHSIM = {
         const mates = T.p.filter(p => p !== taker && p.role !== 'GK' && !p.off);
         const from = { x: sp.x, y: sp.y };
         let to;
-        if (kind === 'corner') to = mates.slice().sort((a, b) => (b.x - a.x) * T.dir)[Math.floor(Math.random() * 3)] || mates[0];
+        const rtR = kind === 'corner' && this.cornerRoutine ? this.cornerRoutine(key) : null;
+        if (rtR === 'short') to = mates.slice().sort((a, b) => this.dist(a, from) - this.dist(b, from))[0];
+        else if (rtR === 'edge') to = mates.slice().sort((a, b) => Math.abs(Math.abs(T.atkX - a.x) - 18) + Math.abs(a.y - 50) * 0.4 - Math.abs(Math.abs(T.atkX - b.x) - 18) - Math.abs(b.y - 50) * 0.4)[0];
+        else if (kind === 'corner') to = mates.slice().sort((a, b) => (b.x - a.x) * T.dir)[Math.floor(Math.random() * 3)] || mates[0];
         else to = mates.slice().sort((a, b) => this.dist(a, from) - this.dist(b, from))[1] || mates[0];
         if (!to) return;
         // Course d'élan : le tireur vient au ballon, PUIS le ballon part.
@@ -8401,7 +8414,7 @@ const MATCHSIM = {
             }
             this.ball.hard = false; this.ball.fixed = false;
             this.ball.x = sp.x; this.ball.y = sp.y; this.ball.side = key; this.ball.idx = sp.takerIdx;
-            this.pass(key, to.i, kind === 'corner' ? 'cross' : 'short');
+            this.pass(key, to.i, kind === 'corner' && rtR !== 'short' ? 'cross' : 'short');
             this.spot = null;
             this.phase = 'attack';
         };
@@ -25082,6 +25095,13 @@ simulateAIBypassMatchday(otherMatches) {
             this.executeShot(isHome, false, null, { striker, pot: true, sim: d });
             return true;
         }
+        if (kind === 'offside') {
+            const slO = lm.simSlots && lm.simSlots[key], pO = slO && slO[d.idx];
+            this.bumpStat(isHome, 'offsides', 1);
+            try { SFX.whistle(false); } catch (e) {}
+            if (pO) this.logCommentary(`${icon('alert')} ${tf('Hors-jeu de {joueur}.', { joueur: pO.name })}`, "text-slate-400 italic");
+            return true;
+        }
         if (kind === 'advantage') {
             // l'arbitre laisse jouer ; la faute compte, et le carton peut tomber à l'arrêt de jeu
             const offHome = !isHome;
@@ -25390,6 +25410,7 @@ simulateAIBypassMatchday(otherMatches) {
                 if (nDef >= 5 && /^LAT/.test(slot)) f *= 1.06;           // latéraux d'une défense à cinq
                 const r = typeof q.tacRole === 'string' ? PLAYER_ROLES.find(x => x.id === q.tacRole) : q.tacRole;
                 if (r && typeof r.ahead === 'number') f *= this.clampNum(1 + (Math.abs(r.ahead) + Math.max(0, r.back || 0) - 9) / 110, 0.95, 1.12);
+                if (Tm.style === 'counter' && /^(BT|AIL|MOC)/.test(slot)) f *= 1.03;      // ce sont eux qui partent en contre
                 if (Tm.pmIdx === i) f *= 1.03;                           // le meneur touche tous les ballons
                 return f;
             };
@@ -25626,7 +25647,7 @@ simulateAIBypassMatchday(otherMatches) {
             // (formation : pour les deux camps — le nombre d'attaquants de l'équipe qui attaque)
             const formShotBonus = (userAttacking ? formAttT - 2 : this.sideTactics(isHomeAttack).nAtt - 2) * 0.04;
 
-            let shotChance = 0.30 + (attackingForce / 500) + formShotBonus;
+            let shotChance = (0.30 + (attackingForce / 500) + formShotBonus) * this.tacTradeOff(isHomeAttack).vol;
 
             if (physSim && Math.random() < shotChance) {
                 // l'équipe doit récupérer, remonter, et la frappe part quand son porteur est à portée
@@ -25796,6 +25817,38 @@ simulateAIBypassMatchday(otherMatches) {
         } catch (e) {}
         o.nAtt = nAtt; o.nDef = nDef;
         return o;
+    }
+
+    // ══ CHAQUE CHOIX A UN GAIN ET UN PRIX (2 janv. 2027, demande de Yao : « une défense basse marque moins mais encaisse moins ») ══
+    // Pour l'équipe `home` qui attaque : vol = nombre d'occasions, q = leur qualité. a* = ce que son propre réglage lui donne,
+    // d* = ce que le réglage de l'adversaire concède. Réglages neutres = 1 ; aucun choix n'est meilleur que les autres partout.
+    tacTradeOff(home) {
+        const A = this.sideTactics(home), D = this.sideTactics(!home);
+        const k = home ? 'H' : 'A', ok = home ? 'A' : 'H';
+        const avg = (side, f, test) => { try { if (!MATCHSIM.active) return 65; const T = MATCHSIM.team(side), l = T.p.filter(p => !p.off && p.st && test(p)); return l.length ? l.reduce((s, p) => s + MATCHSIM.rate(side, p, f), 0) / l.length : 65; } catch (e) { return 65; } };
+        const front = p => p.role === 'ATT' || /^(AIL|BT)/.test(p.slot || ''), back = p => p.role === 'DEF';
+        let vol = 1, q = 1;
+        // ce que l'attaque choisit
+        if (A.line === 'high') vol *= 1.10; else if (A.line === 'low') vol *= 0.87;
+        if (A.press === 'all') vol *= 1.10; else if (A.press === 'area') vol *= 0.94;
+        if (A.style === 'possession') { vol *= 0.96; q *= 1.06; } else if (A.style === 'counter') { vol *= 0.89; q *= 1.13; } else if (A.style === 'direct') { vol *= 1.06; q *= 0.95; }
+        if (A.chan === 'flanks') { vol *= 1.05; q *= 0.95 * this.clampNum(1 + (avg(k, 'phy', p => p.slot === 'BT' || p.role === 'ATT') - avg(ok, 'phy', p => p.slot === 'DC')) / 220, 0.92, 1.1); }
+        else if (A.chan === 'middle') { vol *= 0.95; q *= 1.05; }
+        else if (A.chan === 'left' || A.chan === 'right') { vol *= 1.02; q *= this.clampNum(0.98 + (avg(k, 'dri', p => /^AIL/.test(p.slot || '')) - avg(ok, 'def', p => /^LAT/.test(p.slot || ''))) / 250, 0.9, 1.08); }
+        // ce que la défense concède
+        if (D.line === 'high') { vol *= 0.96; q *= this.clampNum(1.16 + (avg(k, 'spd', front) - avg(ok, 'spd', back)) / 150, 1.06, 1.3); } else if (D.line === 'low') { vol *= 0.97; q *= 0.87; }
+        if (D.press === 'all') q *= 1.05; else if (D.press === 'area') { vol *= 1.06; q *= 0.88; }
+        if (D.men === 'defensive') vol *= 0.84; else if (D.men === 'offensive') vol *= 1.05;
+        if (D.style === 'possession') { vol *= 0.91; q *= 1.07; } else if (D.style === 'counter') { vol *= 1.05; q *= 0.92; } else if (D.style === 'direct') vol *= 1.02;
+        // l'un contre l'autre
+        if (A.style === 'counter') q *= D.line === 'high' || D.men === 'offensive' ? 1.1 : D.line === 'low' ? 0.9 : 1;      // des espaces dans le dos… ou pas
+        if (A.style === 'direct' && D.press === 'all') q *= 1.07;                                                              // le ballon long saute le pressing
+        if (A.style === 'possession' && D.press === 'all') vol *= 0.94;
+        if (A.style === 'possession' && D.line === 'low') q *= 0.94;
+        if ((A.chan === 'flanks' || A.chan === 'left' || A.chan === 'right') && D.line === 'low') q *= 1.06;                  // on contourne un bloc bas
+        if (A.chan === 'middle' && (D.nDef >= 5 || D.line === 'low')) q *= 0.93;
+        q *= this.clampNum(1 - (D.nDef - 4) * 0.05, 0.9, 1.1); vol *= this.clampNum(1 - (A.nDef - 4) * 0.04, 0.92, 1.08);
+        return { vol: this.clampNum(Math.pow(vol, 0.85), 0.7, 1.35), q: this.clampNum(Math.pow(q, 0.85), 0.7, 1.4) };      // (adouci : la tactique oriente le match, le niveau des joueurs décide)
     }
 
     noteShotQuality(q) {
@@ -25976,6 +26029,7 @@ simulateAIBypassMatchday(otherMatches) {
             const fieldE = (defXI || []).filter(p => p.position !== 'GB');
             const avgE = fieldE.length ? fieldE.reduce((s, p) => s + (p.energy ?? 100), 0) / fieldE.length : 100;
             if (avgE < 75) k *= 1 + (75 - avgE) * 0.012;                         // un bloc cuit arrive en retard
+            k *= this.tacTradeOff(isHome).q;
             baseXG *= k;
         } else if (!isPenalty && setPiece !== 'freekick') {
             const A = this.sideTactics(isHome), Dt = this.sideTactics(!isHome);
@@ -26047,6 +26101,8 @@ simulateAIBypassMatchday(otherMatches) {
         // « Passer le match » (skip26.js) : sans la pelouse, les frappes du dé sont plus franches — même nombre de buts qu'un match regardé
         let isGoal = Math.random() < finalXG * (this.liveMatch && this.liveMatch.skip && !isPenalty ? (this._skipXG || 1) : 1);
         // match amical guidé (tuto26.js) : la victoire du tout premier match est garantie
+        const noOfs = isPenalty || setPiece || (this._friendly26 && this._friendly26.rig);      // (match d'apprentissage : pas de but refusé)
+        if (MATCHSIM.active && noOfs) MATCHSIM._noOfs26 = true; else MATCHSIM._noOfs26 = false;
         if (this._friendly26 && this._friendly26.rig) { try { isGoal = this._friendly26.rig(isHome, isGoal, finalXG); } catch (e) {} }
         try { this.logShot(isHome, striker, shot, finalXG, isGoal, isPenalty, setPiece); } catch (e) {}
 
@@ -26067,6 +26123,25 @@ simulateAIBypassMatchday(otherMatches) {
         const lmShot = this.liveMatch;
         const resolveShot = () => {
         if (this.liveMatch !== lmShot || this._matchOver) return;
+        // HORS-JEU au départ de la dernière passe : la frappe ne compte pas, le but est refusé (jeu26.js : offsideEye)
+        const ofs = !noOfs && MATCHSIM.active && MATCHSIM.takeOffside ? MATCHSIM.takeOffside(isHome ? 'H' : 'A') : null;
+        if (ofs) {
+            this.bumpStat(isHome, 'shots', -1); this.bumpStat(isHome, 'xg', -finalXG);
+            if (onTarget) this.bumpStat(isHome, 'onTarget', -1);
+            if (onTarget && !isGoal) this.bumpStat(!isHome, 'saves', -1);
+            const lg = this.liveMatch.shotLog; if (lg && lg.length) lg.pop();
+            this.bumpStat(isHome, 'offsides', 1);
+            if (isGoal) { MATCHSIM.offsideAfterGoal(ofs); this.holdClock(4600); }
+            const lmO = this.liveMatch;
+            setTimeout(() => {
+                if (this.liveMatch !== lmO || this._matchOver) return;
+                MATCHSIM.note('offside', ofs.key, ofs.i, { m: ofs.m, line: ofs.line, late: true });
+                try { SFX.whistle(false); } catch (e) {}
+                if (isGoal) { this.logCommentary(`${icon('alert')} ${tf('BUT REFUSÉ ! {joueur} était hors-jeu au départ du ballon.', { joueur: striker.name })}`, "text-red-400 font-bold text-base"); }
+                else this.logCommentary(`${icon('alert')} ${tf('Hors-jeu de {joueur}.', { joueur: striker.name })}`, "text-slate-400 italic");
+            }, isGoal ? 1100 : 500);
+            return;
+        }
         if (onTarget && !isGoal && MATCHSIM.active) MATCHSIM.note('save', isHome ? 'A' : 'H', 0);
         if (onTarget && !isGoal) { try { SFX.applause(finalXG > 0.25 ? 1 : 0.5); } catch (e) {} }
         // la tribune vibre sur une vraie occasion manquée (arrêt ou tir de peu à côté)
@@ -27245,6 +27320,7 @@ simulateAIBypassMatchday(otherMatches) {
             ${row(t('Occasions (xG)'), s.home.xg, s.away.xg, v => v.toFixed(2))}
             ${row(t('Corners'), s.home.corners, s.away.corners)}
             ${row(t('Coups francs'), s.home.freekicks, s.away.freekicks)}
+            ${row(t('Hors-jeu'), s.home.offsides || 0, s.away.offsides || 0)}
             ${row(t('Arrêts'), s.home.saves, s.away.saves)}
             ${row(t('Cartons jaunes'), s.home.yellow, s.away.yellow)}
             ${(s.home.red + s.away.red) > 0 ? row(t('Cartons rouges'), s.home.red, s.away.red) : ''}

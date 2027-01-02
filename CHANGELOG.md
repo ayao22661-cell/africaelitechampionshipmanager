@@ -1,3 +1,19 @@
+# Gestes techniques et défense qui attaque — version 1.0.62 (code 62) (02/01/2027)
+
+- **333 gestes maison** (666 avec les deux pieds) : anim_gestes.glb/json, choisis selon le poste, la technique et la place libre (jeu26.js : pickGeste). Le joueur et le ballon suivent le trajet exact du geste ; certains finissent en frappe, centre ou passe. Course des bras corrigée.
+- **Défense** : le premier défenseur va au ballon après un court instant, le deuxième vient en renfort ; ils défendent aussi pendant les occasions (sceneDef). Le pressing choisi décide du nombre de joueurs et de la distance. Chances de but inchangées.
+- **Ralentis refaits** : images interpolées, ballon au pied, deux prises de vue, sans bandes noires.
+- **Chrono** à la seconde : il ne paraît plus figé pendant une occasion. Engagement joué plus vite.
+- **Tactique visible** : longueur des passes selon le style, contre-attaques à plusieurs, couloirs réellement suivis, pressing (distance et nombre), 21 rôles, cris du banc, consignes adverses et routines de corner agissent sur la pelouse (jeu26.js : ROLES26, tacPass). Gain et prix de chaque réglage sur les occasions et leur qualité (app.js : tacTradeOff). Fatigue : règle existante gardée, +3 % pour les attaquants d'une équipe de contre.
+- **Hors-jeu** : jugé sur la position réelle au départ du ballon (ballon, avant-dernier défenseur, ligne médiane), jamais par tirage. Coup franc pour la défense, but refusé si le buteur était hors-jeu, ligne affichée sur la pelouse, statistique. Exceptions : touche, corner, sortie de but. (jeu26.js : offsideBy, offsideEye)
+- **Forme du bloc** : les trois lignes montent et reculent ensemble selon le bloc (haut, médian, bas) et le pressing (jeu26.js : BLOC COMPACT).
+- **Centres** : la surface se remplit, tête, sortie du gardien, renvoi ou corner ; fréquence selon le couloir, le style et les rôles.
+- **Courses** : 56 courses maison, 13 styles selon le joueur, plus la course fatiguée.
+- **Vitesse** : environ 16 % de calcul en moins par image, sans changer l'image (match3d.js : lighten, candidates, fastBones, SOLO). Petits téléphones : plus de plafond fixe à 30 i/s, ils montent s'ils tiennent.
+- **Fluidité** : le chrono ne relance plus tout le calcul des styles de la page ; moins de flou au-dessus de la 3D.
+- **Correctifs** : environ un club IA sur deux n'avait ni mentalité ni couloir (décalage signé) ; le contre-pressing lisait le style de l'adversaire.
+- **Pointes de vitesse** irréalistes (12-14 m/s) plafonnées. Tenue et coiffure du coach : elles attendent le chargement du modèle.
+
 # Match plus vivant — version 1.0.61 (code 61) (01/01/2027)
 
 - Match : ballon collé au pied, dribbles (passement, elastico, croqueta, semelle, stop-and-go, zigzag), courses en courbes, crochets et demi-tours, contrôles orientés, passes et frappes en pivot.

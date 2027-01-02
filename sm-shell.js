@@ -287,7 +287,7 @@
         let ctx = null; try { ctx = a.ratingContext ? a.ratingContext(false) : null; } catch (e) {}
         const starters = (ctx && ctx.starters) || (lm.home.isUser ? lm.homeStarters : lm.awayStarters) || [];
         const row = document.getElementById('sm-strip-row');
-        row.innerHTML = starters.slice(0, 11).map(p => {
+        const html = starters.slice(0, 11).map(p => {
             let n = null; try { n = ctx ? a.computePlayerRating(p, ctx) : null; } catch (e) {}
             const en = Math.round(p.energy ?? 100), ec = en > 70 ? '#10b981' : en > 45 ? '#f59e0b' : '#ef4444';
             const cls = n == null ? '' : n >= 7.5 ? 'is-great' : n >= 6.5 ? 'is-good' : n >= 5.5 ? 'is-ok' : 'is-bad';
@@ -300,6 +300,7 @@
                 <span class="sm-pl-note ${cls}">${n == null ? '—' : n.toFixed(1)}</span>
             </div>`;
         }).join('');
+        if (row._html !== html) { row._html = html; row.innerHTML = html; }
         const side = lm.home.isUser ? 'home' : 'away';
         const made = (lm.subsMade && lm.subsMade[side]) || 0, max = a.subsAllowed ? a.subsAllowed() : 5;
         const sb = document.getElementById('sm-strip-subs'); if (sb) sb.textContent = `${max - made}/${max} ${tr('Changements')}`;
